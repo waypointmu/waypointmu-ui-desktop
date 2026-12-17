@@ -1,8 +1,9 @@
-import './desktopParts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createEngine, hasWails } from '@common/api';
 import { App } from '@common/App';
+// after the app, not before: stylesheets apply in import order, and the app's own come first
+import './desktopParts';
 import { ErrorBoundary } from '@common/components/ErrorBoundary';
 import { installProblemCapture } from '@common/lib/problems';
 import { initTitleBar } from '@common/lib/titlebar';

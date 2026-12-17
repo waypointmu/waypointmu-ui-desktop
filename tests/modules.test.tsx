@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OBJECT_EDITOR, hasModule } from '../src/lib/modules';
-import type { SessionInfo } from '../src/api/types';
+import { OBJECT_EDITOR, hasModule } from '@common/lib/modules';
+import type { SessionInfo } from '@common/api/types';
 
 const sess = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
   id,
@@ -33,7 +33,7 @@ describe('the editor entry points follow the package', () => {
   const sess = { id: 'w', state: 'connected', gameFamily: 'mush' } as never;
 
   it('the screen reaches a world only while the package offers it, for a game it is for', async () => {
-    const { editorOffered } = await import('../src/screens/objectEditor');
+    const { editorOffered } = await import('@common/screens/objectEditor');
     expect(editorOffered([], sess)).toBe(false);
     expect(editorOffered([offer], sess)).toBe(true);
     expect(editorOffered([{ ...offer, session: 'w' }], sess)).toBe(true);

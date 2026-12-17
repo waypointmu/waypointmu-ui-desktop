@@ -3,11 +3,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DevToolsPanel } from './DevTools';
-import { useDevTools } from './store';
-import { applyTheme, fallbackTheme } from '../themes';
-import { installWindowCycleKeys } from '../lib/windowCycle';
-import '../styles/app.css';
-import '../components/brand/theme-waypointmu.css';
+import { useDevTools } from '@common/devtools/store';
+import { applyTheme, fallbackTheme } from '@common/themes';
+import { installWindowCycleKeys } from '@common/lib/windowCycle';
+import '@common/styles/app.css';
+import '@common/components/brand/theme-waypointmu.css';
 
 export function startDevToolsWindow(): void {
   applyTheme(fallbackTheme);

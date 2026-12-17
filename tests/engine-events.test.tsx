@@ -1,10 +1,10 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import type { EngineEventName, EngineEvents } from '../src/api/types';
-import { getBuffer, resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import type { EngineEventName, EngineEvents } from '@common/api/types';
+import { getBuffer, resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
 import { stubLayout } from './helpers';
 
 let restore: () => void;

@@ -5,7 +5,7 @@
 // "would pause" instead (section 3.4), shown as a grey marker.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ObjectTree } from './ObjectTree';
-import { useDevTools } from './store';
+import { useDevTools } from '@common/devtools/store';
 import { proto, targetOf, TRACE_KINDS, type Breakpoint, type ContextInfo, type Location } from './proto';
 import {
   bpAt,

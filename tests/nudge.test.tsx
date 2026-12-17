@@ -1,9 +1,9 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { DEFAULT_SETTINGS } from '../src/api/types';
-import { useSettings } from '../src/state/stores';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { DEFAULT_SETTINGS } from '@common/api/types';
+import { useSettings } from '@common/state/stores';
 
 afterEach(() => vi.restoreAllMocks());
 

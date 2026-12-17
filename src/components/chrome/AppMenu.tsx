@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { handleMenuAction } from '../../state/controller';
-import { useControllerRef } from '../../state/controller-context';
-import { useSessions, useUi } from '../../state/stores';
-import type { MenuSection, MenuSectionItem } from '../../api/types';
-import { useMenuSections } from '../menu/menuSections';
+import { handleMenuAction } from '@common/state/controller';
+import { useControllerRef } from '@common/state/controller-context';
+import { useSessions, useUi } from '@common/state/stores';
+import type { MenuSection, MenuSectionItem } from '@common/api/types';
+import { useMenuSections } from '@common/components/menu/menuSections';
 import { Items, useMenus } from '../menu/MenuBar';
 import type { MenuItem } from '../menu/MenuBar';
 import { useChromePrefs } from './prefs';

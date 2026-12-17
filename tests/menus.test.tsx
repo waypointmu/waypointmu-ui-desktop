@@ -1,10 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { detectPlatform } from '../src/lib/platform';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { detectPlatform } from '@common/lib/platform';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
 import { waitFor } from '@testing-library/react';
 import { useChromePrefs } from '../src/components/chrome/prefs';
 

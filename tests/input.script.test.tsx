@@ -1,11 +1,11 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
-import { clearDrafts } from '../src/lib/drafts';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
+import { clearDrafts } from '@common/lib/drafts';
 import { stubLayout } from './helpers';
 
 // Scripts reach the input box (wpmu.input, Mudlet's printCmdLine / getCmdLine): the window reports

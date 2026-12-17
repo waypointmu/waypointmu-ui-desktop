@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DevToolsPanel } from '../src/devtools/DevTools';
-import { useDevTools } from '../src/devtools/store';
+import { useDevTools } from '@common/devtools/store';
 import { useDebug, traceRows } from '../src/devtools/debugStore';
 import { proto, targetOf, type TraceEvent } from '../src/devtools/proto';
-import type { Snapshot } from '../src/devtools/types';
-import { useSessions, useUi } from '../src/state/stores';
-import type { SessionInfo } from '../src/api/types';
+import type { Snapshot } from '@common/devtools/types';
+import { useSessions, useUi } from '@common/state/stores';
+import type { SessionInfo } from '@common/api/types';
 
 const empty = (): Snapshot => ({
   net: [],

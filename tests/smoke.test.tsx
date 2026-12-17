@@ -1,9 +1,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { createEngine } from '../src/api';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSettings } from '../src/state/stores';
+import { App } from '@common/App';
+import { createEngine } from '@common/api';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSettings } from '@common/state/stores';
 import { stubLayout } from './helpers';
 
 afterEach(cleanup);

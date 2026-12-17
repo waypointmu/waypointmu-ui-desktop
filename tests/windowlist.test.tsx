@@ -1,12 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockEngine } from '../src/api/mock';
+import { MockEngine } from '@common/api/mock';
 import { MenuBar, withWindowMenu } from '../src/components/menu/MenuBar';
-import { windowTitles } from '../src/components/menu/windowList';
-import { installWindowCycleKeys, windowCycleKey } from '../src/lib/windowCycle';
-import { useUi } from '../src/state/stores';
-import type { WindowEntry } from '../src/api/types';
+import { windowTitles } from '@common/components/menu/windowList';
+import { installWindowCycleKeys, windowCycleKey } from '@common/lib/windowCycle';
+import { useUi } from '@common/state/stores';
+import type { WindowEntry } from '@common/api/types';
 
 const MAIN: WindowEntry = { id: 'main', kind: 'main', title: 'WaypointMU', pid: 1 };
 const HELP: WindowEntry = { id: 'help', kind: 'help', title: 'WaypointMU Help', pid: 2 };

@@ -3,9 +3,9 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MacPopover, MenuDropdown } from '../src/components/chrome/AppMenu';
 import { sectionQuickItems } from '../src/components/chrome/quickItems';
-import { MockEngine } from '../src/api/mock';
-import type { MenuSection } from '../src/api/types';
-import { useUi } from '../src/state/stores';
+import { MockEngine } from '@common/api/mock';
+import type { MenuSection } from '@common/api/types';
+import { useUi } from '@common/state/stores';
 
 const recent: MenuSection = {
   package: 'waypointmu/favlayouts',

@@ -1,24 +1,24 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockEngine } from '../src/api/mock';
+import { MockEngine } from '@common/api/mock';
 import { MenuBar } from '../src/components/menu/MenuBar';
-import { AddonCommandsBar } from '../src/components/AddonCommandsBar';
+import { AddonCommandsBar } from '@common/components/AddonCommandsBar';
 import {
   commandForKey,
   keyShortcut,
   normShortcut,
   ownerOf,
   useMenuShortcuts,
-} from '../src/components/menu/worldMenus';
+} from '@common/components/menu/worldMenus';
 import {
   buttonLabel,
   PackageConsentHost,
   usePackageConsents,
   WorldDataRow,
-} from '../src/components/dialogs/PackageDialogs';
-import { useSessions, useUi } from '../src/state/stores';
-import type { MenuModel } from '../src/api/types';
+} from '@common/components/dialogs/PackageDialogs';
+import { useSessions, useUi } from '@common/state/stores';
+import type { MenuModel } from '@common/api/types';
 
 let engine: MockEngine;
 let world: string;

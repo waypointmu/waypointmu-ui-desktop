@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#1A2547"/><stop offset="1" stop-color="#0B1020"/></linearGradient>
-<linearGradient id="bc-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2EE6D6"/><stop offset="1" stop-color="#19A7CE"/></linearGradient></defs>
-<rect x="1" y="1" width="30" height="30" rx="7" fill="url(#bg)"/>
-<g transform="translate(2.4 1.6) scale(1.7)"><path d="M6.59 3.91L1.9 8.6L8 14.7L14.1 8.6L9.41 3.91" fill="none" stroke="url(#bc-beam)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="8" cy="8.6" r="2.3" fill="#FFB547"/></g>
-</svg>

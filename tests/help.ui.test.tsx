@@ -1,14 +1,14 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
-import { resetHelp } from '../src/help/store';
-import { openHelp } from '../src/help/command';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
+import { resetHelp } from '@common/help/store';
+import { openHelp } from '@common/help/command';
 import { stubLayout } from './helpers';
-import { getTopic } from '../src/help/data';
+import { getTopic } from '@common/help/data';
 
 /** The first code block of a topic, as the help shows it. */
 const firstCode = (id: string): string =>
@@ -16,7 +16,7 @@ const firstCode = (id: string): string =>
 
 // Load the lazy chunk (and its content) up front so the first test is not slowed by the import.
 beforeAll(async () => {
-  await import('../src/components/help/HelpBrowser');
+  await import('@common/components/help/HelpBrowser');
 }, 30_000);
 
 let restore: () => void;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { drawOrder } from '../src/model/ModelWindows';
-import type { Placement } from '../src/model/types';
+import { drawOrder } from '@common/model/ModelWindows';
+import type { Placement } from '@common/model/types';
 
 const p = (window: string, layer: number, z: number, y: number): Placement => ({
   window, surface: layer ? 'float' : 'dock', layer, z, box: { X: 60, Y: y, W: 20, H: 10 },

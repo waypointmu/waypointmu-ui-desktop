@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSettings, useUi } from '../src/state/stores';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSettings, useUi } from '@common/state/stores';
 import { useChromePrefs } from '../src/components/chrome/prefs';
 import { QuickPalette } from '../src/components/chrome/QuickPalette';
 import { RECENT_KEY, buildQuickItems, filterQuick, loadRecent, packageQuickItems, pushRecent } from '../src/components/chrome/quickItems';

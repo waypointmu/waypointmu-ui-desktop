@@ -1,5 +1,6 @@
-import { standardThemes } from '../src/api/mock-themes';
-import { setThemes } from '../src/themes';
+import '../src/desktopParts';
+import { standardThemes } from '@common/api/mock-themes';
+import { setThemes } from '@common/themes';
 
 import '@testing-library/jest-dom/vitest';
 
@@ -32,9 +33,9 @@ for (const m of ['scrollBy', 'scrollTo'] as const) {
 // The help content is read at run time from the installed help package; the tests use the build of the fixture
 // (testdata/libs/help, the minimum version) that build-help.mjs writes before every run.
 {
-  const { setHelpData } = await import('../src/help/data');
-  const topics = (await import('../src/help/generated/topics.json')).default;
-  const index = (await import('../src/help/generated/search-index.json')).default;
+  const { setHelpData } = await import('@common/help/data');
+  const topics = (await import('@common/help/generated/topics.json')).default;
+  const index = (await import('@common/help/generated/search-index.json')).default;
   setHelpData(topics as never, index as never);
 }
 

@@ -8,10 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DevToolsPanel } from '../src/devtools/DevTools';
-import { useDevTools } from '../src/devtools/store';
-import type { Msg, Result, Snapshot } from '../src/devtools/types';
-import { useSessions, useUi } from '../src/state/stores';
-import type { SessionInfo } from '../src/api/types';
+import { useDevTools } from '@common/devtools/store';
+import type { Msg, Result, Snapshot } from '@common/devtools/types';
+import { useSessions, useUi } from '@common/state/stores';
+import type { SessionInfo } from '@common/api/types';
 
 const empty = (): Snapshot => ({
   net: null as unknown as [], // Go sends null for an empty slice

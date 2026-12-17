@@ -2,7 +2,7 @@
 // (a package's window or a GMCP+ widget) in the same frame. Everything is absolutely placed from the
 // tree and keyed by what it is, so moving a widget or re-splitting never remounts it or the text.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointer, type ReactNode } from 'react';
-import { loadArrangement, useWidgets } from './store';
+import { loadArrangement, useWidgets } from '@common/widgets/store';
 import {
   activate as activateTab,
   close,
@@ -26,19 +26,19 @@ import {
   type Divider,
   type DropTarget,
   type Region,
-} from './tree';
-import { useOfferedWidgets, type OfferedWidget } from './sources';
-import { useModel } from '../model/store';
+} from '@common/widgets/tree';
+import { useOfferedWidgets, type OfferedWidget } from '@common/widgets/sources';
+import { useModel } from '@common/model/store';
 import { RegionEditor } from './RegionEditor';
-import { WidgetsOwned } from './owned';
-import { migrate, toMigrate } from './migrate';
-import { runWidgetCommand } from './command';
-import { followUserWidgets, useUserWidgets } from './userWidgets';
-import { undoRemove, useGplus } from '../gplus/store';
-import { useUi } from '../state/stores';
-import { WidgetMenu, widgetMenu, USUAL_TEXT, type Look } from './WidgetMenu';
-import { DockSlot } from '../gplus/dockSlot';
-import './widgets.css';
+import { WidgetsOwned } from '@common/widgets/owned';
+import { migrate, toMigrate } from '@common/widgets/migrate';
+import { runWidgetCommand } from '@common/widgets/command';
+import { followUserWidgets, useUserWidgets } from '@common/widgets/userWidgets';
+import { undoRemove, useGplus } from '@common/gplus/store';
+import { useUi } from '@common/state/stores';
+import { WidgetMenu, widgetMenu, USUAL_TEXT, type Look } from '@common/widgets/WidgetMenu';
+import { DockSlot } from '@common/gplus/dockSlot';
+import '@common/widgets/widgets.css';
 
 
 export const HEAD = 30;

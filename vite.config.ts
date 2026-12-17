@@ -1,34 +1,26 @@
 /// <reference types="vitest" />
-import { existsSync, readFileSync } from 'node:fs';
+// The desktop app's UI: the common UI plus the large-screen parts. Dependencies come from
+// waypointmu-ui-common (node_modules here is a link to its own).
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The one codebase for 3D drawing, packages/wp-mudart-render. Where it is
-// is written once, in tsconfig.json's "paths": the first of those folders that exists is used (README.md).
-const tsconfig = JSON.parse(readFileSync(new URL('./tsconfig.json', import.meta.url), 'utf8'));
-const folders: string[] = tsconfig.compilerOptions.paths['wp-mudart-render/*'];
-const render = folders
-  .map((p) => fileURLToPath(new URL(p.replace(/\*$/, ''), import.meta.url)))
-  .find((p) => existsSync(p));
-if (!render) throw new Error(`wp-mudart-render was not found in any of: ${folders.join(', ')} (see README.md)`);
+const at = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
+const common = '../waypointmu-ui-common';
 
 export default defineConfig({
   plugins: [react()],
   base: './',
+  publicDir: at(`${common}/public`),
   resolve: {
     dedupe: ['react', 'react-dom', 'zustand'],
-    alias: [{ find: /^wp-mudart-render\/(.+)$/, replacement: render + '$1.ts' }],
+    alias: [
+      { find: /^@common\//, replacement: at(`${common}/src/`) },
+      { find: /^@packages\//, replacement: at(`${common}/packages/`) },
+      { find: /^wp-mudart-render\/(.+)$/, replacement: at(`${common}/packages/wp-mudart-render/src/`) + '$1.ts' },
+    ],
   },
-  build: {
-    target: 'es2022',
-    sourcemap: false,
-    chunkSizeWarningLimit: 600,
-  },
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['tests/setup.ts'],
-    include: ['tests/**/*.test.{ts,tsx}'],
-  },
+  server: { fs: { allow: [at('..')] } },
+  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 600 },
+  test: { environment: 'jsdom', globals: true, setupFiles: ['tests/setup.ts'], include: ['tests/**/*.test.{ts,tsx}'] },
 });

@@ -1,4 +1,0 @@
-{
-  "//": "How this package has always been compiled; without this file it would take the app's class-field semantics.",
-  "compilerOptions": { "useDefineForClassFields": false }
-}

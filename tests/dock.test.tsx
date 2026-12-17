@@ -4,18 +4,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { dragBox, dropAt, edgeFrac, fracArg, oldestFlag, pxToCells, sizeLabel } from '../src/model/dock';
-import { DockFrame, modelWindows } from '../src/model/ModelWindows';
-import { panelMenus } from '../src/model/PanelMenu';
-import { attentionNotice } from '../src/devtools/HintStrip';
-import { hintSettingsOf, loadHintSettings, useHints } from '../src/devtools/hints';
-import { focusRing, useDevTools } from '../src/devtools/store';
-import { winnav } from '../src/devtools/winnav';
-import { useModel } from '../src/model/store';
-import type { Layout } from '../src/model/types';
-import type { PanelView } from '../src/api/types';
-import { useSessions, useUi } from '../src/state/stores';
-import { MockEngine } from '../src/api/mock';
+import { dragBox, dropAt, edgeFrac, fracArg, oldestFlag, pxToCells, sizeLabel } from '@common/model/dock';
+import { DockFrame, modelWindows } from '@common/model/ModelWindows';
+import { panelMenus } from '@common/model/PanelMenu';
+import { attentionNotice } from '@common/devtools/HintStrip';
+import { hintSettingsOf, loadHintSettings, useHints } from '@common/devtools/hints';
+import { focusRing, useDevTools } from '@common/devtools/store';
+import { winnav } from '@common/devtools/winnav';
+import { useModel } from '@common/model/store';
+import type { Layout } from '@common/model/types';
+import type { PanelView } from '@common/api/types';
+import { useSessions, useUi } from '@common/state/stores';
+import { MockEngine } from '@common/api/mock';
 
 const tree = (id: string, text: string) => ({
   id,

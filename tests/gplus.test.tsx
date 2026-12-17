@@ -2,18 +2,18 @@
 // player's text.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
-import { convert, newIndex, toEvent, type GpModel, type GpNode } from '../packages/model-view/src/gplus';
-import { hears } from '../packages/model-view/src/gplus/animate';
-import { MockEngine } from '../src/api/mock';
-import type { GplusView } from '../src/api/gplus';
-import type { Settings } from '../src/api/types';
-import { GplusFrame } from '../src/gplus/GplusFrame';
-import { dockSize, groups, inTextport, indexAt, tooSmall, playerPlaces, snap, textMinimum, textPlacement, zoneAt } from '../src/gplus/geometry';
-import { MIN_LINES, inputPixels, storedHeight, withHeight } from '../src/lib/inputsize';
-import { followGplus, useGplus } from '../src/gplus/store';
-import { followPopouts } from '../src/gplus/popouts';
-import { PoppedWidget } from '../src/gplus/PoppedWidget';
-import { useUi } from '../src/state/stores';
+import { convert, newIndex, toEvent, type GpModel, type GpNode } from '@packages/model-view/src/gplus';
+import { hears } from '@packages/model-view/src/gplus/animate';
+import { MockEngine } from '@common/api/mock';
+import type { GplusView } from '@common/api/gplus';
+import type { Settings } from '@common/api/types';
+import { GplusFrame } from '@common/gplus/GplusFrame';
+import { dockSize, groups, inTextport, indexAt, tooSmall, playerPlaces, snap, textMinimum, textPlacement, zoneAt } from '@common/gplus/geometry';
+import { MIN_LINES, inputPixels, storedHeight, withHeight } from '@common/lib/inputsize';
+import { followGplus, useGplus } from '@common/gplus/store';
+import { followPopouts } from '@common/gplus/popouts';
+import { PoppedWidget } from '@common/gplus/PoppedWidget';
+import { useUi } from '@common/state/stores';
 
 const node = (n: Partial<GpNode>): GpNode => ({ id: 'main/x', widget: 'label', ...n });
 

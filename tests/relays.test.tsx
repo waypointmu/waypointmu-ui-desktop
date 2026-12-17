@@ -1,16 +1,16 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import type { ConnectTarget, SessionInfo } from '../src/api/types';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
-import { EndedBanner } from '../src/components/tabs/EndedBanner';
-import { EndedNote } from '../src/components/tabs/EndedNote';
-import { tabTitle } from '../src/components/tabs/TabBar';
-import { devtoolsCommand } from '../src/devtools/winnav';
-import { useDevTools } from '../src/devtools/store';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import type { ConnectTarget, SessionInfo } from '@common/api/types';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
+import { EndedBanner } from '@common/components/tabs/EndedBanner';
+import { EndedNote } from '@common/components/tabs/EndedNote';
+import { tabTitle } from '@common/components/tabs/TabBar';
+import { devtoolsCommand } from '@common/devtools/winnav';
+import { useDevTools } from '@common/devtools/store';
 import { stubLayout } from './helpers';
 
 // Relays (waypointmu docs/design/05-forwarding.md, "Relays"): Quick connect opens a world where the relay groups

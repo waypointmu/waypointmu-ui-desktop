@@ -2,11 +2,11 @@
 // a ship chosen there is the viewscreen's selection, and without it the client's own is drawn.
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GpNodeView, type GpNode } from '../packages/model-view/src/gplus';
-import { Viewscreen } from '../src/gplus/Viewscreen';
-import { modelWindows } from '../src/model/ModelWindows';
-import { useModel } from '../src/model/store';
-import type { Layout } from '../src/model/types';
+import { GpNodeView, type GpNode } from '@packages/model-view/src/gplus';
+import { Viewscreen } from '@common/gplus/Viewscreen';
+import { modelWindows } from '@common/model/ModelWindows';
+import { useModel } from '@common/model/store';
+import type { Layout } from '@common/model/types';
 
 afterEach(() => {
   cleanup();

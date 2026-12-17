@@ -3,10 +3,10 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const arrange = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock('../src/gplus/store', async (original) => ({ ...(await original<object>()), arrange }));
+vi.mock('@common/gplus/store', async (original) => ({ ...(await original<object>()), arrange }));
 
-import { GplusFrame } from '../src/gplus/GplusFrame';
-import { useGplus } from '../src/gplus/store';
+import { GplusFrame } from '@common/gplus/GplusFrame';
+import { useGplus } from '@common/gplus/store';
 
 afterEach(cleanup);
 
@@ -28,7 +28,7 @@ describe('raised textport', () => {
   });
 });
 
-import { inTextport } from '../src/gplus/geometry';
+import { inTextport } from '@common/gplus/geometry';
 
 describe('raising a tall textport at the left', () => {
   it('widens it, and leaves it alone otherwise', () => {

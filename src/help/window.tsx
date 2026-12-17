@@ -3,11 +3,11 @@
 // main window as "help-topic" events; examples go back to its input line (help/command.ts).
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HelpWindow } from '../components/help/HelpBrowser';
-import { useHelp } from './store';
-import { applyTheme, fallbackTheme } from '../themes';
-import { installWindowCycleKeys } from '../lib/windowCycle';
-import '../styles/app.css';
+import { HelpWindow } from '@common/components/help/HelpBrowser';
+import { useHelp } from '@common/help/store';
+import { applyTheme, fallbackTheme } from '@common/themes';
+import { installWindowCycleKeys } from '@common/lib/windowCycle';
+import '@common/styles/app.css';
 
 interface Runtime {
   EventsOn(name: string, cb: (...d: unknown[]) => void): () => void;

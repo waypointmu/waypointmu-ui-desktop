@@ -4,11 +4,11 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useMenus, type MenuItem } from '../src/components/menu/MenuBar';
 import { useQuickItems } from '../src/components/chrome/useQuickItems';
-import { HintStrip } from '../src/devtools/HintStrip';
-import { useHints } from '../src/devtools/hints';
-import { useModel } from '../src/model/store';
-import { useSessions, useSettings } from '../src/state/stores';
-import { DEFAULT_SETTINGS } from '../src/api/types';
+import { HintStrip } from '@common/devtools/HintStrip';
+import { useHints } from '@common/devtools/hints';
+import { useModel } from '@common/model/store';
+import { useSessions, useSettings } from '@common/state/stores';
+import { DEFAULT_SETTINGS } from '@common/api/types';
 
 const set = (scriptErrors: 'output' | 'log' | 'both'): void =>
   act(() => useSettings.setState({ settings: { ...DEFAULT_SETTINGS, scriptErrors } }));

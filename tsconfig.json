@@ -1,27 +1,12 @@
 {
+  "extends": "../waypointmu-ui-common/tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "useDefineForClassFields": true,
-    "lib": ["DOM", "DOM.Iterable", "ES2023"],
-    "allowJs": false,
-    "skipLibCheck": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
-    "forceConsistentCasingInFileNames": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "jsx": "react-jsx",
     "baseUrl": ".",
-    "paths": { "wp-mudart-render/*": [
-      "./packages/wp-mudart-render/src/*"
-    ] },
-    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
+    "paths": {
+      "@packages/*": ["../waypointmu-ui-common/packages/*"],
+      "@common/*": ["../waypointmu-ui-common/src/*"],
+      "wp-mudart-render/*": ["../waypointmu-ui-common/packages/wp-mudart-render/src/*"]
+    }
   },
-  "include": ["src", "tests", "packages/*/src", "vite.config.ts"]
+  "include": ["src", "tests"]
 }

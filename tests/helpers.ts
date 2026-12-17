@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Line, Span } from '../src/api/types';
+import type { Line, Span } from '@common/api/types';
 
 /** jsdom has no layout: give the output pane a 600px viewport and 20px rows. */
 export function stubLayout(viewport = 600, row = 20): () => void {

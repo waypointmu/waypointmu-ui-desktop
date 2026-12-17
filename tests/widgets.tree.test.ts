@@ -1,11 +1,11 @@
-import { convert, newIndex } from '../packages/model-view/src/gplus';
-import { partWidget } from '../packages/model-view/src/widgets/parts';
-import { runWidgetCommand } from '../src/widgets/command';
-import type { OfferedWidget } from '../src/widgets/sources';
-import { migrate, toMigrate, type SavedWidget } from '../src/widgets/migrate';
-import { EDGES, edgeOn, setEdge } from '../src/widgets/tree';
-import { widgetMenu } from '../src/widgets/WidgetMenu';
-import { setLook } from '../src/widgets/tree';
+import { convert, newIndex } from '@packages/model-view/src/gplus';
+import { partWidget } from '@packages/model-view/src/widgets/parts';
+import { runWidgetCommand } from '@common/widgets/command';
+import type { OfferedWidget } from '@common/widgets/sources';
+import { migrate, toMigrate, type SavedWidget } from '@common/widgets/migrate';
+import { EDGES, edgeOn, setEdge } from '@common/widgets/tree';
+import { widgetMenu } from '@common/widgets/WidgetMenu';
+import { setLook } from '@common/widgets/tree';
 import { describe, expect, it } from 'vitest';
 import {
   addRegion,
@@ -35,7 +35,7 @@ import {
   type Arrangement,
   type Region,
   type TreeNode,
-} from '../src/widgets/tree';
+} from '@common/widgets/tree';
 import { landing } from '../src/widgets/RegionEditor';
 
 const PKG = 'win:vitals';

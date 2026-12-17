@@ -1,7 +1,7 @@
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view';
 import type { DecorationSet, ViewUpdate } from '@codemirror/view';
 import { RangeSetBuilder } from '@codemirror/state';
-import { matchBracketAt, styledRanges, tokenize } from '../../lib/mushcode';
+import { matchBracketAt, styledRanges, tokenize } from '@common/lib/mushcode';
 
 /** Above this many characters syntax highlighting is skipped (keeps typing responsive). */
 export const HIGHLIGHT_LIMIT = 300_000;

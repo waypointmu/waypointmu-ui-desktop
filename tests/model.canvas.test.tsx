@@ -1,7 +1,7 @@
 // A canvas with layers (compiled art) draws its pictures and raises "hit" for a click area.
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NodeView } from '../src/model/ModelWindows';
+import { NodeView } from '@common/model/ModelWindows';
 
 afterEach(cleanup);
 

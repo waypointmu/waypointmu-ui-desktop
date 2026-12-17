@@ -1,4 +1,4 @@
-import { useTitleBar, wailsRuntime } from '../../lib/titlebar';
+import { useTitleBar, wailsRuntime } from '@common/lib/titlebar';
 import './window-controls.css';
 
 /*

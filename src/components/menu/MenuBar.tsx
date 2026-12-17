@@ -1,15 +1,15 @@
-import { collectsScriptErrors } from '../../lib/scriptErrors';
+import { collectsScriptErrors } from '@common/lib/scriptErrors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
-import { handleMenuAction } from '../../state/controller';
-import { useControllerRef } from '../../state/controller-context';
-import { useSessions, useUi, useSettings } from '../../state/stores';
-import { NOT_OFFERED, useEditorOffered } from '../../screens/objectEditor';
-import type { Platform } from '../../lib/platform';
-import type { EngineAPI as Engine, MenuEntry, MenuModel, WindowEntry } from '../../api/types';
-import { ownerOf, useMenuModel } from './worldMenus';
-import { host } from '../../lib/host';
-import { useWindowList, windowTitles } from './windowList';
+import { handleMenuAction } from '@common/state/controller';
+import { useControllerRef } from '@common/state/controller-context';
+import { useSessions, useUi, useSettings } from '@common/state/stores';
+import { NOT_OFFERED, useEditorOffered } from '@common/screens/objectEditor';
+import type { Platform } from '@common/lib/platform';
+import type { EngineAPI as Engine, MenuEntry, MenuModel, WindowEntry } from '@common/api/types';
+import { ownerOf, useMenuModel } from '@common/components/menu/worldMenus';
+import { host } from '@common/lib/host';
+import { useWindowList, windowTitles } from '@common/components/menu/windowList';
 
 export interface MenuItem {
   label: string;

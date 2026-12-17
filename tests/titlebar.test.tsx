@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { WindowControls } from '../src/components/window/WindowControls';
-import { isTitleBarDrag, syncTitleBarColours, useTitleBar } from '../src/lib/titlebar';
+import { isTitleBarDrag, syncTitleBarColours, useTitleBar } from '@common/lib/titlebar';
 import { waypointmu, light } from './themes-fixture';
 
 const w = window as unknown as { runtime?: Record<string, unknown>; go?: unknown };

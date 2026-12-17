@@ -2,10 +2,10 @@
 // focus marks and number badges, and the window events that move DevTools in and out of its own
 // window or move the focus (wpmu.ui.focus from scripts).
 import { useEffect, type ReactNode } from 'react';
-import { dtApi } from './api';
+import { dtApi } from '@common/devtools/api';
 import { DevToolsDock } from './DevTools';
-import { useDevTools } from './store';
-import { devtoolsCommand, winnav, type DevtoolsCmd } from './winnav';
+import { useDevTools } from '@common/devtools/store';
+import { devtoolsCommand, winnav, type DevtoolsCmd } from '@common/devtools/winnav';
 
 export function DevToolsRow({ children }: { children: ReactNode }) {
   const { open, popped, focus, focusMode, hints } = useDevTools();

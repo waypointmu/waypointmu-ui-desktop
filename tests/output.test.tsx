@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OutputPane } from '../src/components/output/OutputPane';
-import { getBuffer, resetStores, useSessions, useSettings } from '../src/state/stores';
-import { DEFAULT_SETTINGS } from '../src/api/types';
-import type { Line } from '../src/api/types';
+import { OutputPane } from '@common/components/output/OutputPane';
+import { getBuffer, resetStores, useSessions, useSettings } from '@common/state/stores';
+import { DEFAULT_SETTINGS } from '@common/api/types';
+import type { Line } from '@common/api/types';
 import { mkLine, stubLayout } from './helpers';
 import { dark } from './themes-fixture';
 const rgbOf = (hex: string): string =>

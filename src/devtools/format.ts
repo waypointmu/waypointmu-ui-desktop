@@ -1,6 +1,6 @@
 // Frame text for the Network panel: the same summaries and filter as the engine's
 // devtools.Summary and devtools.Matches, so both clients read alike.
-import type { Frame } from './types';
+import type { Frame } from '@common/devtools/types';
 
 export function printable(s: string): string {
   let out = '';

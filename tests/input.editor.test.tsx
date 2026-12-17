@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
-import { clearDrafts } from '../src/lib/drafts';
-import { heightBounds } from '../src/lib/inputsize';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
+import { clearDrafts } from '@common/lib/drafts';
+import { heightBounds } from '@common/lib/inputsize';
 import { stubLayout } from './helpers';
 import { pressKey as pressKeyOn } from './codeeditor.helpers';
 import { content, doc, press, setDoc, setSel, typeText, view, waitEditor } from './input.helpers';

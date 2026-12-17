@@ -3,16 +3,16 @@
 // sends its clicks back. Closing the window puts the panel back in the main window.
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { NodeView, themeProps } from '../../packages/model-view/src';
-import { AppHost } from './appHost';
-import { followModel, treeById, useModel } from './store';
-import type { Activation, ModelState } from './types';
-import { applyTheme, fallbackTheme } from '../themes';
-import { installWindowCycleKeys } from '../lib/windowCycle';
-import '../styles/app.css';
-import '../components/brand/theme-waypointmu.css';
-import './model.css';
-import '../devtools/hints.css';
+import { NodeView, themeProps } from '@packages/model-view/src';
+import { AppHost } from '@common/model/appHost';
+import { followModel, treeById, useModel } from '@common/model/store';
+import type { Activation, ModelState } from '@common/model/types';
+import { applyTheme, fallbackTheme } from '@common/themes';
+import { installWindowCycleKeys } from '@common/lib/windowCycle';
+import '@common/styles/app.css';
+import '@common/components/brand/theme-waypointmu.css';
+import '@common/model/model.css';
+import '@common/devtools/hints.css';
 
 export interface PanelAppAPI {
   Info(): Promise<{ session: string; window: string; title: string }>;
@@ -72,8 +72,8 @@ export async function startPanelWindow(app: PanelAppAPI): Promise<void> {
   document.title = info.title || info.window;
   if (app.CycleWindow) installWindowCycleKeys((d) => app.CycleWindow?.(d));
   if (info.window.startsWith('gplus:')) {
-    const m = await import('../gplus/PoppedWidget');
-    m.startPoppedWidget(app as unknown as import('../gplus/PoppedWidget').PoppedApp, info);
+    const m = await import('@common/gplus/PoppedWidget');
+    m.startPoppedWidget(app as unknown as import('@common/gplus/PoppedWidget').PoppedApp, info);
     return;
   }
   const rt = (window as unknown as { runtime: Runtime }).runtime;

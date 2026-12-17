@@ -2,8 +2,8 @@
 // go out through DebugSend(target, json) ("" = this window's engine, else a squatter id, over its
 // link); answers and events come back as the "debug" event, {target, msg}. Shapes follow
 // waypointmu/debug/proto.go.
-import { dtApi } from './api';
-import type { Result, ScriptError, Value } from './types';
+import { dtApi } from '@common/devtools/api';
+import type { Result, ScriptError, Value } from '@common/devtools/types';
 
 export interface ProtoError {
   code: string;

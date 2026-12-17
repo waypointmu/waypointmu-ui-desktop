@@ -1,7 +1,7 @@
 // An expandable object tree, as a browser console shows a value: a closed node previews what is
 // inside, a click opens it a level at a time.
 import { useState } from 'react';
-import type { Value } from './types';
+import type { Value } from '@common/devtools/types';
 
 /** A Go/JSON value (a GMCP payload) as a tree node. */
 export function fromJSON(v: unknown, depth = 0): Value {

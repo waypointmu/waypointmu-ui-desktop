@@ -1,10 +1,11 @@
+import './desktopParts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createEngine, hasWails } from './api';
-import { App } from './App';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { installProblemCapture } from './lib/problems';
-import { initTitleBar } from './lib/titlebar';
+import { createEngine, hasWails } from '@common/api';
+import { App } from '@common/App';
+import { ErrorBoundary } from '@common/components/ErrorBoundary';
+import { installProblemCapture } from '@common/lib/problems';
+import { initTitleBar } from '@common/lib/titlebar';
 
 installProblemCapture();
 // macOS uses an integrated title bar (ADR 0002): reserve the traffic-light area.
@@ -13,7 +14,7 @@ installProblemCapture();
 if (hasWails() && /Mac/.test(navigator.userAgent)) document.documentElement.classList.add('mac-titlebar');
 // dev only (vite serve): lets a browser preview reach the stores
 if (import.meta.env.DEV || import.meta.env.MODE === 'hook') {
-  void import('./state/stores').then((st) => {
+  void import('@common/state/stores').then((st) => {
     (window as unknown as Record<string, unknown>).__squat = {
       sessions: st.useSessions,
       settings: st.useSettings,

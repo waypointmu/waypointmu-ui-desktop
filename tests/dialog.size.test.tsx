@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { SettingsDialog } from '../src/components/dialogs/SettingsDialog';
-import { WorldManager } from '../src/components/dialogs/WorldManager';
-import { AboutDialog } from '../src/components/dialogs/AboutDialog';
-import { LibrariesDialog } from '../src/components/dialogs/LibrariesDialog';
-import { MockEngine } from '../src/api/mock';
-import { DEFAULT_SETTINGS } from '../src/api/types';
-import type { WorldConfig } from '../src/api/types';
-import { useSessions, useSettings, useUi } from '../src/state/stores';
+import { SettingsDialog } from '@common/components/dialogs/SettingsDialog';
+import { WorldManager } from '@common/components/dialogs/WorldManager';
+import { AboutDialog } from '@common/components/dialogs/AboutDialog';
+import { LibrariesDialog } from '@common/components/dialogs/LibrariesDialog';
+import { MockEngine } from '@common/api/mock';
+import { DEFAULT_SETTINGS } from '@common/api/types';
+import type { WorldConfig } from '@common/api/types';
+import { useSessions, useSettings, useUi } from '@common/state/stores';
 
 /*
  * A dialog's size comes from the window, never from its content: switching every Preferences tab, and

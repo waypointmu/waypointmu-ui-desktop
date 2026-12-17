@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { hexDump, matches, printable, summary } from '../src/devtools/format';
-import { focusRing, useDevTools } from '../src/devtools/store';
-import { winnav } from '../src/devtools/winnav';
+import { focusRing, useDevTools } from '@common/devtools/store';
+import { winnav } from '@common/devtools/winnav';
 import { preview } from '../src/devtools/ObjectTree';
-import type { Frame } from '../src/devtools/types';
+import type { Frame } from '@common/devtools/types';
 
 const gmcp: Frame = {
   seq: 1,

@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
 import { useChromePrefs } from '../src/components/chrome/prefs';
-import * as icons from '../src/components/chrome/icons';
+import * as icons from '@common/components/icons';
 import { render as rtl } from '@testing-library/react';
 import { connectionFacts } from '../src/components/chrome/StatusPill';
 

@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockEngine } from '../src/api/mock';
-import type { EngineAPI } from '../src/api/types';
-import { useModel } from '../src/model/store';
-import type { Layout, Node, TreeSnapshot } from '../src/model/types';
-import { modelWindows } from '../src/model/ModelWindows';
+import { MockEngine } from '@common/api/mock';
+import type { EngineAPI } from '@common/api/types';
+import { useModel } from '@common/model/store';
+import type { Layout, Node, TreeSnapshot } from '@common/model/types';
+import { modelWindows } from '@common/model/ModelWindows';
 import { isMudletWindow, MudletFrame, MudletOverlay, useMudletInsetStyle } from '../src/mudlet/MudletLayer';
 import { qssStyle, cssUrls, placeStyle } from '../src/mudlet/style';
 import {
@@ -18,20 +18,20 @@ import {
   qtKeyAny,
   qtKeyOf,
   setMudletBindings,
-} from '../src/mudlet/keys';
-import { clearMudletImages } from '../src/mudlet/images';
-import { spansToRuns } from '../src/lib/runs';
-import { activateLink } from '../src/lib/mxplinks';
-import { useSessions, useUi } from '../src/state/stores';
+} from '@common/mudlet/keys';
+import { clearMudletImages } from '@common/mudlet/images';
+import { spansToRuns } from '@common/lib/runs';
+import { activateLink } from '@common/lib/mxplinks';
+import { useSessions, useUi } from '@common/state/stores';
 import {
   MudletRepoBrowser,
   PackageConsentHost,
   PackageManager,
   usePackageConsents,
   usePkgNav,
-} from '../src/components/dialogs/PackageDialogs';
-import { WorldPackagesSection } from '../src/components/dialogs/WorldPackagesSection';
-import type { SessionInfo } from '../src/api/types';
+} from '@common/components/dialogs/PackageDialogs';
+import { WorldPackagesSection } from '@common/components/dialogs/WorldPackagesSection';
+import type { SessionInfo } from '@common/api/types';
 
 const W = 'mud';
 

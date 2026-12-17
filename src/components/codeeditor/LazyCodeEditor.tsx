@@ -1,5 +1,5 @@
 import { forwardRef, lazy, Suspense } from 'react';
-import type { CodeEditorHandle, CodeEditorProps } from './types';
+import type { CodeEditorHandle, CodeEditorProps } from '@common/components/codeeditor/types';
 
 // CodeMirror (~300 kB) is only fetched when the first editor is rendered.
 const Inner = lazy(() => import('./CodeEditor'));

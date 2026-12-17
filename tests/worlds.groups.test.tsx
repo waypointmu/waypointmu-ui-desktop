@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { DEFAULT_GROUP, WorldManager, groupWorlds } from '../src/components/dialogs/WorldManager';
-import { SettingsDialog } from '../src/components/dialogs/SettingsDialog';
-import { MockEngine } from '../src/api/mock';
-import { DEFAULT_SETTINGS } from '../src/api/types';
-import type { WorldConfig } from '../src/api/types';
-import { useSettings, useUi } from '../src/state/stores';
+import { DEFAULT_GROUP, WorldManager, groupWorlds } from '@common/components/dialogs/WorldManager';
+import { SettingsDialog } from '@common/components/dialogs/SettingsDialog';
+import { MockEngine } from '@common/api/mock';
+import { DEFAULT_SETTINGS } from '@common/api/types';
+import type { WorldConfig } from '@common/api/types';
+import { useSettings, useUi } from '@common/state/stores';
 
 const w = (id: string, name: string, group?: string): WorldConfig => ({
   id,

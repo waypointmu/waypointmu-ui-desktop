@@ -1,12 +1,12 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import type { ConnectTarget, EngineEventName, EngineEvents, SessionInfo } from '../src/api/types';
-import { autoConnect } from '../src/state/controller';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import type { ConnectTarget, EngineEventName, EngineEvents, SessionInfo } from '@common/api/types';
+import { autoConnect } from '@common/state/controller';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
 import { stubLayout } from './helpers';
 
 // Which world is in front after a connection: one the user starts comes to the front (as TinyFugue's

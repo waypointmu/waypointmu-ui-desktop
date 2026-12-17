@@ -1,4 +1,4 @@
-import { standardThemes } from '../src/api/mock-themes';
+import { standardThemes } from '@common/api/mock-themes';
 
 export const BUILTIN_THEMES = standardThemes();
 export const [waypointmu, dark, light, highContrast, dungeon, sciFi, parchment] = BUILTIN_THEMES as [

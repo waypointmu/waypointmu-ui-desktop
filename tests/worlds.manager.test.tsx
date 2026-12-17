@@ -7,10 +7,10 @@ import {
   gameTypeName,
   loginWarning,
   validateWorld,
-} from '../src/components/dialogs/WorldManager';
-import { MockEngine } from '../src/api/mock';
-import type { SessionInfo, WorldConfig } from '../src/api/types';
-import { useSessions, useUi } from '../src/state/stores';
+} from '@common/components/dialogs/WorldManager';
+import { MockEngine } from '@common/api/mock';
+import type { SessionInfo, WorldConfig } from '@common/api/types';
+import { useSessions, useUi } from '@common/state/stores';
 
 const w = (id: string, name: string, extra: Partial<WorldConfig> = {}): WorldConfig => ({
   id,

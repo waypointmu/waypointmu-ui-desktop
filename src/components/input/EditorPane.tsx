@@ -1,10 +1,10 @@
 import type { KeyboardEvent, RefObject } from 'react';
 import { LazyCodeEditor } from '../codeeditor';
 import type { CodeEditorHandle, CursorInfo } from '../codeeditor';
-import type { BalanceIssue } from '../../lib/mushcode';
-import { lineCol } from '../../lib/softcode';
-import type { BlockProgress } from '../../lib/blocksender';
-import '../../styles/upload.css';
+import type { BalanceIssue } from '@common/lib/mushcode';
+import { lineCol } from '@common/lib/softcode';
+import type { BlockProgress } from '@common/lib/blocksender';
+import '@common/styles/upload.css';
 
 export interface EditorPaneProps {
   editorRef: RefObject<CodeEditorHandle>;
@@ -31,8 +31,8 @@ export interface EditorPaneProps {
   onHistory(): void;
 }
 
-const isMac = (): boolean => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
-export const modLabel = (): string => (isMac() ? 'Cmd' : 'Ctrl');
+import { modLabel } from '@common/lib/modLabel';
+export { modLabel };
 
 /**
  * The large multi-line code editor: toolbar plus the CodeMirror softcode editor (loaded lazily).

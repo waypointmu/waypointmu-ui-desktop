@@ -3,13 +3,13 @@
 // (the debugger, a client of the debug protocol) work; the other tabs say what is coming. A world
 // attached from another engine (`@host/world`) is shown from that engine, over its link.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dtApi, isPoppedWindow } from './api';
-import { DT_TABS, useDevTools, type DtTab } from './store';
+import { dtApi, isPoppedWindow } from '@common/devtools/api';
+import { DT_TABS, useDevTools, type DtTab } from '@common/devtools/store';
 import { ObjectTree, fromJSON } from './ObjectTree';
 import { bytes, clock, hexDump, matches, summary } from './format';
-import type { Frame, LogEntry, Msg, Result, Snapshot, StackFrame } from './types';
-import { focusPlace, openDevTools, winnav } from './winnav';
-import { useSessions, useUi } from '../state/stores';
+import type { Frame, LogEntry, Msg, Result, Snapshot, StackFrame } from '@common/devtools/types';
+import { focusPlace, openDevTools, winnav } from '@common/devtools/winnav';
+import { useSessions, useUi } from '@common/state/stores';
 import { errText } from './errtext';
 import { proto, targetOf } from './proto';
 import { SourcesPanel, useDebugFeed } from './Sources';

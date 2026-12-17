@@ -1,10 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyUpdate, SeqError } from '../src/model/apply';
-import { followModel, useModel } from '../src/model/store';
-import { ModelWindows, modelWindows } from '../src/model/ModelWindows';
-import type { Layout, ModelState, Node, Snapshot, TreeSnapshot, Update } from '../src/model/types';
+import { applyUpdate, SeqError } from '@common/model/apply';
+import { followModel, useModel } from '@common/model/store';
+import { ModelWindows, modelWindows } from '@common/model/ModelWindows';
+import type { Layout, ModelState, Node, Snapshot, TreeSnapshot, Update } from '@common/model/types';
 
 const vitals = (): Node => ({
   id: 'root',

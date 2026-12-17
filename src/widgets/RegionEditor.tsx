@@ -1,7 +1,7 @@
 // "Show snap regions": the player's regions drawn as yellow dotted outlines over the client, to
 // resize, move, split, delete, draw and rename. It edits a draft; Done keeps it, Cancel and Esc drop it.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointer, type ReactNode } from 'react';
-import { useWidgets } from './store';
+import { useWidgets } from '@common/widgets/store';
 import { track } from './WidgetSpace';
 import {
   addRegion,
@@ -18,7 +18,7 @@ import {
   type Edge,
   type Leaf,
   type Solved,
-} from './tree';
+} from '@common/widgets/tree';
 
 interface Move {
   key: string;

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { WorldManager } from '../src/components/dialogs/WorldManager';
-import { MockEngine } from '../src/api/mock';
-import type { WorldConfig, WorldField } from '../src/api/types';
-import { fieldValue, selectOptions, withFieldValue } from '../src/lib/worldFields';
-import { useSessions, useUi } from '../src/state/stores';
+import { WorldManager } from '@common/components/dialogs/WorldManager';
+import { MockEngine } from '@common/api/mock';
+import type { WorldConfig, WorldField } from '@common/api/types';
+import { fieldValue, selectOptions, withFieldValue } from '@common/lib/worldFields';
+import { useSessions, useUi } from '@common/state/stores';
 
 const w = (id: string, name: string, extra: Partial<WorldConfig> = {}): WorldConfig => ({
   id,

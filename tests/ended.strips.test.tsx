@@ -1,11 +1,11 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import type { SessionInfo } from '../src/api/types';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import type { SessionInfo } from '@common/api/types';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
 import { stubLayout } from './helpers';
 
 // The ended strip belongs to its own world's pane: one at most, gone with the tab or the reconnect, and its

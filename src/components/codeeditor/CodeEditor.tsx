@@ -15,13 +15,13 @@ import { indentUnit } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { linter, lintGutter } from '@codemirror/lint';
 import type { Diagnostic } from '@codemirror/lint';
-import { checkBalance } from '../../lib/mushcode';
-import type { BalanceIssue } from '../../lib/mushcode';
-import { currentChunk } from '../../lib/softcode';
-import '../../styles/codeeditor.css';
+import { checkBalance } from '@common/lib/mushcode';
+import type { BalanceIssue } from '@common/lib/mushcode';
+import { currentChunk } from '@common/lib/softcode';
+import '@common/styles/codeeditor.css';
 import { collapseCommand, collapseSelection, expandCommand, expandSelection } from './commands';
 import { mushBracketMatch, mushHighlight } from './extensions';
-import type { CodeEditorHandle, CodeEditorProps, CursorInfo } from './types';
+import type { CodeEditorHandle, CodeEditorProps, CursorInfo } from '@common/components/codeeditor/types';
 
 export { collapseSelection, expandSelection };
 export type { CodeEditorHandle, CodeEditorProps, CursorInfo };

@@ -2,9 +2,9 @@
 // touch, animations, shaped click areas and fonts.
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NodeView } from '../src/model/ModelWindows';
-import { colour, easing, loadFonts, movingSvg, safeCss, safeSvg, sample, type Anim } from '../src/model/artsvg';
-import type { Node } from '../src/model/types';
+import { NodeView } from '@common/model/ModelWindows';
+import { colour, easing, loadFonts, movingSvg, safeCss, safeSvg, sample, type Anim } from '@common/model/artsvg';
+import type { Node } from '@common/model/types';
 
 afterEach(() => {
   cleanup();

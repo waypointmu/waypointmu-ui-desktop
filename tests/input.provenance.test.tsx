@@ -1,15 +1,15 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import { resetStores, useSessions, useSettings, useUi } from '../src/state/stores';
-import { clearHistories } from '../src/state/history';
-import { clearDrafts } from '../src/lib/drafts';
-import { insertIntoInput } from '../src/help/command';
-import { requestHistoryEntry } from '../src/lib/inputevents';
-import { setTfBindings } from '../src/lib/tfkeys';
-import { clearEntered, LineProvenance } from '../src/lib/provenance';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
+import { clearHistories } from '@common/state/history';
+import { clearDrafts } from '@common/lib/drafts';
+import { insertIntoInput } from '@common/help/command';
+import { requestHistoryEntry } from '@common/lib/inputevents';
+import { setTfBindings } from '@common/lib/tfkeys';
+import { clearEntered, LineProvenance } from '@common/lib/provenance';
 import { stubLayout } from './helpers';
 
 // A line is the player's own (engine.inputTyped) only when nothing else wrote any of it.

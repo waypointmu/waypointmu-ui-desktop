@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { WorldManager } from '../src/components/dialogs/WorldManager';
-import { ErrorBoundary } from '../src/components/ErrorBoundary';
-import { describeCap } from '../src/components/dialogs/PermissionPrompt';
-import { scriptingSections } from '../src/components/dialogs/prefs/scripting';
-import { hostHidesPackageAction, packagesWhere } from '../src/lib/host';
-import { MockEngine } from '../src/api/mock';
-import { useSessions, useUi } from '../src/state/stores';
+import { WorldManager } from '@common/components/dialogs/WorldManager';
+import { ErrorBoundary } from '@common/components/ErrorBoundary';
+import { describeCap } from '@common/components/dialogs/PermissionPrompt';
+import { scriptingSections } from '@common/components/dialogs/prefs/scripting';
+import { hostHidesPackageAction, packagesWhere } from '@common/lib/host';
+import { MockEngine } from '@common/api/mock';
+import { useSessions, useUi } from '@common/state/stores';
 
 const setHost = (on: boolean, extra: object = {}): void => {
   (window as unknown as { WPMU_HOST?: object }).WPMU_HOST = on ? { features: [], ...extra } : undefined;

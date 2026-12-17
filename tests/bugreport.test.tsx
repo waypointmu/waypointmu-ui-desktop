@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/App';
-import { MockEngine } from '../src/api/mock';
-import type { BugReportExtras, BugReportFile, BugReportInfo } from '../src/api/types';
+import { App } from '@common/App';
+import { MockEngine } from '@common/api/mock';
+import type { BugReportExtras, BugReportFile, BugReportInfo } from '@common/api/types';
 import {
   BUG_URL_MAX,
   bugIssueUrl,
@@ -15,8 +15,8 @@ import {
   reportFiles,
   reportText,
   useBugDraft,
-} from '../src/lib/bugreport';
-import { resetStores, useUi } from '../src/state/stores';
+} from '@common/lib/bugreport';
+import { resetStores, useUi } from '@common/state/stores';
 import { MENUS } from '../src/components/menu/MenuBar';
 
 const INFO: BugReportInfo = {

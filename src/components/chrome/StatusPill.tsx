@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSessions, useUi } from '../../state/stores';
-import { formatClock } from '../../lib/humanize';
-import type { SessionInfo } from '../../api/types';
+import { useSessions, useUi } from '@common/state/stores';
+import { formatClock } from '@common/lib/humanize';
+import type { SessionInfo } from '@common/api/types';
 
 const LABEL = { connecting: 'Connecting', connected: 'Connected', ended: 'Ended' } as const;
 

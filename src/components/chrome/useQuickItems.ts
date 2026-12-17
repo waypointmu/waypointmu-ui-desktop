@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { showConnected, handleMenuAction } from '../../state/controller';
-import { useControllerRef } from '../../state/controller-context';
-import { useSessions, useSettings, useUi } from '../../state/stores';
-import type { WorldConfig } from '../../api/types';
+import { showConnected, handleMenuAction } from '@common/state/controller';
+import { useControllerRef } from '@common/state/controller-context';
+import { useSessions, useSettings, useUi } from '@common/state/stores';
+import type { WorldConfig } from '@common/api/types';
 import { MENUS } from '../menu/MenuBar';
-import { menuCommands, useMenuModel } from '../menu/worldMenus';
-import { useMenuSections } from '../menu/menuSections';
+import { menuCommands, useMenuModel } from '@common/components/menu/worldMenus';
+import { useMenuSections } from '@common/components/menu/menuSections';
 import type { MenuItem } from '../menu/MenuBar';
-import { collectsScriptErrors } from '../../lib/scriptErrors';
+import { collectsScriptErrors } from '@common/lib/scriptErrors';
 import { buildQuickItems } from './quickItems';
-import { openWidgetMenu, showSnapRegions } from '../../widgets/store';
+import { openWidgetMenu, showSnapRegions } from '@common/widgets/store';
 import type { QuickItem } from './quickItems';
-import { openAddMenu } from '../../widgets/userWidgets';
+import { openAddMenu } from '@common/widgets/userWidgets';
 
 /** Menu actions the palette offers, reusing the menus' own labels, shortcuts and handler (handleMenuAction). */
 const OFFER = [

@@ -16,10 +16,10 @@ import type {
   ReactNode,
   WheelEvent as ReactWheelEvent,
 } from 'react';
-import { useModel, treeById } from '../model/store';
-import type { Activation, Layout, Node, Placement } from '../model/types';
-import { useSessions, useUi } from '../state/stores';
-import { mudletImage, useMudletImages } from './images';
+import { useModel, treeById } from '@common/model/store';
+import type { Activation, Layout, Node, Placement } from '@common/model/types';
+import { useSessions, useUi } from '@common/state/stores';
+import { mudletImage, useMudletImages } from '@common/mudlet/images';
 import { asQss, placeStyle, qssStyle, runLines, runStyle } from './style';
 import type { Run } from './style';
 import './mudlet.css';

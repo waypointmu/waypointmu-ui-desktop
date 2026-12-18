@@ -320,6 +320,11 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
   font-size: 0.9em;
   line-height: 1;
 }
+/* the relay mark is a text arrow, which draws small next to an emoji of the same font size */
+.dh-row .dh-main .dh-status .dh-sym-relay {
+  font-size: 1.5em;
+  font-weight: 700;
+}
 .dh-row .dh-main .dh-status[data-state='connecting'] {
   border-color: var(--ui-warn);
   background: color-mix(in srgb, var(--ui-warn) 14%, var(--ui-panel-alt));

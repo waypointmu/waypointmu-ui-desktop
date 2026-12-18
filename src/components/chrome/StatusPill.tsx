@@ -76,7 +76,7 @@ export function StatusPill() {
         <i className="dh-dot" aria-hidden="true" />
         {LABEL[cur.state]}
         {onRelay && (
-          <span className="dh-sym" role="img" aria-label={relayWords} title={relayWords}>
+          <span className="dh-sym dh-sym-relay" role="img" aria-label={relayWords} title={relayWords}>
             ⇄
           </span>
         )}

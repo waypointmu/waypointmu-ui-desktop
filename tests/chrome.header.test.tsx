@@ -7,7 +7,8 @@ import { resetStores, useSessions, useSettings, useUi } from '@common/state/stor
 import { useChromePrefs } from '../src/components/chrome/prefs';
 import * as icons from '@common/components/icons';
 import { render as rtl } from '@testing-library/react';
-import { connectionFacts } from '../src/components/chrome/StatusPill';
+import type { SessionInfo } from '@common/api/types';
+import { StatusPill, connectionFacts, isTailscaleHost } from '../src/components/chrome/StatusPill';
 
 async function boot(search = ''): Promise<MockEngine> {
   window.history.replaceState({}, '', `/${search}`);
@@ -139,5 +140,41 @@ describe('the desktop header', () => {
       'Home',
     );
     expect(rows).toEqual(expect.arrayContaining([['Encryption', 'TLS: yes'], ['Runs on', 'the relay Home']]));
+  });
+});
+
+describe('the connection pill', () => {
+  const session = (tls: boolean, via = 'direct') =>
+    ({ id: 's1', name: 'Typhon', host: 'startrekkin.net', port: 1701, tls, state: 'connected', via, viaName: via === 'direct' ? undefined : 'Home', firstSeq: 1, lastSeq: 0 }) as unknown as SessionInfo;
+  const show = (s: SessionInfo) => {
+    act(() => useSessions.setState({ sessions: { s1: s }, order: ['s1'], fg: 's1' }));
+    return rtl(<StatusPill />);
+  };
+
+  it('says Connected, with 🔒 only when the link is encrypted and ⇄ when a relay holds the game', () => {
+    let r = show(session(false));
+    expect(screen.getByRole('button').textContent).toBe('Connected');
+    r.unmount();
+    r = show(session(true));
+    expect(screen.getByRole('button').textContent).toBe('Connected🔒');
+    expect(screen.getByRole('img', { name: 'Encrypted (TLS)' })).toBeTruthy();
+    r.unmount();
+    act(() => useUi.setState({ squatters: [{ id: 'home', name: 'Home', host: '100.101.102.103', port: 1, paired: true }] as never }));
+    r = show(session(true, 'home'));
+    expect(screen.getByRole('button').textContent).toBe('Connected⇄🔒');
+    expect(screen.getByRole('img', { name: 'Runs on the relay Home, over Tailscale' })).toBeTruthy();
+    r.unmount();
+    act(() => useUi.setState({ squatters: [{ id: 'home', name: 'Home', host: 'relay.example.com', port: 1, paired: true }] as never }));
+    show(session(false, 'home'));
+    expect(screen.getByRole('img', { name: 'Runs on the relay Home' })).toBeTruthy();
+  });
+
+  it('knows a Tailscale address and says so in the inspector', () => {
+    for (const h of ['100.64.0.1', '100.127.255.254', 'mac.tail1234.ts.net', 'Mac.Tail.TS.NET.']) expect(isTailscaleHost(h), h).toBe(true);
+    for (const h of ['100.63.0.1', '100.128.0.1', '192.168.1.5', 'example.com', '10.0.0.100']) expect(isTailscaleHost(h), h).toBe(false);
+    const s = session(true, 'home');
+    expect(connectionFacts(s, 'Home', '100.101.102.103')).toEqual(expect.arrayContaining([['Reached over', 'Tailscale']]));
+    expect(connectionFacts(s, 'Home', 'relay.example.com')).toEqual(expect.arrayContaining([['Reached over', 'the internet or your network']]));
+    expect(connectionFacts(s, 'Home').map((r) => r[0])).not.toContain('Reached over');
   });
 });

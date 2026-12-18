@@ -5,8 +5,16 @@ import type { SessionInfo } from '@common/api/types';
 
 const LABEL = { connecting: 'Connecting', connected: 'Connected', ended: 'Ended' } as const;
 
+/** Whether a host is on a Tailscale network: an address in 100.64.0.0/10 or a MagicDNS (.ts.net) name. */
+export function isTailscaleHost(host: string): boolean {
+  const h = host.trim().toLowerCase().replace(/\.$/, '');
+  if (h.endsWith('.ts.net')) return true;
+  const m = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h);
+  return !!m && Number(m[1]) >= 64 && Number(m[1]) <= 127;
+}
+
 /** What the inspector lists for a session (exported for the tests). */
-export function connectionFacts(s: SessionInfo, relayName?: string): [string, string][] {
+export function connectionFacts(s: SessionInfo, relayName?: string, relayHost?: string): [string, string][] {
   const rows: [string, string][] = [
     ['World', s.name],
     ['Address', `${s.host}:${s.port}`],
@@ -15,6 +23,7 @@ export function connectionFacts(s: SessionInfo, relayName?: string): [string, st
   ];
   if (s.via && s.via !== 'direct') {
     rows.push(['Runs on', `the relay ${relayName ?? s.viaName ?? s.via}`]);
+    if (relayHost) rows.push(['Reached over', isTailscaleHost(relayHost) ? 'Tailscale' : 'the internet or your network']);
     if (s.link) rows.push(['Link', s.link]);
   } else rows.push(['Runs on', 'this computer']);
   if (s.startedAt) rows.push(['Connected since', formatClock(s.startedAt)]);
@@ -23,7 +32,8 @@ export function connectionFacts(s: SessionInfo, relayName?: string): [string, st
   return rows;
 }
 
-/** The connection pill: state and TLS of the world in front; a click opens the inspector. No latency: the engine does not report one. */
+/** The connection pill: the state of the world in front, ⇄ when a relay holds it and 🔒 when the link is encrypted; a click opens the
+ * inspector with the words (this computer, a relay, Tailscale). No latency: the engine does not report one. */
 export function StatusPill() {
   const fg = useSessions((s) => s.fg);
   const sessions = useSessions((s) => s.sessions);
@@ -48,7 +58,10 @@ export function StatusPill() {
     };
   }, [open]);
   if (!cur) return null;
-  const relay = squatters.find((q) => q.id === cur.via)?.name;
+  const squatter = squatters.find((q) => q.id === cur.via);
+  const relay = squatter?.name;
+  const onRelay = !!cur.via && cur.via !== 'direct';
+  const relayWords = `Runs on the relay ${relay ?? cur.viaName ?? cur.via}${squatter?.host && isTailscaleHost(squatter.host) ? ', over Tailscale' : ''}`;
   return (
     <span className="dh-statuswrap" ref={ref}>
       <button
@@ -62,12 +75,21 @@ export function StatusPill() {
       >
         <i className="dh-dot" aria-hidden="true" />
         {LABEL[cur.state]}
-        <span className="dh-status-tls"> · {cur.tls ? 'TLS' : 'plain'}</span>
+        {onRelay && (
+          <span className="dh-sym" role="img" aria-label={relayWords} title={relayWords}>
+            ⇄
+          </span>
+        )}
+        {cur.tls && (
+          <span className="dh-sym" role="img" aria-label="Encrypted (TLS)" title="Encrypted (TLS)">
+            🔒
+          </span>
+        )}
       </button>
       {open && (
         <div className="dh-inspect" role="dialog" aria-label="Connection">
           <dl>
-            {connectionFacts(cur, relay).map(([k, v]) => (
+            {connectionFacts(cur, relay, squatter?.host).map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
                 <dd>{v}</dd>

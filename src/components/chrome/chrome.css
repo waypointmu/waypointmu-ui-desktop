@@ -316,6 +316,10 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
   background: color-mix(in srgb, var(--ui-ok) 14%, var(--ui-panel-alt));
   color: var(--ui-ok);
 }
+.dh-row .dh-main .dh-status .dh-sym {
+  font-size: 0.9em;
+  line-height: 1;
+}
 .dh-row .dh-main .dh-status[data-state='connecting'] {
   border-color: var(--ui-warn);
   background: color-mix(in srgb, var(--ui-warn) 14%, var(--ui-panel-alt));
@@ -504,9 +508,6 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
   }
   .dh-row .dh-worlds span,
   .dh-row .dh-tool span {
-    display: none;
-  }
-  .dh-row .dh-status-tls {
     display: none;
   }
 }

@@ -178,3 +178,13 @@ describe('the connection pill', () => {
     expect(connectionFacts(s, 'Home').map((r) => r[0])).not.toContain('Reached over');
   });
 });
+
+describe('pillState', () => {
+  it('does not say Connected when the relay link is down', async () => {
+    const { pillState } = await import('../src/components/chrome/StatusPill');
+    expect(pillState({ state: 'connected', link: 'attached' }).label).toBe('Connected');
+    expect(pillState({ state: 'connected', link: undefined }).label).toBe('Connected');
+    expect(pillState({ state: 'connected', link: 'unreachable' })).toEqual({ label: 'Unreachable', look: 'ended' });
+    expect(pillState({ state: 'connected', link: 'detached' }).label).toBe('Detached');
+  });
+});

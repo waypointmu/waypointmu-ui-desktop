@@ -5,6 +5,13 @@ import type { SessionInfo } from '@common/api/types';
 
 const LABEL = { connecting: 'Connecting', connected: 'Connected', ended: 'Ended' } as const;
 
+/** What the pill says: a relay's session whose link to us is down is not "Connected", whatever the game side last said. */
+export function pillState(s: Pick<SessionInfo, 'state' | 'link'>): { label: string; look: 'connected' | 'connecting' | 'ended' } {
+  if (s.state === 'connected' && s.link === 'unreachable') return { label: 'Unreachable', look: 'ended' };
+  if (s.state === 'connected' && s.link === 'detached') return { label: 'Detached', look: 'connecting' };
+  return { label: LABEL[s.state], look: s.state };
+}
+
 /** Whether a host is on a Tailscale network: an address in 100.64.0.0/10 or a MagicDNS (.ts.net) name. */
 export function isTailscaleHost(host: string): boolean {
   const h = host.trim().toLowerCase().replace(/\.$/, '');
@@ -67,14 +74,14 @@ export function StatusPill() {
       <button
         type="button"
         className="dh-status"
-        data-state={cur.state}
+        data-state={pillState(cur).look}
         aria-expanded={open}
         aria-haspopup="dialog"
         title={`${cur.name} (${cur.host}:${cur.port})`}
         onClick={() => setOpen((v) => !v)}
       >
         <i className="dh-dot" aria-hidden="true" />
-        {LABEL[cur.state]}
+        {pillState(cur).label}
         {onRelay && (
           <span className="dh-sym dh-sym-relay" role="img" aria-label={relayWords} title={relayWords}>
             ⇄

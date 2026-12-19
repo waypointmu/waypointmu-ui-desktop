@@ -12,6 +12,9 @@ import { buildQuickItems } from './quickItems';
 import { openWidgetMenu, showSnapRegions } from '@common/widgets/store';
 import type { QuickItem } from './quickItems';
 import { openAddMenu } from '@common/widgets/userWidgets';
+import { noted, UNAVAILABLE_TEXT } from '@common/a11y/gate';
+import { useA11yOn } from '@common/a11y/store';
+import { announce } from '@common/a11y/announce';
 
 /** Menu actions the palette offers, reusing the menus' own labels, shortcuts and handler (handleMenuAction). */
 const OFFER = [
@@ -37,6 +40,7 @@ const clean = (s: string): string => s.replace(/\.\.\.$/, '');
 
 /** The palette's items: commands (the menus' actions), saved worlds (loaded when it opens) and open tabs. */
 export function useQuickItems(open: boolean): QuickItem[] {
+  const a11y = useA11yOn();
   const controller = useControllerRef();
   const engine = useUi((s) => s.engine);
   const order = useSessions((s) => s.order);
@@ -73,7 +77,7 @@ export function useQuickItems(open: boolean): QuickItem[] {
         commands.push({
           id: `cmd:${action}`,
           group: 'Commands',
-          label: clean(action === 'search' ? 'Search scrollback' : mi.label),
+          label: noted(clean(action === 'search' ? 'Search scrollback' : mi.label), action),
           hint: mi.shortcut,
           words: m.label,
           run: () => {
@@ -83,10 +87,19 @@ export function useQuickItems(open: boolean): QuickItem[] {
         });
       }
     if (hasSession) {
+      // Accessibility mode has no widgets: the entries stay and say so
+      const w = (name: string, run: () => void): (() => void) =>
+        a11y
+          ? () => {
+              const t = UNAVAILABLE_TEXT(name);
+              announce(t);
+              useUi.getState().toast('info', t);
+            }
+          : run;
       commands.push(
-        { id: 'cmd:snap-regions', group: 'Commands', label: 'Edit snap regions', words: 'show snap regions widgets layout', run: showSnapRegions },
-        { id: 'cmd:add-widget', group: 'Commands', label: 'Add a widget to this world', words: 'widget add on off map plus', run: openAddMenu },
-        { id: 'cmd:widgets', group: 'Commands', label: 'Widget layout', words: 'widgets snap free lock reopen closed layout', run: openWidgetMenu },
+        { id: 'cmd:snap-regions', group: 'Commands', label: noted('Edit snap regions', 'snap-regions'), words: 'show snap regions widgets layout', run: w('Widget snap regions', showSnapRegions) },
+        { id: 'cmd:add-widget', group: 'Commands', label: noted('Add a widget to this world', 'add-widget'), words: 'widget add on off map plus', run: w('Widgets', openAddMenu) },
+        { id: 'cmd:widgets', group: 'Commands', label: noted('Widget layout', 'widgets'), words: 'widgets snap free lock reopen closed layout', run: w('Widgets', openWidgetMenu) },
       );
     }
     commands.push({
@@ -124,5 +137,5 @@ export function useQuickItems(open: boolean): QuickItem[] {
           .catch((e: unknown) => useUi.getState().toast('error', String(e instanceof Error ? e.message : e)));
       },
     });
-  }, [controller, engine, order, sessions, worlds, packageCommands, sections, logged]);
+  }, [controller, engine, order, sessions, worlds, packageCommands, sections, logged, a11y]);
 }

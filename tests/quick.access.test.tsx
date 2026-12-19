@@ -48,7 +48,7 @@ describe('QuickPalette', () => {
     const b = vi.fn();
     const onClose = vi.fn();
     render(<QuickPalette items={[mk('a', 'Alpha', 'Commands', a), mk('b', 'Beta', 'Worlds', b)]} onClose={onClose} />);
-    const input = screen.getByRole('textbox', { name: 'Quick access search' });
+    const input = screen.getByRole('combobox', { name: 'Quick access search' });
     expect(input).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(b).toHaveBeenCalled();
@@ -60,12 +60,12 @@ describe('QuickPalette', () => {
     const a = vi.fn();
     const onClose = vi.fn();
     render(<QuickPalette items={[mk('a', 'Alpha', 'Commands', a), mk('b', 'Beta', 'Worlds')]} onClose={onClose} />);
-    await userEvent.type(screen.getByRole('textbox'), 'alp');
+    await userEvent.type(screen.getByRole('combobox'), 'alp');
     expect(screen.queryByRole('option', { name: /Beta/ })).toBeNull();
     await userEvent.click(screen.getByRole('option', { name: /Alpha/ }));
     expect(a).toHaveBeenCalled();
     onClose.mockClear();
-    await userEvent.type(screen.getByRole('textbox'), '{Escape}');
+    await userEvent.type(screen.getByRole('combobox'), '{Escape}');
     expect(onClose).toHaveBeenCalled();
   });
 });
@@ -106,7 +106,7 @@ describe('the Quick pill and shortcut', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Quick access' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Quick access' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Quick access search' }), 'settings{Enter}');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Quick access search' }), 'settings{Enter}');
     expect(screen.queryByRole('dialog', { name: 'Quick access' })).toBeNull();
     expect(['settings', 'session']).toContain(useUi.getState().dialog);
   });
@@ -173,7 +173,7 @@ describe('items packages add to the menus', () => {
     act(() => useUi.getState().openDialog(null));
     await userEvent.click(screen.getByRole('button', { name: 'Quick access' }));
     const dlg = await screen.findByRole('dialog', { name: 'Quick access' });
-    const input = within(dlg).getByRole('textbox', { name: 'Quick access search' });
+    const input = within(dlg).getByRole('combobox', { name: 'Quick access search' });
     // added while the palette is open
     let added = 0;
     act(() => {
@@ -187,7 +187,7 @@ describe('items packages add to the menus', () => {
     // the package removes it (its layout was deleted): it leaves the palette
     await userEvent.click(screen.getByRole('button', { name: 'Quick access' }));
     const dlg2 = await screen.findByRole('dialog', { name: 'Quick access' });
-    await userEvent.type(within(dlg2).getByRole('textbox', { name: 'Quick access search' }), 'night');
+    await userEvent.type(within(dlg2).getByRole('combobox', { name: 'Quick access search' }), 'night');
     await within(dlg2).findByRole('option', { name: /Night watch/ });
     await act(async () => {
       await engine.removeMenuItem('', added);

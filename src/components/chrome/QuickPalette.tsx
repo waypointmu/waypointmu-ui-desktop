@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { filterQuick, loadRecent, pushRecent } from './quickItems';
 import type { QuickItem } from './quickItems';
 
@@ -15,8 +15,17 @@ export function QuickPalette({ items, onClose }: { items: QuickItem[]; onClose: 
   const recentIds = q.trim() ? [] : recent;
   const shown = useMemo(() => filterQuick(items, q, recent), [items, q, recent]);
 
+  const uid = useId();
+  const listId = `${uid}-list`;
+  const optId = (i: number): string => `${uid}-opt-${i}`;
+  // the way back: where the focus was when the palette opened (the input line when that is gone)
   useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
     input.current?.focus();
+    return () => {
+      if (prev && prev.isConnected) prev.focus();
+      else document.querySelector<HTMLElement>('.inputline textarea, .inputline input')?.focus();
+    };
   }, []);
   useEffect(() => {
     list.current?.querySelector('.sel')?.scrollIntoView?.({ block: 'nearest' });
@@ -43,9 +52,15 @@ export function QuickPalette({ items, onClose }: { items: QuickItem[]; onClose: 
       <div
         className="dh-qp"
         role="dialog"
+        aria-modal="true"
         aria-label="Quick access"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
+          // a combobox is the one stop in the dialog: Tab stays in it (the options are reached by the arrow keys)
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            input.current?.focus();
+          }
           if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
@@ -55,6 +70,11 @@ export function QuickPalette({ items, onClose }: { items: QuickItem[]; onClose: 
       >
         <input
           ref={input}
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={shown[sel] ? optId(sel) : undefined}
           aria-label="Quick access search"
           value={q}
           placeholder="Quick access: a command or a world…"
@@ -75,15 +95,22 @@ export function QuickPalette({ items, onClose }: { items: QuickItem[]; onClose: 
             }
           }}
         />
-        <ul ref={list} role="listbox" aria-label="Results">
+        <ul ref={list} id={listId} role="listbox" aria-label="Results">
           {shown.map((it, i) => {
             const h = heading(i);
             return (
               <li key={it.id} role="presentation">
-                {h && <div className="dh-qp-h">{h}</div>}
+                {h && (
+                  <div className="dh-qp-h" aria-hidden="true">
+                    {h}
+                  </div>
+                )}
                 <button
                   type="button"
                   role="option"
+                  id={optId(i)}
+                  tabIndex={-1}
+                  aria-label={`${it.label}${it.hint ? `, ${it.hint}` : ''}, ${recentIds.includes(it.id) ? 'recent' : it.group}`}
                   aria-selected={i === sel}
                   className={i === sel ? 'sel' : ''}
                   onMouseEnter={() => setSel(i)}
@@ -95,8 +122,11 @@ export function QuickPalette({ items, onClose }: { items: QuickItem[]; onClose: 
               </li>
             );
           })}
-          {shown.length === 0 && <li className="dh-qp-none">No matches.</li>}
+          {shown.length === 0 && <li className="dh-qp-none" role="presentation">No matches.</li>}
         </ul>
+        <div className="sr-only" role="status" aria-live="polite">
+          {shown.length === 0 ? 'No matches' : `${shown.length} ${shown.length === 1 ? 'result' : 'results'}`}
+        </div>
       </div>
     </div>
   );

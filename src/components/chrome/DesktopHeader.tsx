@@ -14,6 +14,7 @@ import { WindowControls } from '../window/WindowControls';
 import { MenuDropdown, MacPopover } from './AppMenu';
 import { QuickPalette } from './QuickPalette';
 import { useQuickItems } from './useQuickItems';
+import { useA11yOn } from '@common/a11y/store';
 import { EditorIcon, GearIcon, GlobeIcon, HelpIcon, LogoIcon, SearchIcon } from '@common/components/icons';
 import { useChromePrefs } from './prefs';
 import { LayoutToolButton } from '@common/widgets/LayoutButton';
@@ -40,6 +41,7 @@ export function DesktopHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bar, setBar] = useState<{ index: number; n: number } | null>(null);
   const [barShown, setBarShown] = useState(false);
+  const a11y = useA11yOn();
   const [quick, setQuick] = useState(false);
   const quickItems = useQuickItems(quick);
   const closeQuick = useCallback(() => setQuick(false), []);
@@ -197,7 +199,7 @@ export function DesktopHeader() {
           <GlobeIcon />
           <span>Worlds</span>
         </button>
-        {(canEdit || view === 'screen') && (
+        {!a11y && (canEdit || view === 'screen') && (
           <button
             type="button"
             className={`dh-tool${view === 'screen' ? ' is-active' : ''}`}
@@ -219,8 +221,8 @@ export function DesktopHeader() {
         >
           <SearchIcon />
         </button>
-        <AddWidgetButton />
-        <LayoutToolButton />
+        {!a11y && <AddWidgetButton />}
+        {!a11y && <LayoutToolButton />}
         <button type="button" className="dh-icon" aria-label="Settings" title={`Settings (${mac ? '⌘,' : 'Ctrl+,'})`} onClick={() => act('settings')}>
           <GearIcon />
         </button>

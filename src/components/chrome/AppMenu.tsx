@@ -9,6 +9,7 @@ import { Items, useMenus } from '../menu/MenuBar';
 import type { MenuItem } from '../menu/MenuBar';
 import { useChromePrefs } from './prefs';
 import { useFilesFlag } from '../../files/filesFlag';
+import { noted } from '@common/a11y/gate';
 
 /** Focus the first (or n-th) enabled button of a container. */
 function buttons(root: HTMLElement | null, sel: string): HTMLButtonElement[] {
@@ -105,12 +106,12 @@ export function MacPopover({ close }: { close(): void }) {
         </button>
         <button type="button" role="menuitem" onClick={() => act('widget-manager')}>
           <span className="dh-check" aria-hidden="true" />
-          Widget Manager…
+          {noted('Widget Manager…', 'widget-manager')}
         </button>
         {filesOn && (
           <button type="button" role="menuitem" onClick={() => act('files')}>
             <span className="dh-check" aria-hidden="true" />
-            File Manager…
+            {noted('File Manager…', 'files')}
           </button>
         )}
         <hr role="separator" />

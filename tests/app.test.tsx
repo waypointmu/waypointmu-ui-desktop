@@ -39,7 +39,7 @@ describe('App smoke (mock mode)', () => {
     expect(el.style.color).toBe(rgbOf(dark.ansi[14])); // from the theme, never hard-coded
     expect(el.className).toContain('b');
     expect(screen.getByRole('tablist', { name: 'Sessions' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo', { name: 'Status' })).toBeInTheDocument();
   });
 
   it('has landmarks: header/main/footer and a labelled input', async () => {
@@ -415,7 +415,7 @@ describe('accessibility', () => {
   it('status bar shows built-in segments and engine status fields', async () => {
     await boot();
     await userEvent.keyboard('{Escape}');
-    const bar = screen.getByRole('status', { name: 'Status' });
+    const bar = screen.getByRole('contentinfo', { name: 'Status' });
     expect(bar).toHaveTextContent('Hogwarts MUSH');
     expect(bar).toHaveTextContent('Connected');
     expect(bar).toHaveTextContent(/Active: \d/);

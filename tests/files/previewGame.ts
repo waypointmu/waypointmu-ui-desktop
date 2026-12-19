@@ -16,6 +16,7 @@ const fetchSummary = (n: string[]) => ({ requested: n, fetched: n, complete: tru
 
 export function scriptGame(host: MockGmppHost, opts: { upload?: 'ok' | 'fail'; tracked?: boolean } = {}): PreviewGameState {
   const st: PreviewGameState = { tracked: opts.tracked ? ['#101', '#102'] : [], baselines: {}, labeled: null, games: {}, uploads: 0 };
+  host.cache();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   host.on('gmpp.projectFor', ({ path }) => (String(path).startsWith('proj/') ? projectRef('proj', { configPath: 'proj/gmpp-project.json', config: { roots: ['space.mush'], objects: st.tracked } }) : { found: false, role: 'none' }));
   host.on('gmpp.add', ({ objects }) => { st.tracked = [...new Set([...st.tracked, ...(objects as string[])])]; return { ok: true }; });

@@ -18,8 +18,7 @@ import type {
 } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, sayError, useGmppEnv, useRunner } from './shared';
 import { hostPort, profileFor, useGameBinding, whyNot, worldName } from './binding';
-import { recordUpload, recordVerify, useSync, wouldOverwrite } from './syncStore';
-import { ago } from './GamePanel';
+import { STALE_HOURS, ago, recordUpload, recordVerify, recordVerifyResult, stalenessOf, useSync, wouldOverwrite, type CheckRecord } from './syncStore';
 
 export interface UploadDialogProps {
   project: GmppProjectRef;
@@ -168,7 +167,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
         }),
       );
       setRun(r);
-      recordUpload(root, dir, session.id, !!r.result?.done && r.status === 'done');
+      recordUpload(root, dir, session.id, !!r.result?.done && r.status === 'done', 'none', r.result?.game ?? (gameId || undefined), r.result?.build?.id);
       if (r.id) onRunId?.(r.id);
       setDeciding(needsDecision(r));
     } catch (e) {
@@ -186,6 +185,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
       const v = await runner.run((id) => bridge.uploadVerify({ root, dir, id, game: g, session: session?.id, build: run?.result?.build?.id }));
       setVerify(v);
       if (v.report) recordVerify(root, dir, v.report.ok ? 'ok' : 'differs');
+      if (session) recordVerifyResult(root, dir, session.id, v);
     } catch (e) {
       setVerifyError(sayError(e));
     }
@@ -504,7 +504,14 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
 }
 
 /** What the last check found, put in front of the person right where they confirm: an upload replaces the game's text with the project's. */
-export function BeforeYouSend({ checked, game }: { checked: { at: number; outcome: { kind: string; r?: { report?: { objects: { units: { remoteChange: string }[] }[] } } } } | null; game: string }) {
+export function BeforeYouSend({ checked, game }: { checked: { at: number; restored?: CheckRecord['restored']; outcome: { kind: string; r?: { report?: { objects: { units: { remoteChange: string }[] }[] } } } } | null; game: string }) {
+  const stale = checked ? stalenessOf(checked) : null;
+  if (checked && stale)
+    return (
+      <p role="status" className="wpg-warn" aria-label="Before you send">
+        The last check ({ago(checked.at)}, in an earlier session) is stale: {stale === 'files' ? 'your files changed since' : `it is older than ${STALE_HOURS} hours`}, so it is not shown as what {game} holds now. An upload replaces what is on the game with the project&apos;s text, including anything the game changed on its own. You can close this, run Check for changes in the Game tab, and come back.
+      </p>
+    );
   if (!checked || checked.outcome.kind !== 'result' || !checked.outcome.r?.report)
     return (
       <p role="status" className="wpg-dim" aria-label="Before you send">

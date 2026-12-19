@@ -13,7 +13,9 @@ import { MatchPanel } from './MatchPanel';
 import { BaselinePanel } from './BaselinePanel';
 import { hostPort, profileFor, useGameBinding, worldName } from './binding';
 import { useBaseline } from './baselineStore';
-import { STEPS, nextStep, recordCheck, useSync, type CheckOutcome } from './syncStore';
+import { STALE_HOURS, STEPS, ago, checkLine, clearVerifyAsk, nextStep, recordCheck, recordVerify, recordVerifyResult, stalenessOf, useSync, whyNoVerify, type CheckOutcome } from './syncStore';
+import { fingerprintOf, saveCheck, useRestoredCheck } from './checkCache';
+import { VerifyView } from './UploadDialog';
 
 export interface GamePanelProps {
   backend: FileBackend;
@@ -28,13 +30,7 @@ export interface GamePanelProps {
 
 
 const enc = new TextEncoder();
-/** "just now", "3 min ago": when something was last read */
-export function ago(at: number, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 45) return 'just now';
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
-  return `${Math.round(s / 3600)} h ago`;
-}
+export { ago };
 /** the project folder as a backend path ("." is the root) */
 export const dirPath = (dir: string | undefined): string => (!dir || dir === '.' ? '' : dir);
 
@@ -72,6 +68,8 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
   const runner = useRunner(bridge);
   const { connect } = useGmppEnv();
   const binding = useGameBinding(bridge, root, dir, live, project.config?.game);
+  // the last check of an earlier session of the app, kept in the editor's cache, comes back when its game is bound
+  useRestoredCheck(bridge, root, dir, live, binding);
   // the connection this project is bound to; every game action here goes to it
   const session = binding.status === 'bound' ? binding.session : null;
   // the last check lives in the sync store: it is still here after the drawer shows another tab, and the status bar reads it
@@ -103,9 +101,12 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
       return;
     }
     try {
+      // what the files are when the check starts: it is kept with the result, to tell later whether the files have changed since
+      const fp = await fingerprintOf(bridge, root, dir);
       // a dry run: nothing is written. verifyWrites makes "apply" a write that was planned and checked.
       const r = await runner.run((id) => bridge.standing({ root, dir, id, session: s.id, verifyWrites: true, ...(saved?.map || saved?.baseRef ? { game: saved.id } : {}) }));
       recordCheck(root, dir, s.id, { kind: 'result', r });
+      void saveCheck(bridge, root, dir, s, Date.now(), fp, r);
     } catch (e) {
       recordCheck(root, dir, s.id, { kind: 'error', message: sayError(e), code: codeOf(e) });
     }
@@ -231,6 +232,30 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
     el?.querySelector<HTMLElement>('button, input, summary')?.focus();
   };
   const up = sync.upload && sync.upload.session === binding.boundId ? sync.upload : null;
+  const verifyWhy = whyNoVerify(sync, binding);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  /** reads the game with the bound connection and compares it with what the last upload sent */
+  const verifyNow = async (): Promise<void> => {
+    setVerifyMsg(null);
+    if (!up?.game) return;
+    const open = await binding.refresh();
+    const s = binding.boundId ? open.find((x) => x.id === binding.boundId && x.state === 'connected') : undefined;
+    if (!s) return setVerifyMsg(unboundText(binding));
+    try {
+      const v = await runner.run((id) => bridge.uploadVerify({ root, dir, id, game: up.game!, session: s.id, build: up.build }));
+      recordVerifyResult(root, dir, s.id, v);
+      if (v.report) recordVerify(root, dir, v.report.ok ? 'ok' : 'differs');
+    } catch (e) {
+      setVerifyMsg(sayError(e));
+    }
+  };
+  // a menu item or the palette asked for the verify: it runs here, where the progress and the result are shown
+  const askedVerify = !!sync.verifyAsked;
+  useEffect(() => {
+    if (!askedVerify) return;
+    clearVerifyAsk(root, dir);
+    if (verifyWhy === null && !runner.running) void verifyNow();
+  }, [askedVerify]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastUpload = up ? `Last upload ${ago(up.at)}: ${up.ok ? (up.verify === 'ok' ? 'verified' : up.verify === 'differs' ? 'the game differs from what was sent' : 'not verified yet') : 'stopped before the end'}.` : '';
 
   const copyProtected = async (u: GmppStandingUnit): Promise<void> => {
@@ -258,7 +283,9 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
   const units = report ? unitsOf(report) : [];
   const applyUnits = units.filter((u) => u.action === 'apply-remote');
   const busy = runner.running;
-  const canWrite = live && !!session && !readOnly && !busy;
+  const stale = sync.check && sync.check.session === binding.boundId ? stalenessOf(sync.check) : null;
+  // a report of an earlier session that is stale is shown, but not acted on: check again first
+  const canWrite = live && !!session && !readOnly && !busy && !stale;
   const probs = problemLines(outcome?.kind === 'result' ? outcome.r.fetch : undefined);
 
   return (
@@ -349,7 +376,7 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
               Check for changes
             </button>
           )}
-          {live && session && sync.check && sync.check.session === binding.boundId && <span className="wpg-dim">Last checked {ago(sync.check.at)}.</span>}
+          {live && session && sync.check && sync.check.session === binding.boundId && <span className={`wpg-dim${stalenessOf(sync.check) ? ' wpg-warn' : ''}`}>{checkLine(sync.check)}</span>}
         </div>
         {live && session && tracked.length === 0 && <p className="wpg-dim">Track at least one object to check it against the game.</p>}
         <ProgressBar runner={runner} what="the check" />
@@ -467,6 +494,13 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
       {outcome?.kind === 'result' && (
         <section aria-label="Changes">
           <h4>Changes</h4>
+          {sync.check?.restored && (
+            <p role="status" aria-label="About this check" className={stale ? 'wpg-warn' : 'wpg-dim'}>
+              {stale
+                ? `This is the check of your last session (${ago(sync.check.at)}). ${stale === 'files' ? 'Stale: your files changed since.' : `Stale: older than ${STALE_HOURS} hours.`} Check for changes again before you rely on it.`
+                : `This is the check of your last session (${ago(sync.check.at)}). Your files have not changed since.`}
+            </p>
+          )}
           {outcome.r.status === 'cancelled' && (
             <p role="status" className="wpg-warn">
               Stopped. {report ? `This is what was reached: ${outcome.r.fetch?.fetched.length ?? 0} of ${outcome.r.fetch?.requested.length ?? 0} objects.` : 'Nothing was reached.'}
@@ -524,6 +558,16 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
             </button>
             <span className="wpg-dim">{lastUpload}</span>
           </div>
+          <div className="wpg-row">
+            <button type="button" onClick={() => void verifyNow()} disabled={busy || verifyWhy !== null} aria-describedby="wpg-verify-why">
+              Verify against the game
+            </button>
+            <span id="wpg-verify-why" className="wpg-dim">
+              {verifyWhy ?? 'Reads the game and checks that it holds what the last upload sent. Nothing is changed.'}
+            </span>
+          </div>
+          {verifyMsg && <p role="alert">{verifyMsg}</p>}
+          {sync.verify && sync.verify.session === binding.boundId && <VerifyView v={sync.verify.result} />}
         </section>
       )}
 

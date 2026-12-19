@@ -40,6 +40,18 @@ export class MockGmppFailure extends Error {
   }
 }
 
+/** The editor's cache (gmpp.cache.*) in memory. Give the same one to a second host to simulate the app being started again. */
+export class MockCache {
+  readonly entries = new Map<string, { at: number; payload: unknown }>();
+  /** what gmpp.cache.fingerprint answers: change it to say the project's files changed */
+  fingerprint = 'fp-1';
+  /** gmpp.cache.get / put / clear / fingerprint all fail (a cache that cannot be used) */
+  broken = false;
+  static key(p: Record<string, unknown>): string {
+    return [p.root, p.dir, p.kind, p.key].join('|');
+  }
+}
+
 export class MockGmppHost {
   /** every call, in order */
   readonly calls: { method: string; params: Record<string, unknown> }[] = [];
@@ -71,6 +83,40 @@ export class MockGmppHost {
     this.on('gmpp.session.list', () => ({ sessions: all, current: cur?.id ?? null }));
     this.on('gmpp.session.current', () => ({ session: cur }));
     return this;
+  }
+
+  /** Scripts the gmpp.cache.* calls over a cache that outlives the host (so a second host over the same cache is a restart). */
+  cache(c: MockCache = new MockCache()): MockCache {
+    const gate = (): void => {
+      if (c.broken) throw new MockGmppFailure('io', 'the cache cannot be used');
+    };
+    this.on('gmpp.cache.get', (p) => {
+      gate();
+      const e = c.entries.get(MockCache.key(p));
+      return e ? { found: true, at: e.at, payload: structuredClone(e.payload) } : { found: false };
+    });
+    this.on('gmpp.cache.put', (p) => {
+      gate();
+      const at = (this.clock += 10);
+      c.entries.set(MockCache.key(p), { at, payload: structuredClone(p.payload) });
+      return { at };
+    });
+    this.on('gmpp.cache.clear', (p) => {
+      gate();
+      let n = 0;
+      for (const k of [...c.entries.keys()]) {
+        if (k.startsWith(`${p.root}|${p.dir}|`) && (!p.kind || k.split('|')[2] === p.kind)) {
+          c.entries.delete(k);
+          n++;
+        }
+      }
+      return { removed: n };
+    });
+    this.on('gmpp.cache.fingerprint', () => {
+      gate();
+      return { fingerprint: c.fingerprint };
+    });
+    return c;
   }
 
   /** Makes a method fail with this code. */

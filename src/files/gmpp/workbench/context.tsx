@@ -49,6 +49,10 @@ export interface WbContext {
   upload(): void;
   /** the Upload dialog is not offered (no live calls) */
   canUpload: boolean;
+  /** why "Verify against the game" is not available (one line), or null */
+  verifyWhy: string | null;
+  /** reads the game and checks it holds what the last upload sent (the Game tab runs it and shows the result) */
+  verify(): void;
   /** the project file is to be written with the current options */
   saveProject(): void;
   openHelp(): void;

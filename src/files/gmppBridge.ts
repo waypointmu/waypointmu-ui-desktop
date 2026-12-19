@@ -261,6 +261,13 @@ export interface GmppBridge {
   uploadPlan(req: GmppUploadPlanReq): Promise<GmppUploadPlan>;
   uploadRun(req: GmppUploadRunReq): Promise<GmppUploadRunResult>;
   uploadVerify(req: GmppUploadVerifyReq): Promise<GmppVerifyResult>;
+  /** The editor's derived-data cache (outside the project, disposable): one entry by kind and key. */
+  cacheGet(root: string, dir: string, kind: string, key: string): Promise<{ found: boolean; at?: number; payload?: unknown }>;
+  cachePut(root: string, dir: string, kind: string, key: string, payload: unknown): Promise<void>;
+  /** Forgets one kind (or everything) kept for the project. */
+  cacheClear(root: string, dir: string, kind?: string): Promise<number>;
+  /** A hash of what a cached result is computed from: the tracked objects, the defines and the text of every project file. */
+  cacheFingerprint(root: string, dir: string): Promise<string>;
   gamesList(root: string, dir: string): Promise<GmppGameProfile[]>;
   gamesGet(root: string, dir: string, id: string): Promise<GmppGameProfile>;
   gamesSave(root: string, dir: string, game: GmppGameProfile): Promise<GmppGameProfile>;
@@ -459,6 +466,10 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
       const r = await job<GmppVerifyResult>('gmpp.upload.verify', withId(req) as unknown as Record<string, unknown>);
       return { ...r, report: normVerify(r.report) };
     },
+    cacheGet: async (root, dir, kind, key) => ask('gmpp.cache.get', { root, dir, kind, key }),
+    cachePut: async (root, dir, kind, key, payload) => void (await ask('gmpp.cache.put', { root, dir, kind, key, payload })),
+    cacheClear: async (root, dir, kind) => (await ask<{ removed: number }>('gmpp.cache.clear', { root, dir, ...(kind ? { kind } : {}) })).removed,
+    cacheFingerprint: async (root, dir) => (await ask<{ fingerprint: string }>('gmpp.cache.fingerprint', { root, dir })).fingerprint,
     gamesList: async (root, dir) => arr((await ask<{ games: GmppGameProfile[] | null }>('gmpp.games.list', { root, dir })).games),
     gamesGet: async (root, dir, id) => (await ask<{ game: GmppGameProfile }>('gmpp.games.get', { root, dir, id })).game,
     gamesSave: async (root, dir, game) => (await ask<{ game: GmppGameProfile }>('gmpp.games.save', { root, dir, game })).game,

@@ -15,6 +15,8 @@ import type { WorkspaceTabContext } from '../GmppWorkspace';
 import { UploadDialog } from '../UploadDialog';
 import { UploadGate, type Gate } from './UploadGate';
 import { useGameBinding } from '../binding';
+import { askVerify, useSync, whyNoVerify } from '../syncStore';
+import { useRestoredCheck } from '../checkCache';
 import { baselineFinding, useBaseline } from '../baselineStore';
 import { chipText } from '../GameChip';
 import { ConfigPlanDialog } from './ConfigPlanDialog';
@@ -133,6 +135,10 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
   // the game this project is bound to: every game action follows it
   const binding = useGameBinding(bridge, root, dir, avail.live && active, ref?.config?.game);
   const [uploading, setUploading] = useState(false);
+  // the last check kept in the editor's cache comes back with the bound game (the status bar's chip reads it)
+  useRestoredCheck(bridge, root, dir, avail.live && active, binding);
+  const syncNow = useSync(root, dir);
+  const verifyWhy = whyNoVerify(syncNow, binding);
 
   const rel = openPath === null ? null : relTo(dir, openPath);
   useEffect(() => {
@@ -260,6 +266,13 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     showTab: setTab,
     upload,
     canUpload: true,
+    verifyWhy,
+    verify: () => {
+      // the Game tab runs it, with its progress bar and the result
+      askVerify(root, dir);
+      setTab('game');
+      setPanelN((n) => n + 1);
+    },
     saveProject: () => void openPlan(!hasProjectFile),
     openHelp: () => setHelp(true),
     openDefines: () => setDefs(true),
@@ -449,6 +462,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
       { label: 'Build again', keys: 'Ctrl+R', run: () => void store.refresh() },
       { label: 'Show the Game tab (sync with the game)', run: () => (setTab('game'), setPanelN((n) => n + 1)) },
       { label: 'Upload to the game...', run: upload },
+      // the palette has no disabled state: an unavailable item says why, in the note, instead of doing nothing
+      { label: verifyWhy === null ? 'Verify against the game' : 'Verify against the game (unavailable)', run: () => (verifyWhy === null ? ctx.verify() : setNote(verifyWhy)) },
       ...(!readOnly && hasProjectFile ? [{ label: 'Save defines to the project file...', run: () => void openPlan(false) }] : []),
       { label: 'Workbench help and shortcuts', run: () => setHelp(true) },
     ],

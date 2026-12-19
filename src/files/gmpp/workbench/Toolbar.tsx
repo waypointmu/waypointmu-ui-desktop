@@ -61,6 +61,8 @@ export function Toolbar() {
           </p>
           <button type="button" data-close onClick={() => void store.refresh()} aria-keyshortcuts="Control+R Meta+R">Refresh (Ctrl+R)</button>
           <button type="button" data-close onClick={() => w.showTab('dryrun')}>Dry run</button>
+          <button type="button" data-close disabled={w.verifyWhy !== null} aria-describedby="wbt-verify-why" onClick={w.verify}>Verify against the game</button>
+          {w.verifyWhy !== null && <p id="wbt-verify-why" className="wbt-cost">{w.verifyWhy}</p>}
           {w.createProject ? (
             <button type="button" data-close onClick={w.createProject}>Create gmpp-project.json</button>
           ) : (

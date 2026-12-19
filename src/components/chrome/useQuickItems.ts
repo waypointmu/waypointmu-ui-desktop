@@ -15,6 +15,8 @@ import { openAddMenu } from '@common/widgets/userWidgets';
 import { noted, UNAVAILABLE_TEXT } from '@common/a11y/gate';
 import { useA11yOn } from '@common/a11y/store';
 import { announce } from '@common/a11y/announce';
+import { TOOLBAR_ITEMS } from '@common/a11y/Toolbar';
+import { runAccessibilityCommand } from '@common/a11y/commands';
 
 /** Menu actions the palette offers, reusing the menus' own labels, shortcuts and handler (handleMenuAction). */
 const OFFER = [
@@ -102,6 +104,18 @@ export function useQuickItems(open: boolean): QuickItem[] {
         { id: 'cmd:widgets', group: 'Commands', label: noted('Widget layout', 'widgets'), words: 'widgets snap free lock reopen closed layout', run: w('Widgets', openWidgetMenu) },
       );
     }
+    if (a11y)
+      // everything on the accessible toolbar is here too (Switch world and Quick Access are this list itself)
+      for (const it of TOOLBAR_ITEMS)
+        if (it.id !== 'worlds' && it.id !== 'quick')
+          commands.push({
+            id: `a11y:${it.id}`,
+            group: 'Commands',
+            label: `Accessibility: ${it.label}`,
+            hint: it.keys?.replace(' Meta+K', ''),
+            words: `accessibility screen reader ${it.what} /accessibility ${it.slash}`,
+            run: () => runAccessibilityCommand(it.slash),
+          });
     commands.push({
       id: 'cmd:mute',
       group: 'Commands',

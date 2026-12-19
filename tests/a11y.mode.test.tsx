@@ -286,6 +286,58 @@ describe('when the system reports a screen reader', () => {
   });
 });
 
+describe('activity in other worlds and the toolbar', () => {
+  it('the toolbar is there in the mode and not outside it; Switch world opens Quick Access, which lists every toolbar command', async () => {
+    await boot(false);
+    expect(screen.queryByRole('toolbar', { name: 'Accessibility commands' })).toBeNull();
+    cleanup();
+    engine.dispose();
+    await boot(true);
+    expect(screen.getByRole('toolbar', { name: 'Accessibility commands' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Switch world' }));
+    const box = await screen.findByRole('combobox', { name: 'Quick access search' });
+    await userEvent.type(box, 'Accessibility:');
+    for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'History', 'Preferences', 'Turn off Accessibility mode'])
+      expect(await screen.findByRole('option', { name: new RegExp(`Accessibility: ${n}`) })).toBeInTheDocument();
+  });
+  it('/accessibility activity reads the counts of every world', async () => {
+    await boot(true);
+    input().focus();
+    await userEvent.type(input(), '/accessibility activity{Enter}');
+    await waitFor(() => expect(useAnnouncements.getState().last).toMatch(/\bnone\b|new lines?/));
+  });
+  it('Preferences: the frequency select, the sentence with validation and reset, the cue, and each saved world', { timeout: 30000 }, async () => {
+    await boot(true);
+    act(() => useUi.getState().openPrefs('accessibility'));
+    await screen.findByRole('dialog');
+    const freq = await screen.findByLabelText('How often to announce activity in another world');
+    expect(within(freq).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Every time (each batch of new text; can be noisy)',
+      'Once, until I visit that world',
+      'At most once every N seconds',
+      'Never',
+    ]);
+    expect(useA11y.getState().activityFreq).toBe('once');
+    await userEvent.selectOptions(freq, 'interval');
+    expect(useA11y.getState().activityFreq).toBe('interval');
+    const sentence = screen.getByLabelText('The sentence');
+    await userEvent.clear(sentence);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/cannot be empty/);
+    expect(useA11y.getState().activityTemplate).toBe('Activity detected in {world}'); // not kept while invalid
+    await userEvent.type(sentence, 'News in {{world}');
+    expect(useA11y.getState().activityTemplate).toBe('News in {world}');
+    await userEvent.click(screen.getByRole('button', { name: /Reset to/ }));
+    expect(useA11y.getState().activityTemplate).toBe('Activity detected in {world}');
+    await userEvent.selectOptions(screen.getByLabelText('Activity cue'), 'both');
+    expect(useA11y.getState().activityCue).toBe('both');
+    const each = await screen.findAllByRole('combobox', { name: /./ });
+    const world = each.find((c) => within(c).queryByRole('option', { name: 'Important lines only' }));
+    expect(world).toBeTruthy();
+    await userEvent.selectOptions(world as HTMLElement, 'important');
+    expect(Object.values(useA11y.getState().worldFreq)).toEqual(['important']);
+  });
+});
+
 describe('axe', () => {
   for (const on of [false, true]) {
     const mode = on ? 'mode on' : 'mode off';

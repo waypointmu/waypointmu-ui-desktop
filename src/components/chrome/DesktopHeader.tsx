@@ -91,6 +91,17 @@ export function DesktopHeader() {
     return () => window.removeEventListener('keydown', onKey);
   }, [mac]);
 
+  // Accessibility mode's toolbar (and /accessibility worlds, quick) ask for Quick Access
+  useEffect(() => {
+    const open = (e: Event): void => {
+      (e as CustomEvent<{ handled: boolean }>).detail.handled = true;
+      setMenuOpen(false);
+      setQuick(true);
+    };
+    window.addEventListener('wpmu:quick-access', open);
+    return () => window.removeEventListener('wpmu:quick-access', open);
+  }, []);
+
   // Windows and Linux: Alt alone shows the classic bar, Alt+letter opens that menu in it, Escape hides it
   useEffect(() => {
     if (mac) return undefined;

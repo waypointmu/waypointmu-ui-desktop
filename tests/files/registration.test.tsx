@@ -31,10 +31,10 @@ const toolsItems = (menus = MENUS): string[] =>
   menus.find((m) => m.label === 'Tools')!.items.flatMap((i) => (i === 'sep' ? [] : [i.label]));
 
 describe('the registration', () => {
-  it('the screen is a registered part and the flag is off by default', () => {
+  it('the screen is a registered part and the flag is on by default', () => {
     expect(parts().FileManager).toBeTypeOf('function');
     expect(parts().filesEnabled).toBeTypeOf('function');
-    expect(filesEnabled()).toBe(false);
+    expect(filesEnabled()).toBe(true);
   });
 
   it('the menu model has the entry, and gateFiles drops it while the flag is off', () => {
@@ -63,6 +63,7 @@ describe('in the app', () => {
   }
 
   it('flag off: no menu entry, and the action does nothing', async () => {
+    useFilesFlag.getState().set(false);
     await boot();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Tools' }));
     expect(screen.queryByRole('menuitem', { name: /File Manager/ })).toBeNull();
@@ -80,6 +81,7 @@ describe('in the app', () => {
   });
 
   it('the application popover shows the entry only while the flag is on', async () => {
+    useFilesFlag.getState().set(false);
     const { rerender } = render(<MacPopover close={() => undefined} />);
     expect(screen.queryByRole('menuitem', { name: /File Manager/ })).toBeNull();
     act(() => useFilesFlag.getState().set(true));

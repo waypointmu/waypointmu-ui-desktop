@@ -297,8 +297,18 @@ describe('activity in other worlds and the toolbar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Switch world' }));
     const box = await screen.findByRole('combobox', { name: 'Quick access search' });
     await userEvent.type(box, 'Accessibility:');
-    for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'History', 'Preferences', 'Turn off Accessibility mode'])
+    for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'Announcement rules', 'History', 'Preferences', 'Turn off Accessibility mode'])
       expect(await screen.findByRole('option', { name: new RegExp(`Accessibility: ${n}`) })).toBeInTheDocument();
+  });
+  it('/accessibility rules opens the announcement rules dialog, which is labelled and holds the focus, and Escape returns to the input', async () => {
+    await boot(true);
+    input().focus();
+    await userEvent.type(input(), '/accessibility rules{Enter}');
+    const dlg = await screen.findByRole('dialog', { name: 'Announcement rules' });
+    await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true));
+    expect(screen.getByRole('radio', { name: 'Someone pages me' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Announcement rules' })).toBeNull());
   });
   it('/accessibility activity reads the counts of every world', async () => {
     await boot(true);

@@ -9,6 +9,7 @@ import type { GmppDefineSuggestion, GmppDiscovery, GmppFetchSummary, GmppGamePro
 import { Modal, ProgressBar, codeOf, parseObjects, sayError, sortObjects, useGmppEnv, useRunner } from './shared';
 import { StandingView, unitsOf } from './StandingView';
 import { GameChip } from './GameChip';
+import { MatchPanel } from './MatchPanel';
 import { hostPort, profileFor, useGameBinding, worldName } from './binding';
 
 export interface GamePanelProps {
@@ -91,7 +92,7 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
     }
     try {
       // a dry run: nothing is written. verifyWrites makes "apply" a write that was planned and checked.
-      const r = await runner.run((id) => bridge.standing({ root, dir, id, session: s.id, verifyWrites: true }));
+      const r = await runner.run((id) => bridge.standing({ root, dir, id, session: s.id, verifyWrites: true, ...(saved?.map || saved?.baseRef ? { game: saved.id } : {}) }));
       setOutcome({ kind: 'result', r });
     } catch (e) {
       setOutcome({ kind: 'error', message: sayError(e), code: codeOf(e) });
@@ -401,6 +402,14 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
             {suggestMsg && <p role="status">{suggestMsg}</p>}
             {suggest && <SuggestView sg={suggest} readOnly={readOnly} onUse={(remember) => void useDefines(suggest, remember)} onClose={() => setSuggest(null)} />}
           </div>
+        )}
+        {live && session && tracked.length > 0 && (
+          <MatchPanel
+            session={session}
+            readOnly={readOnly}
+            busy={busy || suggestRunner.running}
+            onAdopted={(g) => setSaved(g)}
+          />
         )}
         <ProgressBar runner={runner} what="the check" />
         {note && <p role="status">{note}</p>}

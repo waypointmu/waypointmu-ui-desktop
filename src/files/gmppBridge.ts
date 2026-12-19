@@ -19,6 +19,8 @@ import type {
   GmppDiscovery,
   GmppLiveReq,
   GmppSuggestDefinesResult,
+  GmppMatchResult,
+  GmppAdoptBaseResult,
   GmppCanonicalOptions,
   GmppCheckSummary,
   GmppConfigPlan,
@@ -233,6 +235,10 @@ export interface GmppBridge {
   discover(root: string, dir: string): Promise<GmppDiscovery>;
   /** Which define set matches the game on a connection: read-only probes of the game. Nothing is changed. */
   suggestDefines(req: GmppLiveReq & { objects?: string[]; maxFlags?: number }): Promise<GmppSuggestDefinesResult>;
+  /** Proposes which object of the game is each object of the project, by similarity (no baseline needed). Reads the game; nothing is changed or applied. */
+  match(req: GmppLiveReq & { objects?: string[]; names?: Record<string, string>; candidates?: string[]; noLookup?: boolean }): Promise<GmppMatchResult>;
+  /** Records a confirmed mapping ("#project": "#game") as the base of the game and keeps it in the game's profile. */
+  matchAdopt(req: GmppLiveReq & { game: string; map: Record<string, string>; source?: 'game' | 'existing'; name?: string }): Promise<GmppAdoptBaseResult>;
   fetch(req: GmppFetchReq): Promise<GmppFetchResult>;
   sync(req: GmppSyncReq): Promise<GmppSyncResult>;
   standing(req: GmppStandingReq): Promise<GmppStandingResult>;
@@ -371,6 +377,25 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
         ...r,
         suggestion: s && { ...s, defines: arr(s.defines), add: arr(s.add), remove: arr(s.remove), reasons: arr(s.reasons), candidates: arr(s.candidates).map((c) => ({ ...c, flags: arr(c.flags), defines: arr(c.defines) })), fetched: arr(s.fetched), problems: arr(s.problems), created: { ...s.created, missing: arr(s.created?.missing) } },
       };
+    },
+    match: async (req) => {
+      const r = await job<GmppMatchResult>('gmpp.match', withId(req) as unknown as Record<string, unknown>);
+      const m = r.match;
+      return {
+        ...r,
+        match: m && {
+          ...m,
+          objects: arr(m.objects).map((o) => ({ ...o, sameAttrs: arr(o.sameAttrs), differAttrs: arr(o.differAttrs), absentAttrs: arr(o.absentAttrs), extraAttrs: arr(o.extraAttrs), alternatives: arr(o.alternatives) })),
+          counts: rec(m.counts),
+          read: arr(m.read),
+          problems: arr(m.problems),
+          notes: arr(m.notes),
+        },
+      };
+    },
+    matchAdopt: async (req) => {
+      const r = await job<GmppAdoptBaseResult>('gmpp.match.adopt', withId(req) as unknown as Record<string, unknown>);
+      return r.adopted ? { ...r, adopted: { ...r.adopted, missing: arr(r.adopted.missing), problems: arr(r.adopted.problems) } } : r;
     },
     fetch: async (req) => {
       const r = await job<GmppFetchResult>('gmpp.fetch', withId(req) as unknown as Record<string, unknown>);

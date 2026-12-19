@@ -253,6 +253,11 @@ export interface GmppDefineCandidate {
   equal: number;
   differ: number;
   absent: number;
+  /** attributes alike (60% or more, the identical ones too) and the mean similarity 0..1 */
+  similar?: number;
+  avgSim?: number;
+  /** "N of M attributes similar (avg X%), K identical" */
+  detail?: string;
   score: number;
   chosen?: boolean;
 }
@@ -274,6 +279,82 @@ export interface GmppDefineSuggestion {
 }
 
 export type GmppSuggestDefinesResult = GmppJob & { suggestion?: GmppDefineSuggestion };
+
+// ---- matching the project to a game by similarity
+
+/** same: the game's object at the project's own dbref; matched: found at another dbref; ambiguous: two are about as alike; none: nothing alike */
+export type GmppMatchStatus = 'same' | 'matched' | 'ambiguous' | 'none';
+
+/** Another object of the game that could be the one. */
+export interface GmppMatchCandidate {
+  /** "#N" */
+  game: string;
+  name?: string;
+  /** 0..1 */
+  confidence: number;
+  identical: number;
+  different: number;
+  absent: number;
+}
+
+/** The proposal for one object of the project (api.ObjectMatch). */
+export interface GmppObjectMatch {
+  /** "#N", the project's dbref */
+  project: string;
+  /** the name the project suggests (a #define name read as words) */
+  name?: string;
+  attrs: number;
+  status: GmppMatchStatus;
+  /** "#N" of the game ("" for none) */
+  game?: string;
+  gameName?: string;
+  /** 0..1 */
+  confidence: number;
+  /** confident enough to be preselected */
+  auto: boolean;
+  /** attributes equal but for noise / with another text / the project has and the game lacks / the game has and the project lacks */
+  identical: number;
+  different: number;
+  absent: number;
+  extra: number;
+  sameAttrs?: string[] | null;
+  differAttrs?: string[] | null;
+  absentAttrs?: string[] | null;
+  extraAttrs?: string[] | null;
+  alternatives?: GmppMatchCandidate[] | null;
+}
+
+/** gmpp.match: api.MatchReport. */
+export interface GmppMatchReport {
+  objects: GmppObjectMatch[];
+  /** every object is at its own dbref in the game */
+  identity: boolean;
+  counts: Record<string, number>;
+  auto: number;
+  read: string[];
+  problems?: GmppProblem[] | null;
+  notes?: string[] | null;
+}
+
+export type GmppMatchResult = GmppJob & { match?: GmppMatchReport };
+
+/** api.AdoptResult. */
+export interface GmppAdoptResult {
+  game: string;
+  ref: string;
+  snapshot: string;
+  /** game: the matched texts of the game; existing: the project's existing/ texts */
+  source: string;
+  objects: number;
+  attributes: number;
+  mapped: number;
+  identity: boolean;
+  missing?: string[] | null;
+  problems?: GmppProblem[] | null;
+  profileCreated: boolean;
+}
+
+export type GmppAdoptBaseResult = GmppJob & { adopted?: GmppAdoptResult; game?: GmppGameProfile };
 
 // ---- long calls
 
@@ -567,6 +648,8 @@ export interface GmppGameProfile {
   created?: string;
   /** the -D flags this game is built with (INSTALL, WITH_EXISTING, ...): the define set that belongs to it */
   defines?: string[];
+  /** which object of THIS game is each object of the project ("#10": "#110"), found by similarity and confirmed by a person; reading goes through it, uploading is refused while it is not the identity */
+  map?: Record<string, string>;
 }
 
 /** minc.Decl: NO json tags, so the names are Go's. */

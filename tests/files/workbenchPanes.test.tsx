@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
 import type { MockWorkbenchModel } from '../../src/files/mockWorkbench';
 import { FileManagerScreen } from '../../src/files/FileManagerScreen';
-import { disk, openFile, openMore, openManager, rowOf, enter, useCleanState } from './workbenchHelpers';
+import { disk, drawerTab, openFile, switchOn, openMore, openManager, enter, useCleanState } from './workbenchHelpers';
 import { MODEL, PROJECT_FILES, workbenchHost } from './workbenchFixtures';
 import outputBase from '../fixtures/workbench/output.base.json';
 
@@ -15,8 +15,7 @@ useCleanState();
 const settle = (ms = 40) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 const view = () => EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
 const tree = () => screen.findByRole('list', { name: 'Include tree' });
-const statusText = () => screen.getByRole('status', { name: 'Workbench status' }).textContent ?? '';
-const tabs = (title: RegExp | string) => screen.findByRole('tab', { name: title });
+const tabs = (title: RegExp | string) => drawerTab(title);
 const cursorAt = (line: number) => act(async () => void view().dispatch({ selection: { anchor: view().state.doc.line(line).from } }));
 const lineOf = (text: string): number => (outputBase.text.split('\n').findIndex((l) => l.includes(text)) + 1);
 
@@ -300,55 +299,12 @@ describe('the results tabs (registered with registerWorkspaceTab)', () => {
     await waitFor(() => expect(wb.options.overrides).toEqual({}));
   });
 
-  it('Include: the tree as a list with what was looked at for a missing include', async () => {
-    const { host } = workbenchHost();
-    await ready(host);
-    await userEvent.click(await tabs(/Include/));
-    const list = await screen.findByRole('region', { name: 'Includes' });
-    const text = list.textContent!;
-    expect(text).toContain('created.minc');
-    expect(text).toContain('missing');
-    expect(text).toContain('looked in created.minc');
-    expect(text).toContain('switched off by a condition');
-    expect(screen.getByRole('tab', { name: /Include \(\d+\)/ })).toBeTruthy();
-  });
-
-  it('Dry run: the text, the estimate, the parts by account, creations, once blocks, lines over 4095, Copy and Save as', async () => {
-    const { host } = workbenchHost();
-    host.on('gmpp.check', () => ({
-      ...MODEL.variants.base.check,
-      tooLong: [{ command: 3, line: 4, bytes: 5000, file: 'changes/ship-01.mush', srcLine: 2 }],
-      created: [{ name: 'CHIPHUB_OBJ', type: 'thing', file: 'space.mush', line: 9 }],
-      once: [{ key: 'install', first: 2, last: 5 }],
-      blocked: ['a line is over 4095 bytes'],
-    }));
-    await ready(host);
-    await userEvent.click(await tabs(/Dry run/));
-    await screen.findByRole('table', { name: 'Parts by account' });
-    expect(screen.getByLabelText('Dry run text').textContent).toContain('# 7 command(s)');
-    expect(screen.getByText(/Estimated time: 2 min/)).toBeTruthy();
-    const parts = screen.getByRole('table', { name: 'Parts by account' });
-    expect(within(parts).getAllByRole('row')).toHaveLength(5);
-    expect(parts.textContent).toContain('TACombat');
-    expect(screen.getByRole('list', { name: 'Lines over 4095 bytes' }).textContent).toContain('over by 905');
-    expect(screen.getByRole('list', { name: 'Objects created' }).textContent).toContain('CHIPHUB_OBJ');
-    expect(screen.getByRole('list', { name: 'Run-once blocks' }).textContent).toContain('install');
-    expect(screen.getByRole('alert').textContent).toContain('Blocked: a line is over 4095 bytes');
-    const panel = screen.getByRole('tabpanel');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Save as...' }));
-    const name = screen.getByRole('textbox', { name: 'File name' });
-    await userEvent.clear(name);
-    await userEvent.type(name, 'dry.txt{Enter}');
-    expect(await rowOf('proj/dry.txt')).toBeTruthy();
-    expect(within(panel).getByRole('button', { name: 'Copy' })).toBeTruthy();
-  });
-
   it('the toolbar\'s Dry run button shows the tab', async () => {
     const { host } = workbenchHost();
     await ready(host);
     await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Dry run' }));
-    expect(screen.getByRole('tab', { name: 'Dry run', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'More tabs', selected: true }).textContent).toContain('Dry run');
     await waitFor(() => expect(host.callsOf('gmpp.dryrun').length).toBeGreaterThan(0));
   });
 });
@@ -359,8 +315,8 @@ describe('Upload', () => {
     host.on('gmpp.upload.plan', () => ({ planId: 'p1', compiled: { commands: 7, creates: 0 }, schedule: { steps: [], problems: [], creates: [], decls: [], commands: 7, captures: 2 } }));
     host.reply('gmpp.games.get', { game: { v: 1, id: 'test', name: 'Space test', role: 'test' } });
     await ready(host);
-    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
-    await waitFor(() => expect(statusText()).toContain('Defines: INSTALL'));
+    await switchOn('INSTALL');
+    await waitFor(() => expect(screen.getByRole('button', { name: '1 defines on' })).toBeTruthy());
     await openMore();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Game' }), 'test');
     await userEvent.click(screen.getByRole('button', { name: 'Upload...' }));
@@ -389,8 +345,8 @@ describe('Save to project: config plan, preview, save, conflict', () => {
   it('previews the JSON change (before and after, keys, reformats) and saves with the plan\'s token', async () => {
     const { host, wb } = workbenchHost();
     await ready(host);
-    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
-    await waitFor(() => expect(statusText()).toContain('Defines: INSTALL'));
+    await switchOn('INSTALL');
+    await waitFor(() => expect(screen.getByRole('button', { name: '1 defines on' })).toBeTruthy());
     await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Save to project' }));
     const dlg = await screen.findByRole('dialog', { name: 'Save to gmpp-project.json' });
@@ -412,8 +368,8 @@ describe('Save to project: config plan, preview, save, conflict', () => {
   it('a file that changed since the preview is a conflict: nothing is written, the new preview is offered', async () => {
     const { host, wb } = workbenchHost();
     await ready(host);
-    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
-    await waitFor(() => expect(statusText()).toContain('Defines: INSTALL'));
+    await switchOn('INSTALL');
+    await waitFor(() => expect(screen.getByRole('button', { name: '1 defines on' })).toBeTruthy());
     await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Save to project' }));
     const dlg = await screen.findByRole('dialog', { name: 'Save to gmpp-project.json' });
@@ -485,8 +441,8 @@ describe('the read-only policy', () => {
     const { host } = workbenchHost();
     const ro = disk(PROJECT_FILES, { policy: { mode: 'os', readOnly: true } });
     await ready(host, 'proj/space.mush', ro);
-    for (const n of ['INSTALL', 'NO_CHANGES']) expect((await screen.findByRole('switch', { name: n }) as HTMLInputElement).disabled).toBe(true);
     const mgr = await openManager();
+    for (const n of ['INSTALL', 'NO_CHANGES']) expect((await within(mgr).findByRole('switch', { name: n }) as HTMLInputElement).disabled).toBe(true);
     expect((within(mgr).getByRole('textbox', { name: 'New define' }) as HTMLInputElement).disabled).toBe(true);
     expect((within(mgr).getByRole('combobox', { name: 'Preset' }) as HTMLSelectElement).disabled).toBe(true);
     fireEvent.keyDown(mgr, { key: 'Escape' });

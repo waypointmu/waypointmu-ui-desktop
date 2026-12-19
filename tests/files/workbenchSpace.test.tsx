@@ -29,13 +29,12 @@ describe('a space-like include tree', () => {
     expect(ship.closest('ul')!.closest('li')!.querySelector(':scope > button')!.getAttribute('aria-label')).toBe('changes/ALL.mush: ok');
   });
 
-  it('the Include tab lists them in a window, not all at once', async () => {
+  it('the include tree is not repeated in the Workbench drawer: it is the sidebar\'s Project tab only', async () => {
     const h = host();
     await openFile(h.host);
-    await userEvent.click(await screen.findByRole('tab', { name: /Include/ }));
-    const list = await screen.findByRole('region', { name: 'Includes' });
-    expect(list.querySelectorAll('.wbr-row').length).toBeLessThan(space.files);
-    expect(list.querySelectorAll('.wbr-row').length).toBeGreaterThan(10);
-    expect(screen.getByRole('tab', { name: `Include (${space.files})` })).toBeTruthy();
+    await screen.findByRole('list', { name: 'Include tree' });
+    expect(screen.queryByRole('tab', { name: /Include/ })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'More tabs' }));
+    expect(screen.queryByRole('menuitem', { name: /Include/ })).toBeNull();
   });
 });

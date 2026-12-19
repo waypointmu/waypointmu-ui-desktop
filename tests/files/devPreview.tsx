@@ -4,6 +4,7 @@ import '@common/styles/app.css';
 import '@common/components/brand/theme-waypointmu.css';
 import { applyTheme, fallbackTheme } from '@common/themes';
 import lightTheme from '@common/api/mock-themes/light.json';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FileManagerScreen } from '../../src/files/FileManagerScreen';
 import { MockDiskBridge } from '../../src/files/mockDiskBridge';
@@ -31,4 +32,17 @@ const bridge = new MockDiskBridge({ roots: { home: { path: '/Users/me/work', fil
 const { host } = workbenchHost();
 host.on('gmpp.upload.plan', () => ({ planId: 'p1', compiled: { commands: 7, creates: 0 }, schedule: { stage: 'full', steps: [], problems: [], creates: [{ Decl: { Name: 'SHIP_OBJ', ObjName: 'Ship Registry', Type: 'thing' }, Action: 'create' }], decls: [], commands: 7, captures: 2 } }));
 if (q.get('nogame')) host.reply('gmpp.session.current', { session: null });
-createRoot(document.getElementById('root')!).render(<FileManagerScreen bridge={bridge} gmpp={q.get('gmpp') === '0' ? null : host.bridge()} onClose={() => {}} />);
+// closing the File Manager shows a stand-in for the game; opening it again must find the manager where it was left
+function Preview() {
+  const [open, setOpen] = useState(true);
+  return open ? (
+    <FileManagerScreen bridge={bridge} gmpp={q.get('gmpp') === '0' ? null : host.bridge()} onClose={() => setOpen(false)} />
+  ) : (
+    <div style={{ padding: 40, color: '#ccc', fontFamily: 'system-ui' }}>
+      <h2>The game</h2>
+      <p>The File Manager is closed.</p>
+      <button type="button" onClick={() => setOpen(true)}>Open File Manager</button>
+    </div>
+  );
+}
+createRoot(document.getElementById('root')!).render(<Preview />);

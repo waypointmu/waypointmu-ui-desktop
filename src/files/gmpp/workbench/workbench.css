@@ -120,3 +120,7 @@
 .wbd-table td:first-child { min-width: 9em; }
 .wbd-table th:last-child, .wbd-table td:last-child { width: 4.5em; text-align: right; }
 .wbd-table td { overflow-wrap: break-word; word-break: normal; }
+.wbt-toast { position: fixed; left: 50%; bottom: 44px; z-index: 30000; transform: translateX(-50%); margin: 0; padding: 6px 14px; max-width: min(560px, 92vw); font-size: 0.9rem; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 8px; box-shadow: 0 6px 20px #0007; cursor: pointer; } /* theme-ok: shadow */
+.wbt-pop-box button[role='menuitem'].on { border-color: var(--ui-accent); font-weight: 600; }
+.wbt .wbt-cost { font-size: 0.8rem; color: var(--ui-text-dim); }
+.wbt-pop-box .wbt-cost { margin: 0; }

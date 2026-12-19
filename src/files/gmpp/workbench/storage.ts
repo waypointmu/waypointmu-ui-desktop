@@ -20,3 +20,20 @@ export const write = (key: string, v: unknown): void => {
     /* private mode: remembered for as long as the window lives */
   }
 };
+
+/** The Workbench drawer's tab, kept for the session: the panel comes back on the same one. */
+const TAB_KEY = 'wpmu.workbench.tab';
+export const readDrawerTab = (): string => {
+  try {
+    return sessionStorage.getItem(TAB_KEY) ?? 'commands';
+  } catch {
+    return 'commands';
+  }
+};
+export const writeDrawerTab = (t: string): void => {
+  try {
+    sessionStorage.setItem(TAB_KEY, t);
+  } catch {
+    /* not remembered */
+  }
+};

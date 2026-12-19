@@ -5,18 +5,15 @@ import { shown } from '@common/files';
 import { useWb } from './context';
 import { defineName } from './store';
 
-/** The whole account of the build, at the foot of the Workbench panel: commands and bytes, defines, accounts, the game, the cost. */
+/** The foot of the Workbench drawer: what is not in the status bar (commands and bytes, accounts, the game, the cost). The error and warning counts and the defines are in the status bar only. */
 export function DetailLine({ connection }: { connection: string }) {
   const { state } = useWb();
   const s = state.summary;
-  const defines = (state.options?.options.defines ?? []).map(defineName);
   const accounts = [...new Set((s?.chunks ?? []).map((c) => c.user).filter(Boolean))];
   return (
     <div className="wbsb" role="status" aria-label="Workbench status">
       <span>{s ? `${s.counts.commands.toLocaleString()} commands, ${s.total.toLocaleString()} bytes` : state.error ? 'no build' : 'building'}</span>
-      <span>Defines: {defines.length ? defines.map(shown).join(' ') : 'none'}</span>
       <span>Accounts: {accounts.length ? `${accounts.length} (${accounts.slice(0, 4).map(shown).join(', ')}${accounts.length > 4 ? ', ...' : ''})` : 'none'}</span>
-      <span>{s ? `${s.counts.errors} errors, ${s.counts.warnings} warnings` : ''}</span>
       <span>{connection}</span>
       <span>{state.busy > 0 ? 'Building...' : state.stale ? 'Output is stale' : s ? `Built ${state.tookMs ?? 0} ms${s.cached ? ', from the cache' : ''}` : ''}</span>
     </div>

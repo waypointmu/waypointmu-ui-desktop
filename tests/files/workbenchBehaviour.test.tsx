@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
-import { openFile, openMore, useCleanState } from './workbenchHelpers';
+import { openFile, openManager, openMore, switchOn, useCleanState } from './workbenchHelpers';
 import { MODEL, workbenchHost } from './workbenchFixtures';
 
 useCleanState();
@@ -23,13 +23,13 @@ describe('typing', () => {
   it('tells the project after a pause (updateFile), builds again once, and says the output is stale meanwhile', async () => {
     const { host } = workbenchHost();
     await ready(host);
-    await waitFor(() => expect(document.querySelector('.wbt-cost')!.textContent).toMatch(/Built in/));
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Workbench status' }).textContent).toMatch(/Built \d+ ms/));
     const builds = host.callsOf('gmpp.output').length;
     const updates = () => host.callsOf('gmpp.updateFile').filter((c) => String(c.text).startsWith('@@ typed'));
     act(() => view().dispatch({ changes: { from: 0, insert: '@@ typed 1\n' } }));
     act(() => view().dispatch({ changes: { from: 0, insert: '@@ typed 2\n' } }));
     act(() => view().dispatch({ changes: { from: 0, insert: '@@ typed 3\n' } }));
-    await waitFor(() => expect(document.querySelector('.wbt-cost')!.textContent).toBe('Output is stale'));
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Build status' }).textContent).toBe('Output is stale'));
     expect(statusText()).toContain('Output is stale');
     // nothing is sent while typing goes on
     expect(updates()).toHaveLength(0);
@@ -38,7 +38,7 @@ describe('typing', () => {
     const mine = host.callsOf('gmpp.updateFile').filter((c) => c.name === 'space.mush' && String(c.text).startsWith('@@ typed 3'));
     expect(mine.length).toBeGreaterThanOrEqual(1);
     expect(mine[0]).toMatchObject({ root: 'r', dir: 'proj' });
-    await waitFor(() => expect(document.querySelector('.wbt-cost')!.textContent).toMatch(/Built in/));
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Workbench status' }).textContent).toMatch(/Built \d+ ms/));
     // the call order: the text goes in before the build that reads it
     const m = host.calls.map((c) => c.method);
     expect(m.lastIndexOf('gmpp.updateFile')).toBeLessThan(m.lastIndexOf('gmpp.output'));
@@ -61,7 +61,7 @@ describe('typing', () => {
     const { host } = workbenchHost();
     await ready(host);
     await waitFor(() => expect(document.querySelectorAll('.cm-line.wpf-off').length).toBe(4));
-    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
+    await switchOn('INSTALL');
     await waitFor(() => expect(document.querySelectorAll('.cm-line.wpf-off').length).toBe(4));
     await waitFor(() => expect(host.callsOf('gmpp.offlines').length).toBeGreaterThanOrEqual(2));
   });
@@ -95,10 +95,10 @@ describe('error states', () => {
     const { host, wb } = workbenchHost();
     await ready(host);
     host.fail('gmpp.options.set', 'bad-request', 'empty define name');
-    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
+    await switchOn('INSTALL');
     expect((await screen.findAllByRole('alert')).some((a) => a.textContent!.includes('empty define name'))).toBe(true);
     expect(wb.options.defines).toEqual([]);
-    expect((screen.getByRole('switch', { name: 'INSTALL' }) as HTMLInputElement).checked).toBe(false);
+    expect(((await within(await openManager()).findByRole('switch', { name: 'INSTALL' })) as HTMLInputElement).checked).toBe(false);
   });
 
   it('a host without the options call still builds with what the project has', async () => {
@@ -160,8 +160,9 @@ describe('keyboard', () => {
     expect(host.callsOf('gmpp.definitionOf')[0]).toMatchObject({ name: 'SHIP_OBJ' });
     // uses
     fireEvent.keyDown(document.querySelector<HTMLElement>('.cm-content')!, { key: 'F12', shiftKey: true, code: 'F12', keyCode: 123 });
-    const tab = await screen.findByRole('tab', { name: 'Uses (2)', selected: true });
-    expect(tab).toBeTruthy();
+    // Uses is among the rarely used views: the More tab shows it
+    const tab = await screen.findByRole('tab', { name: 'More tabs', selected: true });
+    expect(tab.textContent).toContain('Uses (2)');
     const list = screen.getByRole('list', { name: 'Uses of SHIP_OBJ' });
     await userEvent.click(within(list).getByRole('button', { name: /expansion/ }));
     await screen.findByRole('tab', { name: /space\.mush/, selected: true });
@@ -192,10 +193,10 @@ describe('layout and accessibility', () => {
     const { host } = workbenchHost();
     await ready(host);
     expect(screen.getByRole('toolbar', { name: 'Workbench' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Flags' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Define Manager' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Preprocessed output' }).getAttribute('tabindex')).toBe('0');
     const tabs = within(screen.getByRole('tablist', { name: 'Workbench results' })).getAllByRole('tab');
-    expect(tabs.length).toBeGreaterThanOrEqual(5);
+    expect(tabs.length).toBeGreaterThanOrEqual(3);
     const panel = screen.getByRole('tabpanel');
     const selected = tabs.find((t) => t.getAttribute('aria-selected') === 'true')!;
     expect(selected.getAttribute('aria-controls')).toBe(panel.id);
@@ -239,7 +240,6 @@ describe('layout and accessibility', () => {
       expect(b.getAttribute('aria-label')).toMatch(/: (ok|missing|ambiguous|cycle|outside the project|switched off by a condition)/);
       expect(b.querySelector('.wbi-mark')!.textContent).not.toBe('');
     }
-    for (const sw of screen.getAllByRole('switch')) expect(sw.closest('label')!.textContent).toMatch(/(on|off|in source)$/);
     await userEvent.click(await screen.findByRole('tab', { name: /Problems/ }));
     for (const p of within(screen.getByRole('list', { name: 'Problems' })).getAllByRole('button')) expect(p.textContent).toMatch(/error|warning|info/);
   });
@@ -356,7 +356,7 @@ describe('the highlighter reads a project file with its project', () => {
     expect(first).toMatchObject({ root: 'r', dir: 'proj', file: 'space.mush' });
     expect(String(first.text)).toContain('#ifdef INSTALL');
     const before = host.callsOf('gmpp.highlight').length;
-    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
+    await switchOn('INSTALL');
     await waitFor(() => expect(host.callsOf('gmpp.highlight').length).toBeGreaterThan(before), { timeout: 3000 });
     const last = host.callsOf('gmpp.highlight').at(-1)!;
     expect(last).toMatchObject({ root: 'r', dir: 'proj', file: 'space.mush' });

@@ -8,14 +8,20 @@ import { workbenchTabs, type WorkspaceTabContext } from '../GmppWorkspace';
 import { useWb } from './context';
 import { OutputPane } from './OutputPane';
 import { Toolbar } from './Toolbar';
+import { Popover } from './Popover';
 import { DetailLine } from './StatusBar';
 
 export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabContext; withProject: boolean; connection: string }) {
   const w = useWb();
-  const tabs = workbenchTabs(withProject).filter((t) => t.id !== 'uses' || !!w.uses);
+  // the include tree is the sidebar's Project tab: it is not repeated here
+  const tabs = workbenchTabs(withProject).filter((t) => t.id !== 'include' && (t.id !== 'uses' || !!w.uses));
   const all: { id: string; title: string; body(): ReactNode }[] = tabs.map((t) => ({ id: t.id, title: t.title ? t.title(ctx) : t.label, body: () => t.render(ctx) }));
   if (w.prefs.outputMode === 'tab') all.unshift({ id: 'output', title: 'Output', body: () => <OutputPane /> });
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // Output, Commands and Problems are always there; the rarely used ones are one tab ("More") that opens a list
+  const PRIMARY = ['output', 'commands', 'problems'];
+  const primary = all.filter((t) => PRIMARY.includes(t.id));
+  const rest = all.filter((t) => !PRIMARY.includes(t.id));
   const current = all.find((t) => t.id === w.tab) ?? all[0];
   const onKey = (e: KeyboardEvent): void => {
     const at = all.findIndex((t) => t.id === current.id);
@@ -30,8 +36,9 @@ export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabCon
     <GmppEnvProvider value={ctx.env}>
     <div className="wpg-pane wpp-results wbres" aria-label="Workbench results">
       <Toolbar />
+      <div className="wbres-head">
       <div className="wpp-tabs" role="tablist" aria-label="Workbench results" onKeyDown={onKey}>
-        {all.map((t) => (
+        {primary.map((t) => (
           <button
             key={t.id}
             ref={(el) => void (refs.current[t.id] = el)}
@@ -46,6 +53,23 @@ export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabCon
             {t.title}
           </button>
         ))}
+        {rest.length > 0 && (
+          <Popover
+            label="More views"
+            buttonLabel="More tabs"
+            role="tab"
+            selected={rest.some((t) => t.id === current.id)}
+            button={<span>{rest.find((t) => t.id === current.id)?.title ?? 'More'} {'\u25be'}</span>}
+          >
+            {rest.map((t) => (
+              <button key={t.id} type="button" role="menuitem" data-close className={current.id === t.id ? 'on' : undefined} onClick={() => w.showTab(t.id)}>
+                {t.title}
+              </button>
+            ))}
+          </Popover>
+        )}
+      </div>
+      <button type="button" className="wbres-close" aria-label="Close the Workbench" title="Close the Workbench (Esc)" onClick={w.closePanel}>{'\u00d7'}</button>
       </div>
       <div className="wpp-scroll wbres-body" role="tabpanel" id={`wbt-panel-${current.id}`} aria-labelledby={`wbt-tab-${current.id}`}>
         {current.body()}

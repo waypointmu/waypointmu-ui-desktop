@@ -149,6 +149,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
         title="File Manager"
         blurb={`${root.path}${ready.roots.length > 1 ? ' (more folders in the list)' : ''}`}
         openFolder={openFolder}
+        stateKey={root.id}
       />
       {gmpp && initDir !== null && (
         <InitDialog

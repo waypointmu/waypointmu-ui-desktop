@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach } from 'vitest';
 import { registerFilesExtensions } from '@common/files';
 import { FileManagerScreen } from '../../src/files/FileManagerScreen';
@@ -50,5 +51,20 @@ export const openManager = async (): Promise<HTMLElement> => {
   return screen.findByRole('dialog', { name: 'Define Manager' });
 };
 
+/** A tab of the Workbench drawer: Output, Commands and Problems are tabs; the rest are items of the "More" tab. */
+export const drawerTab = async (name: string | RegExp): Promise<HTMLElement> => {
+  const direct = screen.queryByRole('tab', { name });
+  if (direct) return direct;
+  await act(async () => void fireEvent.click(await screen.findByRole('tab', { name: 'More tabs' })));
+  return screen.findByRole('menuitem', { name });
+};
+
 export const tab = (name: string | RegExp) => screen.findByRole('tab', { name });
 export const tick = (ms = 30) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+
+/** Switches a define on in the Define Manager (the flags are there, not in the bar), and closes it again. */
+export const switchOn = async (name: string): Promise<void> => {
+  const dlg = await openManager();
+  await userEvent.click(await within(dlg).findByRole('switch', { name }));
+  fireEvent.keyDown(dlg, { key: 'Escape' });
+};

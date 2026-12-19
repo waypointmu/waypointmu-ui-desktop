@@ -3,6 +3,19 @@ import { standardThemes } from '@common/api/mock-themes';
 import { setThemes } from '@common/themes';
 
 import '@testing-library/jest-dom/vitest';
+import { beforeEach } from 'vitest';
+import { forgetFilesState } from '@common/files';
+
+// the File Manager keeps its state for the next time it opens (in memory): every test starts without it
+beforeEach(() => {
+  forgetFilesState();
+  try {
+    window.sessionStorage.removeItem('wpf-sidebar-tab');
+    window.sessionStorage.removeItem('wpmu.workbench.tab');
+  } catch {
+    /* no storage */
+  }
+});
 
 if (!('ResizeObserver' in globalThis)) {
   (globalThis as unknown as Record<string, unknown>).ResizeObserver = class {

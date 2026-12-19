@@ -51,6 +51,8 @@ export interface WbContext {
   openDefines(): void;
   /** open the Workbench panel (the status bar's counts) */
   openPanel(): void;
+  /** close the Workbench drawer */
+  closePanel(): void;
   /** the main file chooser */
   roots: GmppRootCandidate[];
   recents: string[];

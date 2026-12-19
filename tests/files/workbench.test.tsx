@@ -11,7 +11,11 @@ import { MODEL, PROJECT_FILES, workbenchHost } from './workbenchFixtures';
 useCleanState();
 
 const toolbar = () => screen.findByRole('toolbar', { name: 'Workbench' });
-const sw = (name: string) => screen.findByRole('switch', { name }) as Promise<HTMLInputElement>;
+const sw = async (name: string): Promise<HTMLInputElement> => {
+  // the flags are in the Define Manager: open it when no switch shows
+  if (!screen.queryAllByRole('switch', { name }).length) await openManager();
+  return (await screen.findAllByRole('switch', { name }))[0] as HTMLInputElement;
+};
 const methods = (h: MockGmppHost) => h.calls.map((c) => c.method);
 const settle = (ms = 40) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 
@@ -52,10 +56,11 @@ describe('the toolbar: defines', () => {
     const { host } = workbenchHost();
     await openFile(host);
     await toolbar();
-    for (const n of ['INSTALL', 'WITH_EXISTING', 'NO_CHANGES']) expect((await sw(n)).checked).toBe(false);
-    expect(screen.queryByRole('switch', { name: '__SPACE_MINC__' })).toBeNull();
-    // the presets are in the Define Manager, the game behind the bar's "..."
+    // the flags are in the Define Manager (not in the bar), with the presets; the game is behind the bar's "..."
     const dlg = await openManager();
+    for (const n of ['INSTALL', 'WITH_EXISTING', 'NO_CHANGES']) expect(((await within(dlg).findByRole('switch', { name: n })) as HTMLInputElement).checked).toBe(false);
+    // a name a #define in the source sets is listed, and cannot be switched
+    expect((within(dlg).getByRole('switch', { name: '__SPACE_MINC__' }) as HTMLInputElement).disabled).toBe(true);
     const preset = within(dlg).getByRole('combobox', { name: 'Preset' });
     expect(within(preset).getAllByRole('option').map((o) => o.textContent)).toEqual(['No preset', 'install', 'full']);
     fireEvent.keyDown(dlg, { key: 'Escape' });
@@ -78,7 +83,7 @@ describe('the toolbar: defines', () => {
     expect(m.lastIndexOf('gmpp.options.set')).toBeLessThan(m.lastIndexOf('gmpp.output'));
     expect(m).not.toContain('gmpp.open');
     // the INSTALL build: the counts and the include tree changed with it
-    await waitFor(() => expect(screen.getByRole('status', { name: 'Workbench status' }).textContent).toContain('Defines: INSTALL'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '1 defines on' })).toBeTruthy());
     expect((await sw('INSTALL')).checked).toBe(true);
     await userEvent.click(await sw('INSTALL'));
     await waitFor(() => expect(host.callsOf('gmpp.options.set')[1]).toMatchObject({ patch: { removeDefines: ['INSTALL'] } }));
@@ -137,6 +142,6 @@ describe('the toolbar: defines', () => {
     await openFile(host);
     await toolbar();
     await waitFor(() => expect(document.querySelector('.wbt-spin')).not.toBeNull());
-    await waitFor(() => expect(document.querySelector('.wbt-cost')!.textContent).toMatch(/Built in 1 ms/));
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Workbench status' }).textContent).toMatch(/Built 1 ms/));
   });
 });

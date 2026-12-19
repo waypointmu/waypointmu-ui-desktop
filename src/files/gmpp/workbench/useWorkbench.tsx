@@ -24,7 +24,7 @@ import { Results } from './Results';
 import { StatusBar } from './StatusBar';
 import { claimFindings } from './claims';
 import { absOf, dirPrefix, offList, relTo, slash, WorkbenchStore, type WbState } from './store';
-import { mainKey, PREFS_KEY, read, recentKey, write } from './storage';
+import { mainKey, PREFS_KEY, read, readDrawerTab, recentKey, write, writeDrawerTab } from './storage';
 import './tabs';
 import './workbench.css';
 
@@ -85,13 +85,25 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
   // ---- prefs, tab, notes
   const [prefs, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULT_PREFS, ...read<Partial<Prefs>>(PREFS_KEY, {}) }));
   const setPrefs = useCallback((p: Partial<Prefs>) => setPrefsState((o) => (write(PREFS_KEY, { ...o, ...p }), { ...o, ...p })), []);
-  const [tab, setTab] = useState('commands');
+  // the drawer's tab is kept for the session: the panel comes back on the same one
+  const [tab, setTabState] = useState(readDrawerTab);
+  const setTab = useCallback((t: string) => {
+    setTabState(t);
+    writeDrawerTab(t);
+  }, []);
   wantRef.current = { guesses: false, check: tab === 'dryrun', dry: tab === 'dryrun' };
   const [toggle, setToggle] = useState(0);
   const [help, setHelp] = useState(false);
   const [defs, setDefs] = useState(false);
   const [panelN, setPanelN] = useState(0);
+  const [closeN, setCloseN] = useState(0);
   const [note, setNote] = useState('');
+  // a note is a toast: it says its piece and goes
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(''), 5000);
+    return () => clearTimeout(t);
+  }, [note]);
   const [uses, setUses] = useState<{ name: string; list: { file: string; line: number; kind: string }[] } | null>(null);
   const [lastUpload, setLastUpload] = useState<string | null>(null);
 
@@ -263,6 +275,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     openHelp: () => setHelp(true),
     openDefines: () => setDefs(true),
     openPanel: () => setPanelN((n) => n + 1),
+    closePanel: () => setCloseN((n) => n + 1),
     roots,
     recents,
     chooseMain,
@@ -396,8 +409,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     toolbar: (
       <>
         {note && (
-          <p className="wbt-note" role="status">
-            {shown(note)} <button type="button" onClick={() => setNote('')}>Dismiss</button>
+          <p className="wbt-toast" role="status" onClick={() => setNote('')} title="Click to dismiss">
+            {shown(note)}
           </p>
         )}
         {help && <Help onClose={() => setHelp(false)} />}
@@ -434,10 +447,11 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     editor,
     toggleOutput: toggle,
     openResults: panelN,
+    closeResults: closeN,
     commands: [
       { label: 'Open the Workbench', run: () => setPanelN((n) => n + 1) },
       ...(
-        [['output', 'Output'], ['commands', 'Commands'], ['problems', 'Problems'], ['defines', 'Defines report'], ['include', 'Include list'], ['dryrun', 'Dry run']] as const
+        [['output', 'Output'], ['commands', 'Commands'], ['problems', 'Problems'], ['defines', 'Defines report'], ['dryrun', 'Dry run']] as const
       ).map(([id, name]) => ({ label: `Show ${name}`, run: () => (setTab(id), setPanelN((n) => n + 1)) })),
       { label: 'Define Manager...', keys: 'Ctrl+Shift+D', run: () => setDefs(true) },
       { label: 'Build again', keys: 'Ctrl+R', run: () => void store.refresh() },

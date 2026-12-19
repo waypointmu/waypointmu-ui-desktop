@@ -10,7 +10,7 @@ import { resetStores, useSessions, useSettings, useUi } from '@common/state/stor
 import type { DialogId } from '@common/state/stores';
 import { clearHistories } from '@common/state/history';
 import { resetA11y, useA11y } from '@common/a11y/store';
-import { resetAnnouncements } from '@common/a11y/announce';
+import { resetAnnouncements, useAnnouncements } from '@common/a11y/announce';
 import { stubLayout } from './helpers';
 
 let restore: () => void;
@@ -37,6 +37,7 @@ async function boot(on: boolean): Promise<void> {
   useUi.getState().showConsole(false);
   await waitFor(() => expect(screen.queryByLabelText('Command input')).not.toBeNull());
   if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null));
+  if (on) await screen.findByRole('navigation', { name: 'Worlds' }); // the accessible shell is loaded on demand
 }
 
 const REFS = ['aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns', 'aria-activedescendant', 'aria-errormessage', 'aria-details'];
@@ -69,8 +70,15 @@ describe.each([false, true])('dialog structure, mode %s', (on) => {
   for (const id of DIALOGS) {
     it(`${id}: labelled by a heading, modal, background inert, focus in, Escape out and back`, async () => {
       await boot(on);
-      const input = screen.getByLabelText('Command input');
+      const input = screen.getByLabelText('Command input') as HTMLElement;
       input.focus();
+      if (on && id === 'packages') {
+        // the Package Manager is not part of the mode: nothing opens, one plain line is said
+        act(() => useUi.getState().openDialog(id));
+        expect(useUi.getState().dialog).toBeNull();
+        expect(useAnnouncements.getState().last).toBe('The Package Manager is not part of Accessibility mode.');
+        return;
+      }
       act(() => useUi.getState().openDialog(id));
       const dlg = await screen.findByRole('dialog');
       await act(async () => void (await new Promise((r) => setTimeout(r, 30))));

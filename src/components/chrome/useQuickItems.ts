@@ -12,11 +12,6 @@ import { buildQuickItems } from './quickItems';
 import { openWidgetMenu, showSnapRegions } from '@common/widgets/store';
 import type { QuickItem } from './quickItems';
 import { openAddMenu } from '@common/widgets/userWidgets';
-import { noted, UNAVAILABLE_TEXT } from '@common/a11y/gate';
-import { useA11yOn } from '@common/a11y/store';
-import { announce } from '@common/a11y/announce';
-import { TOOLBAR_ITEMS } from '@common/a11y/Toolbar';
-import { runAccessibilityCommand } from '@common/a11y/commands';
 
 /** Menu actions the palette offers, reusing the menus' own labels, shortcuts and handler (handleMenuAction). */
 const OFFER = [
@@ -42,7 +37,6 @@ const clean = (s: string): string => s.replace(/\.\.\.$/, '');
 
 /** The palette's items: commands (the menus' actions), saved worlds (loaded when it opens) and open tabs. */
 export function useQuickItems(open: boolean): QuickItem[] {
-  const a11y = useA11yOn();
   const controller = useControllerRef();
   const engine = useUi((s) => s.engine);
   const order = useSessions((s) => s.order);
@@ -79,7 +73,7 @@ export function useQuickItems(open: boolean): QuickItem[] {
         commands.push({
           id: `cmd:${action}`,
           group: 'Commands',
-          label: noted(clean(action === 'search' ? 'Search scrollback' : mi.label), action),
+          label: clean(action === 'search' ? 'Search scrollback' : mi.label),
           hint: mi.shortcut,
           words: m.label,
           run: () => {
@@ -88,34 +82,14 @@ export function useQuickItems(open: boolean): QuickItem[] {
           },
         });
       }
+    // the widget commands are for the standard window only: the accessible shell has its own Quick Access (@common/a11y/shell/Finder.tsx)
     if (hasSession) {
-      // Accessibility mode has no widgets: the entries stay and say so
-      const w = (name: string, run: () => void): (() => void) =>
-        a11y
-          ? () => {
-              const t = UNAVAILABLE_TEXT(name);
-              announce(t);
-              useUi.getState().toast('info', t);
-            }
-          : run;
       commands.push(
-        { id: 'cmd:snap-regions', group: 'Commands', label: noted('Edit snap regions', 'snap-regions'), words: 'show snap regions widgets layout', run: w('Widget snap regions', showSnapRegions) },
-        { id: 'cmd:add-widget', group: 'Commands', label: noted('Add a widget to this world', 'add-widget'), words: 'widget add on off map plus', run: w('Widgets', openAddMenu) },
-        { id: 'cmd:widgets', group: 'Commands', label: noted('Widget layout', 'widgets'), words: 'widgets snap free lock reopen closed layout', run: w('Widgets', openWidgetMenu) },
+        { id: 'cmd:snap-regions', group: 'Commands', label: 'Edit snap regions', words: 'show snap regions widgets layout', run: showSnapRegions },
+        { id: 'cmd:add-widget', group: 'Commands', label: 'Add a widget to this world', words: 'widget add on off map plus', run: openAddMenu },
+        { id: 'cmd:widgets', group: 'Commands', label: 'Widget layout', words: 'widgets snap free lock reopen closed layout', run: openWidgetMenu },
       );
     }
-    if (a11y)
-      // everything on the accessible toolbar is here too (Switch world and Quick Access are this list itself)
-      for (const it of TOOLBAR_ITEMS)
-        if (it.id !== 'worlds' && it.id !== 'quick')
-          commands.push({
-            id: `a11y:${it.id}`,
-            group: 'Commands',
-            label: `Accessibility: ${it.label}`,
-            hint: it.keys?.replace(' Meta+K', ''),
-            words: `accessibility screen reader ${it.what} /accessibility ${it.slash}`,
-            run: () => runAccessibilityCommand(it.slash),
-          });
     commands.push({
       id: 'cmd:mute',
       group: 'Commands',
@@ -151,5 +125,5 @@ export function useQuickItems(open: boolean): QuickItem[] {
           .catch((e: unknown) => useUi.getState().toast('error', String(e instanceof Error ? e.message : e)));
       },
     });
-  }, [controller, engine, order, sessions, worlds, packageCommands, sections, logged, a11y]);
+  }, [controller, engine, order, sessions, worlds, packageCommands, sections, logged]);
 }

@@ -44,6 +44,7 @@ async function boot(on: boolean, scenario: 'demo' | 'empty' = 'demo'): Promise<M
   await waitFor(() => expect(screen.queryByLabelText('Command input')).not.toBeNull());
   // the demo opens a dialog on a new profile: the play screen is what these tests are about
   if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null));
+  if (on) await screen.findByRole('navigation', { name: 'Worlds' }); // the accessible shell is loaded on demand
   return engine;
 }
 const input = (): HTMLTextAreaElement => screen.getByLabelText('Command input') as HTMLTextAreaElement;
@@ -116,10 +117,8 @@ describe('what the mode switches off', () => {
     expect(useUi.getState().dialog).toBeNull();
     expect(screen.queryByTestId('file-manager')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(useAnnouncements.getState().last).toBe(
-      'The File Manager is not available in accessibility mode. Turn the mode off in Preferences, Accessibility, to use it.',
-    );
-    expect(useUi.getState().toasts.at(-1)?.text).toContain('not available in accessibility mode');
+    // the only place the File Manager is mentioned: one plain line to someone who asked for it
+    expect(useAnnouncements.getState().last).toBe('The File Manager is not part of Accessibility mode.');
   });
   it('has no code editor (multi-line mode), no widget or layout tools, no graphics or developer row', async () => {
     await boot(true);
@@ -136,44 +135,32 @@ describe('what the mode switches off', () => {
     act(() => useA11y.getState().setEnabled(true));
     await waitFor(() => expect(useUi.getState().dialog).toBeNull());
   });
-  it('menu and palette entries stay and say they are not available', async () => {
+  it('has no menu or palette entry for what it does not have: they are not there, not greyed out', async () => {
     await boot(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Quick access' }));
-    const box = await screen.findByRole('combobox', { name: 'Quick access search' });
-    await userEvent.type(box, 'widget manager');
-    const opt = await screen.findByRole('option', { name: /Widget Manager \(not available in accessibility mode\)/ });
-    await userEvent.click(opt);
-    expect(useUi.getState().dialog).toBeNull();
-    expect(useAnnouncements.getState().last).toContain('not available in accessibility mode');
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Worlds', 'Preferences', 'Accessibility manager', 'Help', 'About WaypointMU', 'Check for updates', 'Quit']);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: /^Quick Access/ }));
+    const box = await screen.findByLabelText('Search commands');
+    await userEvent.type(box, 'widget');
+    expect(screen.getByText('Nothing matches.')).toBeInTheDocument();
+    await userEvent.clear(box);
+    for (const gone of ['Widget', 'File Manager', 'Object Editor', 'Developer', 'Layout', 'Package'])
+      expect(screen.queryByRole('button', { name: new RegExp(gone, 'i') }), gone).toBeNull();
+    expect(document.body.textContent).not.toMatch(/not available in accessibility mode/i);
   });
 });
 
 describe('world tabs', () => {
-  it('mode on: a tablist of tabs with one tab stop, arrow keys, and a tabpanel they control', async () => {
+  it('mode on: the open worlds are a labelled list of buttons (name, state), not a tab strip; choosing one switches and says so', async () => {
     await boot(true);
-    const list = screen.getByRole('tablist', { name: 'Worlds' });
-    const tabs = within(list).getAllByRole('tab');
-    expect(tabs.length).toBeGreaterThanOrEqual(2); // Home and the demo world
-    for (const t of tabs) expect(t.parentElement).toBe(list); // nothing but tabs in the list
-    expect(tabs.filter((t) => t.getAttribute('tabindex') === '0')).toHaveLength(1);
-    const panel = screen.getByRole('tabpanel');
-    for (const t of tabs) expect(t).toHaveAttribute('aria-controls', panel.id);
-    const sel = tabs.find((t) => t.getAttribute('aria-selected') === 'true') as HTMLElement;
-    expect(panel).toHaveAttribute('aria-labelledby', sel.id);
-    expect(sel.getAttribute('aria-label')).toMatch(/connected/);
-    sel.focus();
-    // arrows move the focus and the one tab stop with it; they do not open the tab (the player is in a world)
-    await userEvent.keyboard('{Home}');
-    expect(document.activeElement).toBe(screen.getByTestId('console-tab'));
-    expect(screen.getByTestId('console-tab')).toHaveAttribute('tabindex', '0');
-    expect(sel).toHaveAttribute('tabindex', '-1');
-    expect(sel).toHaveAttribute('aria-selected', 'true');
-    // Enter opens the tab the focus is on
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByTestId('console-tab')).toHaveAttribute('aria-selected', 'true'));
-    screen.getByTestId('console-tab').focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(sel); // the next tab, the world
+    expect(screen.queryByRole('tablist')).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Worlds' });
+    const buttons = within(nav).getAllByRole('button');
+    expect(buttons.length).toBeGreaterThanOrEqual(1);
+    const cur = buttons.find((b) => b.getAttribute('aria-current') === 'true') as HTMLElement;
+    expect(cur.textContent).toMatch(/, connected, current world$/);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(cur.textContent?.split(',')[0] as string);
   });
   it('mode off: the strip keeps its look (a close button in each tab) and is the tabs pattern: one tab stop, arrows, a tab panel', async () => {
     await boot(false);
@@ -312,11 +299,16 @@ describe('activity in other worlds and the toolbar', () => {
     engine.dispose();
     await boot(true);
     expect(screen.getByRole('toolbar', { name: 'Accessibility commands' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Switch world' }));
-    const box = await screen.findByRole('combobox', { name: 'Quick access search' });
-    await userEvent.type(box, 'Accessibility:');
-    for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'Announcement rules', 'History', 'Preferences', 'Turn off Accessibility mode'])
-      expect(await screen.findByRole('option', { name: new RegExp(`Accessibility: ${n}`) })).toBeInTheDocument();
+    // Switch world is worlds only; Quick Access has every command that exists in the mode
+    await userEvent.click(screen.getByRole('button', { name: /^Switch world/ }));
+    const sw = await screen.findByRole('dialog', { name: 'Switch world' });
+    expect(within(sw).queryByRole('button', { name: 'Review output' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: /^Quick Access/ }));
+    const dlg = await screen.findByRole('dialog', { name: 'Quick Access' });
+    for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'Accessibility manager', 'History', 'Preferences', 'Announcement rules', 'Turn off Accessibility mode'])
+      expect(within(dlg).getByRole('button', { name: n })).toBeInTheDocument();
   });
   it('/accessibility rules opens the announcement rules dialog, which is labelled and holds the focus, and Escape returns to the input', async () => {
     await boot(true);
@@ -334,11 +326,11 @@ describe('activity in other worlds and the toolbar', () => {
     await userEvent.type(input(), '/accessibility activity{Enter}');
     await waitFor(() => expect(useAnnouncements.getState().last).toMatch(/\bnone\b|new lines?/));
   });
-  it('Preferences: the frequency select, the sentence with validation and reset, the cue, and each saved world', { timeout: 30000 }, async () => {
+  it('Preferences (the accessible page): the frequency select and the cue say what they did and share the store', { timeout: 30000 }, async () => {
     await boot(true);
     act(() => useUi.getState().openPrefs('accessibility'));
-    await screen.findByRole('dialog');
-    const freq = await screen.findByLabelText('How often to announce activity in another world');
+    const dlg = await screen.findByRole('dialog', { name: 'Preferences' });
+    const freq = await within(dlg).findByLabelText('How often to tell me about other worlds');
     expect(within(freq).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Every time (each batch of new text; can be noisy)',
       'Once, until I visit that world',
@@ -348,21 +340,9 @@ describe('activity in other worlds and the toolbar', () => {
     expect(useA11y.getState().activityFreq).toBe('once');
     await userEvent.selectOptions(freq, 'interval');
     expect(useA11y.getState().activityFreq).toBe('interval');
-    const sentence = screen.getByLabelText('The sentence');
-    await userEvent.clear(sentence);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/cannot be empty/);
-    expect(useA11y.getState().activityTemplate).toBe('Activity detected in {world}'); // not kept while invalid
-    await userEvent.type(sentence, 'News in {{world}');
-    expect(useA11y.getState().activityTemplate).toBe('News in {world}');
-    await userEvent.click(screen.getByRole('button', { name: /Reset to/ }));
-    expect(useA11y.getState().activityTemplate).toBe('Activity detected in {world}');
-    await userEvent.selectOptions(screen.getByLabelText('Activity cue'), 'both');
+    expect(useAnnouncements.getState().last).toMatch(/^How often to tell me about other worlds set to At most once/);
+    await userEvent.selectOptions(within(dlg).getByLabelText('Activity is told by'), 'both');
     expect(useA11y.getState().activityCue).toBe('both');
-    const each = await screen.findAllByRole('combobox', { name: /./ });
-    const world = each.find((c) => within(c).queryByRole('option', { name: 'Important lines only' }));
-    expect(world).toBeTruthy();
-    await userEvent.selectOptions(world as HTMLElement, 'important');
-    expect(Object.values(useA11y.getState().worldFreq)).toEqual(['important']);
   });
 });
 
@@ -387,8 +367,13 @@ describe('axe', () => {
     });
     it(`Quick Access, ${mode}`, async () => {
       await boot(on);
-      await userEvent.click(screen.getByRole('button', { name: 'Quick access' }));
-      await screen.findByRole('combobox', { name: 'Quick access search' });
+      if (on) {
+        await userEvent.click(screen.getByRole('button', { name: /^Quick Access/ }));
+        await screen.findByRole('dialog', { name: 'Quick Access' });
+      } else {
+        await userEvent.click(screen.getByRole('button', { name: 'Quick access' }));
+        await screen.findByRole('combobox', { name: 'Quick access search' });
+      }
       expect(await axe(document.body, axeFor(on))).toHaveNoViolations();
     });
   }

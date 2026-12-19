@@ -49,6 +49,7 @@ async function boot(on: boolean): Promise<MockEngine> {
   useUi.getState().showConsole(false);
   await waitFor(() => expect(screen.queryByLabelText('Command input')).not.toBeNull());
   if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null));
+  if (on) await screen.findByRole('navigation', { name: 'Worlds' }); // the accessible shell is loaded on demand
   return engine;
 }
 
@@ -67,7 +68,7 @@ const check = async (on: boolean): Promise<void> => {
 };
 
 /** What the mode does not mount. */
-const GATED: DialogId[] = ['files', 'widget-manager', 'gplus'];
+const GATED: DialogId[] = ['files', 'widget-manager', 'gplus', 'packages'];
 const DIALOGS: Exclude<DialogId, null>[] = [
   'worlds',
   'quick',
@@ -134,6 +135,7 @@ describe.each([false, true])('axe on the play screen parts, mode %s', (on) => {
     await check(on);
   });
   it('a tab menu', async () => {
+    if (on) return; // the accessible shell has no tab strip: the worlds are a list (a11y.mode.test.tsx)
     await boot(on);
     const tab = screen.getAllByRole('tab').find((t) => /Hogwarts/.test(t.textContent ?? ''));
     expect(tab).toBeTruthy();
@@ -143,7 +145,7 @@ describe.each([false, true])('axe on the play screen parts, mode %s', (on) => {
   });
   it('the app menu, opened by its button', async () => {
     await boot(on);
-    await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
+    await userEvent.click(screen.getByRole('button', { name: on ? 'Menu' : 'Main menu' }));
     await screen.findByRole('menu');
     await check(on);
   });

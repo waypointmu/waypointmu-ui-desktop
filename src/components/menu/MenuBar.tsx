@@ -11,8 +11,6 @@ import { ownerOf, useMenuModel } from '@common/components/menu/worldMenus';
 import { host } from '@common/lib/host';
 import { useWindowList, windowTitles } from '@common/components/menu/windowList';
 import { useFilesFlag } from '../../files/filesFlag';
-import { noted } from '@common/a11y/gate';
-import { useA11yOn } from '@common/a11y/store';
 
 export interface MenuItem {
   label: string;
@@ -405,16 +403,7 @@ export function gateFiles(menus: Menu[], on: boolean): Menu[] {
   return menus.map((m) => ({ ...m, items: m.items.filter((i) => i === 'sep' || i.action !== 'files') }));
 }
 
-/** Accessibility mode: entries it has switched off say so in their label (choosing one explains, handleMenuAction). */
-export function noteUnavailable(menus: Menu[]): Menu[] {
-  return menus.map((m) => ({
-    ...m,
-    items: m.items.map((it) => (it === 'sep' || !it.action ? it : { ...it, label: noted(it.label, it.action) })),
-  }));
-}
-
 export function useMenus(): Menu[] {
-  const a11y = useA11yOn();
   const logged = useSettings((s) => collectsScriptErrors(s.settings));
   const engine = useUi((s) => s.engine);
   const editorOffered = useEditorOffered();
@@ -430,9 +419,9 @@ export function useMenus(): Menu[] {
         ),
         filesOn,
       );
-      return a11y ? noteUnavailable(menus) : menus;
+      return menus;
     },
-    [model, windows, engine, editorOffered, logged, filesOn, a11y],
+    [model, windows, engine, editorOffered, logged, filesOn],
   );
 }
 

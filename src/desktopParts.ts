@@ -12,6 +12,12 @@ import { WidgetSpace } from './widgets/WidgetSpace';
 import { FileManagerScreen } from './files/FileManagerScreen';
 import { filesEnabled } from './files/filesFlag';
 
+// the accessible shell (the package wp-screenreader) and this app's adapter for it are loaded only while Accessibility mode is on
+async function loadScreenReader() {
+  const [{ loadScreenReader }, { buildHost }] = await Promise.all([import('wp-screenreader'), import('./screenReaderHost')]);
+  return loadScreenReader(buildHost());
+}
+
 registerParts({
   DesktopHeader,
   MenuBar,
@@ -27,4 +33,5 @@ registerParts({
   CodeEditor: LazyCodeEditor,
   FileManager: FileManagerScreen,
   filesEnabled,
+  loadScreenReader,
 });

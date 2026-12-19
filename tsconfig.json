@@ -5,7 +5,9 @@
     "paths": {
       "@packages/*": ["../waypointmu-ui-common/packages/*"],
       "@common/*": ["../waypointmu-ui-common/src/*"],
-      "wp-mudart-render/*": ["../waypointmu-ui-common/packages/wp-mudart-render/src/*"]
+      "wp-mudart-render/*": ["../waypointmu-ui-common/packages/wp-mudart-render/src/*"],
+      "wp-screenreader": ["../waypointmu-ui-common/packages/wp-screenreader/src/index.ts"],
+      "wp-screenreader/*": ["../waypointmu-ui-common/packages/wp-screenreader/src/*"]
     }
   },
   "include": ["src", "tests"]

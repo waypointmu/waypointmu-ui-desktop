@@ -17,6 +17,8 @@ export default defineConfig({
     alias: [
       { find: /^@common\//, replacement: at(`${common}/src/`) },
       { find: /^@packages\//, replacement: at(`${common}/packages/`) },
+      { find: /^wp-screenreader$/, replacement: at(`${common}/packages/wp-screenreader/src/index.ts`) },
+      { find: /^wp-screenreader\/(.+)$/, replacement: at(`${common}/packages/wp-screenreader/src/`) + '$1.ts' },
       { find: /^wp-mudart-render\/(.+)$/, replacement: at(`${common}/packages/wp-mudart-render/src/`) + '$1.ts' },
     ],
   },

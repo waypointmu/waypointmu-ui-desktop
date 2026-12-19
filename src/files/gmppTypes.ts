@@ -699,6 +699,8 @@ export interface GmppUploadPlanReq {
   root: string;
   dir: string;
   argv?: string[];
+  /** the main file of the build, relative to dir (the build's root) */
+  entry?: string;
   mincPath?: string;
   game?: string;
   onceAnchor?: string;
@@ -710,6 +712,10 @@ export interface GmppUploadPlanReq {
   /** by in-game name; held in memory by the host only, never returned or stored */
   passwords?: Record<string, string>;
   session?: string;
+  /** cobradeploy's account rules applied before planning */
+  users?: { pattern?: string; aliases?: boolean; defaultUser?: string; userMap?: Record<string, string>; requireAccount?: boolean };
+  /** the reply lines a step keeps (0: 50, negative: all) */
+  maxReplies?: number;
 }
 
 export interface GmppUploadRunReq extends Partial<GmppLiveReq> {
@@ -755,4 +761,442 @@ export interface GmppInitReq {
   id?: string;
   timeoutMs?: number;
   marker?: string;
+}
+
+// ---- the workbench calls (output, defines, includes, offlines, symbols, check, dry run, options, project file)
+// The Go shapes are in gmpp/docs/api.md (section Workbench) and waypointmu-client/internal/gmppsvc/contract.go.
+// "entry" names the file of the build (the build's own "root" would collide with the root id). Every list that can
+// arrive as null is read through the client (gmppBridge.ts); unknown fields are kept and ignored.
+
+/** gmpp.Site */
+export interface GmppSiteRef {
+  file: string;
+  line: number;
+}
+
+export interface GmppSourceRange {
+  file: string;
+  line: number;
+  col?: number;
+  endLine?: number;
+  endCol?: number;
+}
+
+export interface GmppOutputProblem {
+  severity: 'error' | 'warning' | 'info' | string;
+  message: string;
+  file?: string;
+  line?: number;
+  includedFrom?: GmppSiteRef[];
+  fatal?: boolean;
+}
+
+export interface GmppOutputMarker {
+  command: number;
+  line: number;
+  kind: 'user' | 'gmpp' | string;
+  user?: string;
+  game?: string;
+  verb?: string;
+  payload?: string;
+  file?: string;
+  srcLine?: number;
+}
+
+export interface GmppOutputChunk {
+  user: string;
+  marker: number;
+  first: number;
+  last: number;
+  commands: number;
+  line: number;
+  game?: string;
+}
+
+/** One line of the preprocessed output. n is 1-based, in the numbering of the whole output. */
+export interface GmppOutLine {
+  n: number;
+  text: string;
+  /** the command's index; -1: none */
+  command: number;
+  user?: string;
+  /** the source line of the first run */
+  line?: number;
+  origin?: GmppSourceRange;
+}
+
+export interface GmppOutputCounts {
+  commands: number;
+  errors: number;
+  warnings: number;
+}
+
+/** The summary of a build; the lines are fetched by page (gmpp.output.lines) under `id`. */
+export interface GmppOutputSummary {
+  id: string;
+  status?: string;
+  root?: string;
+  generation: number;
+  cached: boolean;
+  /** ns */
+  took: number;
+  tookMs?: number;
+  /** bytes of the text */
+  total: number;
+  lineCount: number;
+  commandCount: number;
+  counts: GmppOutputCounts;
+  fatal: boolean;
+  problems: GmppOutputProblem[];
+  stderr: string;
+  markers: GmppOutputMarker[];
+  chunks: GmppOutputChunk[];
+  defines: string[];
+  include: string[];
+  own?: boolean;
+  firstLine?: number;
+  lines?: GmppOutLine[];
+  linesMore?: boolean;
+}
+
+export interface GmppOutputReq {
+  entry?: string;
+  options?: GmppBuildOptions;
+  markers?: GmppMarkerOptions;
+  range?: { from: number; to: number };
+  trailer?: boolean;
+  includeLines?: boolean;
+  id?: string;
+}
+
+export interface GmppUmppFlags {
+  strict?: boolean;
+  wordBoundaries?: boolean;
+  blankSuppress?: boolean;
+  imacros?: string[];
+}
+
+export interface GmppBuildOptions {
+  defines?: string[];
+  include?: string[];
+  flags?: GmppUmppFlags;
+  overrides?: Record<string, string>;
+  now?: string;
+  game?: string;
+  compat?: string;
+  generatedMinc?: string;
+}
+
+export interface GmppMarkerOptions {
+  pattern?: string;
+  aliases?: boolean;
+  defaultUser?: string;
+  userMap?: Record<string, string>;
+}
+
+export interface GmppOutLinesPage {
+  id: string;
+  lines: GmppOutLine[];
+  total: number;
+  firstLine: number;
+  /** the `from` of the next page */
+  next: number;
+  done: boolean;
+}
+
+export interface GmppOutCommand {
+  index: number;
+  line: number;
+  endLine: number;
+  kind: 'attr-set' | 'other' | 'trailer' | string;
+  object?: string;
+  attr?: string;
+  text: string;
+  truncated?: boolean;
+  bytes: number;
+  source: GmppSourceRange[];
+  user?: string;
+  marker?: 'user' | 'gmpp' | string;
+  overridden?: boolean;
+  tooLong?: boolean;
+  unit: number;
+}
+
+export interface GmppOutCommandsPage {
+  id: string;
+  commands: GmppOutCommand[];
+  listed: number;
+  total: number;
+  /** a command index; -1 at the end */
+  next: number;
+}
+
+export interface GmppLocate {
+  id?: string;
+  line?: number;
+  found: boolean;
+  command: number;
+  source: GmppSourceRange[];
+  user?: string;
+  includedFrom?: GmppSiteRef[];
+  file?: string;
+  srcLine?: number;
+  srcCol?: number;
+  exact?: boolean;
+}
+
+export interface GmppLinesAt {
+  id?: string;
+  file?: string;
+  line?: number;
+  /** the first output line of each command made from the source line */
+  lines: number[];
+  positions: { line: number; endLine: number; command: number }[];
+}
+
+export interface GmppPlace extends GmppSiteRef {
+  endLine?: number;
+  includedFrom?: GmppSiteRef[];
+}
+
+export type GmppDefineOrigin = 'project file' | 'caller' | 'preset' | 'options' | 'override' | 'source' | 'pragma' | 'generated' | 'builtin' | string;
+
+export interface GmppDefinedName {
+  name: string;
+  value: string;
+  args?: string;
+  origin: GmppDefineOrigin;
+  preset?: string;
+  at?: GmppPlace;
+  redefined?: GmppPlace[];
+  undefs?: GmppPlace[];
+  undefinedAtEnd?: boolean;
+  overridden?: boolean;
+  original?: string;
+  uses: number;
+  useAt?: GmppPlace[];
+}
+
+export interface GmppFlagTest extends GmppPlace {
+  kind: string;
+  arg: string;
+  defined: boolean;
+  ran: boolean;
+  evaluated: boolean;
+  taken: boolean;
+}
+
+export interface GmppTestedName {
+  name: string;
+  defined: boolean;
+  definedInSource: boolean;
+  neverDefined: boolean;
+  tests: GmppFlagTest[];
+  guard: boolean;
+  branchDepends: boolean;
+  effect: string;
+}
+
+export interface GmppGuess {
+  name: string;
+  confidence: 'flag' | 'high' | 'medium' | 'marked' | string;
+  reasons: string[];
+  uses: number;
+  useAt?: GmppPlace[];
+}
+
+export interface GmppDefinesReport {
+  id?: string;
+  status?: string;
+  root: string;
+  generation: number;
+  defined: GmppDefinedName[];
+  tested: GmppTestedName[];
+  notDefined: string[];
+  guesses: GmppGuess[];
+  attributes: { name: string; uses: number }[];
+  summary: string;
+}
+
+export type GmppIncludeState = 'ok' | 'missing' | 'off' | 'cycle' | 'ambiguous' | 'outside' | string;
+
+export interface GmppIncludeNode {
+  name: string;
+  path: string;
+  from: GmppSiteRef;
+  directive: string;
+  state: GmppIncludeState;
+  repeated?: boolean;
+  tried?: string[];
+  candidates?: string[];
+  depth: number;
+  size: number;
+  lines: number;
+  units: number;
+  children: GmppIncludeNode[];
+}
+
+export interface GmppIncludeTree {
+  root: string;
+  generation: number;
+  node: GmppIncludeNode;
+  files: number;
+  missing: number;
+  ambiguous: number;
+  cycles: number;
+  off: number;
+  outside: number;
+}
+
+export interface GmppOffLines {
+  file: string;
+  ranges: { from: number; to: number }[];
+}
+
+export interface GmppDefineSite {
+  name: string;
+  file: string;
+  line: number;
+  value: string;
+  args?: string;
+  via: string;
+  active: boolean;
+  last: boolean;
+}
+
+export interface GmppSymbolInfo {
+  kind: 'define' | 'define-use' | 'condition-name' | 'include' | 'attribute' | 'function' | 'object' | 'none' | string;
+  name: string;
+  line: number;
+  col: number;
+  endCol: number;
+  definition?: GmppSourceRange;
+  definitions?: GmppDefineSite[];
+  value?: string;
+  detail?: string;
+  uses?: number;
+}
+
+export interface GmppDefinitionOf {
+  name: string;
+  found: boolean;
+  sites: GmppDefineSite[];
+}
+
+export interface GmppUsesOf {
+  name: string;
+  count: number;
+  uses: { file: string; line: number; kind: 'define' | 'undef' | 'test' | 'expansion' | string }[];
+}
+
+export interface GmppRootCandidate {
+  file: string;
+  reaches: number;
+  size: number;
+  includes: number;
+  suggested: boolean;
+}
+
+export interface GmppCheckSummary {
+  id?: string;
+  status?: string;
+  root: string;
+  generation: number;
+  outputBytes: number;
+  outputLines: number;
+  commands: number;
+  total: number;
+  attributes: number;
+  overridden: number;
+  objects: { object: string; commands: number }[];
+  created: { name: string; type?: string; objName?: string; owner?: string; file?: string; line?: number }[];
+  once: { key: string; first: number; last: number; file?: string; line?: number }[];
+  chunks: { user: string; game?: string; commands: number; line: number; file?: string; srcLine?: number }[];
+  markers: number;
+  tooLong: { command: number; line: number; bytes: number; file?: string; srcLine?: number }[];
+  problems: GmppOutputProblem[];
+  errors: number;
+  warnings: number;
+  fatal: boolean;
+  blocked: string[];
+  took?: number;
+  text?: string;
+}
+
+export interface GmppDryRun {
+  id?: string;
+  status?: string;
+  text: string;
+  estimate?: { ms: number; seconds: number };
+  commands?: number;
+  problems?: GmppOutputProblem[];
+  generation?: number;
+}
+
+export interface GmppPreset {
+  defines?: string[];
+  include?: string[];
+  note?: string;
+}
+
+export interface GmppOptionsChange {
+  generation: number;
+  changed: boolean;
+  rebuilt?: boolean;
+  rescanned?: number;
+  recompiled?: number;
+  unitsAdded?: number;
+  unitsRemoved?: number;
+  unitsChanged?: number;
+  units?: number;
+  defines: string[];
+  include: string[];
+  roots: string[];
+  dirty: boolean;
+  took?: number;
+}
+
+export interface GmppOptionsState {
+  options: GmppOptionsChange;
+  flags?: GmppUmppFlags;
+  overrides: Record<string, string>;
+  presets: Record<string, GmppPreset>;
+  activePreset?: string;
+}
+
+export interface GmppOptionsPatch {
+  roots?: string[];
+  include?: string[];
+  defines?: string[];
+  removeDefines?: string[];
+  addDefines?: string[];
+  flags?: GmppUmppFlags;
+  overrides?: Record<string, string | null>;
+  activePreset?: string;
+  presets?: Record<string, GmppPreset | null>;
+}
+
+export interface GmppConfigPlan {
+  path: string;
+  exists: boolean;
+  before: string;
+  after: string;
+  changed: boolean;
+  reformats: boolean;
+  fields: string[];
+  token: string;
+}
+
+export interface GmppConfigSaved {
+  saved: boolean;
+  plan: GmppConfigPlan;
+}
+
+export interface GmppMincWritten {
+  written: boolean;
+  overwrote?: boolean;
+  path: string;
+  bytes?: number;
+  names: { name: string; dbref: string }[];
+  reason?: string;
 }

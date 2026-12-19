@@ -13,6 +13,7 @@
 // "start" and "done" events for free; `job.cancelled` resolves when gmpp.cancel names its id.
 import { createGmppBridge, type GmppBridge, type GmppCall, type GmppReply } from './gmppBridge';
 import type { GmppProgress } from './gmppTypes';
+import { scriptWorkbench, type MockWorkbench, type MockWorkbenchModel } from './mockWorkbench';
 
 export const LONG_METHODS = ['gmpp.fetch', 'gmpp.sync', 'gmpp.standing', 'gmpp.upload.run', 'gmpp.upload.verify', 'gmpp.init'] as const;
 
@@ -129,6 +130,11 @@ export class MockGmppHost {
       return { ok: false, error: { code: x.code ?? 'gmpp', message: x.message ?? String(e) } };
     }
   };
+
+  /** Scripts the workbench methods (gmpp.output, defines, includes, options.*, config.*, ...) over a model of a project. */
+  workbench(model: MockWorkbenchModel): MockWorkbench {
+    return scriptWorkbench(this, model);
+  }
 
   bridge(): GmppBridge {
     return createGmppBridge(this.call, this.subscribe);

@@ -1,0 +1,1625 @@
+{
+ "root": "space.mush",
+ "generation": 1,
+ "node": {
+  "name": "space.mush",
+  "path": "space.mush",
+  "from": {
+   "file": "",
+   "line": 0
+  },
+  "directive": "",
+  "state": "ok",
+  "depth": 0,
+  "size": 9000,
+  "lines": 90,
+  "units": 900,
+  "children": [
+   {
+    "name": "created.minc",
+    "path": "",
+    "from": {
+     "file": "space.mush",
+     "line": 3
+    },
+    "directive": "#include \"created.minc\"",
+    "state": "missing",
+    "depth": 1,
+    "size": 0,
+    "lines": 0,
+    "units": 0,
+    "children": [],
+    "tried": [
+     "created.minc"
+    ]
+   },
+   {
+    "name": "space.minc",
+    "path": "space.minc",
+    "from": {
+     "file": "space.mush",
+     "line": 5
+    },
+    "directive": "#include \"space.minc\"",
+    "state": "ok",
+    "depth": 1,
+    "size": 1200,
+    "lines": 40,
+    "units": 12,
+    "children": [],
+    "tried": [
+     "space.minc"
+    ],
+    "candidates": [
+     "space.minc"
+    ]
+   },
+   {
+    "name": "existing/ALL.mush",
+    "path": "existing/ALL.mush",
+    "from": {
+     "file": "space.mush",
+     "line": 16
+    },
+    "directive": "#include \"existing/ALL.mush\"",
+    "state": "ok",
+    "depth": 1,
+    "size": 1200,
+    "lines": 40,
+    "units": 12,
+    "children": [
+     {
+      "name": "existing/obj-00.mush",
+      "path": "existing/obj-00.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 1
+      },
+      "directive": "#include \"existing/obj-00.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-01.mush",
+      "path": "existing/obj-01.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 2
+      },
+      "directive": "#include \"existing/obj-01.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-02.mush",
+      "path": "existing/obj-02.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 3
+      },
+      "directive": "#include \"existing/obj-02.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-03.mush",
+      "path": "existing/obj-03.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 4
+      },
+      "directive": "#include \"existing/obj-03.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-04.mush",
+      "path": "existing/obj-04.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 5
+      },
+      "directive": "#include \"existing/obj-04.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-05.mush",
+      "path": "existing/obj-05.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 6
+      },
+      "directive": "#include \"existing/obj-05.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-06.mush",
+      "path": "existing/obj-06.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 7
+      },
+      "directive": "#include \"existing/obj-06.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-07.mush",
+      "path": "existing/obj-07.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 8
+      },
+      "directive": "#include \"existing/obj-07.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-08.mush",
+      "path": "existing/obj-08.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 9
+      },
+      "directive": "#include \"existing/obj-08.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-09.mush",
+      "path": "existing/obj-09.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 10
+      },
+      "directive": "#include \"existing/obj-09.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-10.mush",
+      "path": "existing/obj-10.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 11
+      },
+      "directive": "#include \"existing/obj-10.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-11.mush",
+      "path": "existing/obj-11.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 12
+      },
+      "directive": "#include \"existing/obj-11.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-12.mush",
+      "path": "existing/obj-12.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 13
+      },
+      "directive": "#include \"existing/obj-12.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-13.mush",
+      "path": "existing/obj-13.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 14
+      },
+      "directive": "#include \"existing/obj-13.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-14.mush",
+      "path": "existing/obj-14.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 15
+      },
+      "directive": "#include \"existing/obj-14.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-15.mush",
+      "path": "existing/obj-15.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 16
+      },
+      "directive": "#include \"existing/obj-15.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-16.mush",
+      "path": "existing/obj-16.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 17
+      },
+      "directive": "#include \"existing/obj-16.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-17.mush",
+      "path": "existing/obj-17.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 18
+      },
+      "directive": "#include \"existing/obj-17.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-18.mush",
+      "path": "existing/obj-18.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 19
+      },
+      "directive": "#include \"existing/obj-18.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-19.mush",
+      "path": "existing/obj-19.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 20
+      },
+      "directive": "#include \"existing/obj-19.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-20.mush",
+      "path": "existing/obj-20.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 21
+      },
+      "directive": "#include \"existing/obj-20.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-21.mush",
+      "path": "existing/obj-21.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 22
+      },
+      "directive": "#include \"existing/obj-21.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-22.mush",
+      "path": "existing/obj-22.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 23
+      },
+      "directive": "#include \"existing/obj-22.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-23.mush",
+      "path": "existing/obj-23.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 24
+      },
+      "directive": "#include \"existing/obj-23.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-24.mush",
+      "path": "existing/obj-24.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 25
+      },
+      "directive": "#include \"existing/obj-24.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-25.mush",
+      "path": "existing/obj-25.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 26
+      },
+      "directive": "#include \"existing/obj-25.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-26.mush",
+      "path": "existing/obj-26.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 27
+      },
+      "directive": "#include \"existing/obj-26.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-27.mush",
+      "path": "existing/obj-27.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 28
+      },
+      "directive": "#include \"existing/obj-27.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-28.mush",
+      "path": "existing/obj-28.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 29
+      },
+      "directive": "#include \"existing/obj-28.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-29.mush",
+      "path": "existing/obj-29.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 30
+      },
+      "directive": "#include \"existing/obj-29.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-30.mush",
+      "path": "existing/obj-30.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 31
+      },
+      "directive": "#include \"existing/obj-30.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-31.mush",
+      "path": "existing/obj-31.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 32
+      },
+      "directive": "#include \"existing/obj-31.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-32.mush",
+      "path": "existing/obj-32.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 33
+      },
+      "directive": "#include \"existing/obj-32.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-33.mush",
+      "path": "existing/obj-33.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 34
+      },
+      "directive": "#include \"existing/obj-33.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-34.mush",
+      "path": "existing/obj-34.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 35
+      },
+      "directive": "#include \"existing/obj-34.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-35.mush",
+      "path": "existing/obj-35.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 36
+      },
+      "directive": "#include \"existing/obj-35.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-36.mush",
+      "path": "existing/obj-36.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 37
+      },
+      "directive": "#include \"existing/obj-36.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-37.mush",
+      "path": "existing/obj-37.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 38
+      },
+      "directive": "#include \"existing/obj-37.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-38.mush",
+      "path": "existing/obj-38.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 39
+      },
+      "directive": "#include \"existing/obj-38.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-39.mush",
+      "path": "existing/obj-39.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 40
+      },
+      "directive": "#include \"existing/obj-39.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-40.mush",
+      "path": "existing/obj-40.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 41
+      },
+      "directive": "#include \"existing/obj-40.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-41.mush",
+      "path": "existing/obj-41.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 42
+      },
+      "directive": "#include \"existing/obj-41.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-42.mush",
+      "path": "existing/obj-42.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 43
+      },
+      "directive": "#include \"existing/obj-42.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-43.mush",
+      "path": "existing/obj-43.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 44
+      },
+      "directive": "#include \"existing/obj-43.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-44.mush",
+      "path": "existing/obj-44.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 45
+      },
+      "directive": "#include \"existing/obj-44.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-45.mush",
+      "path": "existing/obj-45.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 46
+      },
+      "directive": "#include \"existing/obj-45.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-46.mush",
+      "path": "existing/obj-46.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 47
+      },
+      "directive": "#include \"existing/obj-46.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-47.mush",
+      "path": "existing/obj-47.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 48
+      },
+      "directive": "#include \"existing/obj-47.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-48.mush",
+      "path": "existing/obj-48.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 49
+      },
+      "directive": "#include \"existing/obj-48.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-49.mush",
+      "path": "existing/obj-49.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 50
+      },
+      "directive": "#include \"existing/obj-49.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-50.mush",
+      "path": "existing/obj-50.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 51
+      },
+      "directive": "#include \"existing/obj-50.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-51.mush",
+      "path": "existing/obj-51.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 52
+      },
+      "directive": "#include \"existing/obj-51.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-52.mush",
+      "path": "existing/obj-52.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 53
+      },
+      "directive": "#include \"existing/obj-52.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-53.mush",
+      "path": "existing/obj-53.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 54
+      },
+      "directive": "#include \"existing/obj-53.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-54.mush",
+      "path": "existing/obj-54.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 55
+      },
+      "directive": "#include \"existing/obj-54.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-55.mush",
+      "path": "existing/obj-55.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 56
+      },
+      "directive": "#include \"existing/obj-55.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-56.mush",
+      "path": "existing/obj-56.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 57
+      },
+      "directive": "#include \"existing/obj-56.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-57.mush",
+      "path": "existing/obj-57.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 58
+      },
+      "directive": "#include \"existing/obj-57.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-58.mush",
+      "path": "existing/obj-58.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 59
+      },
+      "directive": "#include \"existing/obj-58.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-59.mush",
+      "path": "existing/obj-59.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 60
+      },
+      "directive": "#include \"existing/obj-59.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-60.mush",
+      "path": "existing/obj-60.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 61
+      },
+      "directive": "#include \"existing/obj-60.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-61.mush",
+      "path": "existing/obj-61.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 62
+      },
+      "directive": "#include \"existing/obj-61.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-62.mush",
+      "path": "existing/obj-62.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 63
+      },
+      "directive": "#include \"existing/obj-62.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-63.mush",
+      "path": "existing/obj-63.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 64
+      },
+      "directive": "#include \"existing/obj-63.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-64.mush",
+      "path": "existing/obj-64.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 65
+      },
+      "directive": "#include \"existing/obj-64.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-65.mush",
+      "path": "existing/obj-65.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 66
+      },
+      "directive": "#include \"existing/obj-65.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-66.mush",
+      "path": "existing/obj-66.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 67
+      },
+      "directive": "#include \"existing/obj-66.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-67.mush",
+      "path": "existing/obj-67.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 68
+      },
+      "directive": "#include \"existing/obj-67.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-68.mush",
+      "path": "existing/obj-68.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 69
+      },
+      "directive": "#include \"existing/obj-68.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-69.mush",
+      "path": "existing/obj-69.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 70
+      },
+      "directive": "#include \"existing/obj-69.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     },
+     {
+      "name": "existing/obj-70.mush",
+      "path": "existing/obj-70.mush",
+      "from": {
+       "file": "existing/ALL.mush",
+       "line": 71
+      },
+      "directive": "#include \"existing/obj-70.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": []
+     }
+    ]
+   },
+   {
+    "name": "changes/ALL.mush",
+    "path": "changes/ALL.mush",
+    "from": {
+     "file": "space.mush",
+     "line": 19
+    },
+    "directive": "#include \"changes/ALL.mush\"",
+    "state": "ok",
+    "depth": 1,
+    "size": 1200,
+    "lines": 40,
+    "units": 12,
+    "children": [
+     {
+      "name": "ship-01.mush",
+      "path": "changes/ship-01.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 1
+      },
+      "directive": "#include \"ship-01.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-01.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": []
+       }
+      ]
+     },
+     {
+      "name": "ship-02.mush",
+      "path": "changes/ship-02.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 2
+      },
+      "directive": "#include \"ship-02.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-02.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-03.mush",
+      "path": "changes/ship-03.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 3
+      },
+      "directive": "#include \"ship-03.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-03.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-04.mush",
+      "path": "changes/ship-04.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 4
+      },
+      "directive": "#include \"ship-04.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-04.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-05.mush",
+      "path": "changes/ship-05.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 5
+      },
+      "directive": "#include \"ship-05.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-05.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-06.mush",
+      "path": "changes/ship-06.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 6
+      },
+      "directive": "#include \"ship-06.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-06.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-07.mush",
+      "path": "changes/ship-07.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 7
+      },
+      "directive": "#include \"ship-07.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-07.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-08.mush",
+      "path": "changes/ship-08.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 8
+      },
+      "directive": "#include \"ship-08.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-08.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-09.mush",
+      "path": "changes/ship-09.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 9
+      },
+      "directive": "#include \"ship-09.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-09.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-10.mush",
+      "path": "changes/ship-10.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 10
+      },
+      "directive": "#include \"ship-10.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-10.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-11.mush",
+      "path": "changes/ship-11.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 11
+      },
+      "directive": "#include \"ship-11.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-11.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "ship-12.mush",
+      "path": "changes/ship-12.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 12
+      },
+      "directive": "#include \"ship-12.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "common.minc",
+        "path": "common.minc",
+        "from": {
+         "file": "changes/ship-12.mush",
+         "line": 1
+        },
+        "directive": "#include \"common.minc\"",
+        "state": "ok",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": [],
+        "repeated": true
+       }
+      ]
+     },
+     {
+      "name": "chip-hub.mush",
+      "path": "changes/chip-hub.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 13
+      },
+      "directive": "#include \"chip-hub.mush\"",
+      "state": "ok",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [
+       {
+        "name": "changes/ALL.mush",
+        "path": "changes/ALL.mush",
+        "from": {
+         "file": "changes/chip-hub.mush",
+         "line": 2
+        },
+        "directive": "#include \"changes/ALL.mush\"",
+        "state": "cycle",
+        "depth": 3,
+        "size": 1200,
+        "lines": 40,
+        "units": 12,
+        "children": []
+       }
+      ]
+     },
+     {
+      "name": "chip-dup.mush",
+      "path": "changes/chip-dup.mush",
+      "from": {
+       "file": "changes/ALL.mush",
+       "line": 14
+      },
+      "directive": "#include \"chip-dup.mush\"",
+      "state": "ambiguous",
+      "depth": 2,
+      "size": 1200,
+      "lines": 40,
+      "units": 12,
+      "children": [],
+      "candidates": [
+       "changes/chip-dup.mush",
+       "inc/chip-dup.mush"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "../shared/lib.minc",
+    "path": "",
+    "from": {
+     "file": "space.mush",
+     "line": 21
+    },
+    "directive": "#include \"../shared/lib.minc\"",
+    "state": "outside",
+    "depth": 1,
+    "size": 1200,
+    "lines": 40,
+    "units": 12,
+    "children": []
+   },
+   {
+    "name": "debug.mush",
+    "path": "debug.mush",
+    "from": {
+     "file": "space.mush",
+     "line": 23
+    },
+    "directive": "#include \"debug.mush\"",
+    "state": "off",
+    "depth": 1,
+    "size": 1200,
+    "lines": 40,
+    "units": 12,
+    "children": []
+   }
+  ]
+ },
+ "files": 105,
+ "missing": 1,
+ "ambiguous": 1,
+ "cycles": 1,
+ "off": 1,
+ "outside": 1
+}

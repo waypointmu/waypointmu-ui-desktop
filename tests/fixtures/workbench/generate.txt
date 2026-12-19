@@ -1,0 +1,18 @@
+How these files were made (not run by the tests).
+
+output.*.json, defines.*.json, includes.*.json, dryrun.*.json  are the output of the real gmpp
+(waypointmu-client's gmpp, `cd gmpp && GOWORK=off go build -o gmpp ./cmd/gmpp`) on a small synthetic project in a
+scratch folder (NOT any private softcode tree):
+
+  space.mush  space.minc  created.minc.stub  chips.mush  changes/{ALL,ship-01,ship-02}.mush  existing/ALL.mush
+  (the texts are in tests/files/workbenchFixtures.ts: PROJECT_FILES)
+
+  base:      gmpp-project.json = {"roots":["space.mush"]}
+  install:   {"roots":["space.mush"],"defines":["INSTALL"]}
+  existing:  {"roots":["space.mush"],"defines":["WITH_EXISTING"]}
+
+  for v in output defines includes dryrun; do gmpp project $v --json > $v.<variant>.json; done
+
+includes.space.json is made by hand: the include tree of a space-like project (about 100 nodes: 71 existing files,
+changes/ with repeated, cycle and ambiguous edges, a missing created.minc, an outside file and a switched-off one),
+in the shape of IncludeTree.

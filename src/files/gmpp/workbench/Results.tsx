@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The tabs of the workbench's results pane, with their counts in the titles, arrow-key movement and the
+// roles a screen reader needs. The tabs are the registry's (registerWorkspaceTab, scope "workbench"); the
+// project pane's own tabs (Game, Project files) follow them when the folder has a project file.
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { GmppEnvProvider } from '../shared';
+import { workbenchTabs, type WorkspaceTabContext } from '../GmppWorkspace';
+import { useWb } from './context';
+import { OutputPane } from './OutputPane';
+
+export function Results({ ctx, withProject }: { ctx: WorkspaceTabContext; withProject: boolean }) {
+  const w = useWb();
+  const tabs = workbenchTabs(withProject).filter((t) => t.id !== 'uses' || !!w.uses);
+  const all: { id: string; title: string; body(): ReactNode }[] = tabs.map((t) => ({ id: t.id, title: t.title ? t.title(ctx) : t.label, body: () => t.render(ctx) }));
+  if (w.prefs.outputMode === 'tab') all.unshift({ id: 'output', title: 'Output', body: () => <OutputPane /> });
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const current = all.find((t) => t.id === w.tab) ?? all[0];
+  const onKey = (e: KeyboardEvent): void => {
+    const at = all.findIndex((t) => t.id === current.id);
+    const next = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const t = all[(next + all.length) % all.length];
+    w.showTab(t.id);
+    refs.current[t.id]?.focus();
+  };
+  return (
+    <GmppEnvProvider value={ctx.env}>
+    <div className="wpg-pane wpp-results wbres" aria-label="Workbench results">
+      <div className="wpp-tabs" role="tablist" aria-label="Workbench results" onKeyDown={onKey}>
+        {all.map((t) => (
+          <button
+            key={t.id}
+            ref={(el) => void (refs.current[t.id] = el)}
+            type="button"
+            role="tab"
+            id={`wbt-tab-${t.id}`}
+            aria-selected={current.id === t.id}
+            aria-controls={`wbt-panel-${t.id}`}
+            tabIndex={current.id === t.id ? 0 : -1}
+            onClick={() => w.showTab(t.id)}
+          >
+            {t.title}
+          </button>
+        ))}
+      </div>
+      <div className="wpp-scroll wbres-body" role="tabpanel" id={`wbt-panel-${current.id}`} aria-labelledby={`wbt-tab-${current.id}`}>
+        {current.body()}
+      </div>
+    </div>
+    </GmppEnvProvider>
+  );
+}

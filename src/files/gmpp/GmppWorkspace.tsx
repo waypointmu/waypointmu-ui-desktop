@@ -28,6 +28,8 @@ export interface WorkspaceTabContext extends GmppWorkspaceProps {
   live: boolean;
   env: GmppEnv;
   openUpload(session: GmppSession): void;
+  /** the workbench's context, for tabs of scope "workbench" (a WbContext) */
+  wb?: unknown;
 }
 
 /** A tab of the project pane. Later tabs (Output, Defines, Include, Problems, Dry run) register here; nothing in this file changes. */
@@ -37,6 +39,10 @@ export interface WorkspaceTab {
   /** lower first */
   order: number;
   render(c: WorkspaceTabContext): ReactNode;
+  /** "workbench": shown in the workbench's results, not in the plain project pane */
+  scope?: 'workbench';
+  /** the label with its count, when it has one */
+  title?(c: WorkspaceTabContext): string;
 }
 
 const registry = new Map<string, WorkspaceTab>();
@@ -45,7 +51,10 @@ export function registerWorkspaceTab(t: WorkspaceTab): () => void {
   registry.set(t.id, t);
   return () => void (registry.get(t.id) === t && registry.delete(t.id));
 }
-export const workspaceTabs = (): WorkspaceTab[] => [...registry.values()].sort((a, b) => a.order - b.order);
+export const workspaceTabs = (): WorkspaceTab[] => [...registry.values()].filter((t) => t.scope !== 'workbench').sort((a, b) => a.order - b.order);
+/** The tabs of the workbench's results: its own first, then the project pane's when there is a project file. */
+export const workbenchTabs = (withProject: boolean): WorkspaceTab[] =>
+  [...registry.values()].filter((t) => t.scope === 'workbench' || withProject).sort((a, b) => a.order - b.order);
 
 registerWorkspaceTab({
   id: 'game',

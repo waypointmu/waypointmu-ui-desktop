@@ -1,0 +1,418 @@
+{
+  "root": "space.mush",
+  "generation": 1,
+  "defined": [
+    {
+      "name": "REGISTRY_OBJ",
+      "value": "#102",
+      "origin": "source",
+      "at": {
+        "file": "space.minc",
+        "line": 4,
+        "includedFrom": [
+          {
+            "file": "space.mush",
+            "line": 5
+          }
+        ]
+      },
+      "uses": 1,
+      "useAt": [
+        {
+          "file": "space.mush",
+          "line": 13,
+          "endLine": 13
+        }
+      ]
+    },
+    {
+      "name": "SHIP_OBJ",
+      "value": "#101",
+      "origin": "source",
+      "at": {
+        "file": "space.minc",
+        "line": 3,
+        "includedFrom": [
+          {
+            "file": "space.mush",
+            "line": 5
+          }
+        ]
+      },
+      "uses": 8,
+      "useAt": [
+        {
+          "file": "space.mush",
+          "line": 12,
+          "endLine": 12
+        },
+        {
+          "file": "space.mush",
+          "line": 13,
+          "endLine": 13
+        },
+        {
+          "file": "existing/ALL.mush",
+          "line": 2,
+          "endLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 16
+            }
+          ]
+        },
+        {
+          "file": "existing/ALL.mush",
+          "line": 3,
+          "endLine": 3,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 16
+            }
+          ]
+        },
+        {
+          "file": "changes/ship-01.mush",
+          "line": 2,
+          "endLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 1
+            }
+          ]
+        },
+        {
+          "file": "changes/ship-01.mush",
+          "line": 3,
+          "endLine": 3,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 1
+            }
+          ]
+        },
+        {
+          "file": "changes/ship-02.mush",
+          "line": 2,
+          "endLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 2
+            }
+          ]
+        },
+        {
+          "file": "changes/ship-02.mush",
+          "line": 3,
+          "endLine": 3,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "__SPACE_MINC__",
+      "value": "",
+      "origin": "source",
+      "at": {
+        "file": "space.minc",
+        "line": 2,
+        "includedFrom": [
+          {
+            "file": "space.mush",
+            "line": 5
+          }
+        ]
+      },
+      "uses": 0
+    },
+    {
+      "name": "WITH_EXISTING",
+      "value": "",
+      "origin": "project file",
+      "uses": 0
+    },
+    {
+      "name": "__BASE_FILE__",
+      "value": "space.mush",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__DATE__",
+      "value": "Jan 01 2000",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__FILE__",
+      "value": "",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__INCLUDE_LEVEL__",
+      "value": "-1",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__INPUT__",
+      "value": "Generated automatically from __BASE_FILE__ by UMPP",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__ISO_DATE__",
+      "value": "2000-01-01",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__LINE__",
+      "value": "0",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__NEWLINE__",
+      "value": "%r",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__NULL__",
+      "value": "",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__TAB__",
+      "value": "%t",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__TIME__",
+      "value": "00:00:00",
+      "origin": "builtin",
+      "uses": 0
+    },
+    {
+      "name": "__VERSION__",
+      "value": "1.4",
+      "origin": "builtin",
+      "uses": 0
+    }
+  ],
+  "tested": [
+    {
+      "name": "INSTALL",
+      "defined": false,
+      "definedInSource": false,
+      "neverDefined": true,
+      "tests": [
+        {
+          "file": "space.mush",
+          "line": 2,
+          "kind": "ifndef",
+          "arg": "INSTALL",
+          "defined": false,
+          "ran": true,
+          "evaluated": true,
+          "taken": true
+        },
+        {
+          "file": "space.mush",
+          "line": 7,
+          "kind": "ifdef",
+          "arg": "INSTALL",
+          "defined": false,
+          "ran": true,
+          "evaluated": true,
+          "taken": false
+        }
+      ],
+      "guard": false,
+      "branchDepends": true,
+      "effect": "not defined: 1 block(s) on, 1 off (its #ifdef blocks are left out of the output; the #else part is used)"
+    },
+    {
+      "name": "NO_CHANGES",
+      "defined": false,
+      "definedInSource": false,
+      "neverDefined": true,
+      "tests": [
+        {
+          "file": "space.mush",
+          "line": 18,
+          "kind": "ifndef",
+          "arg": "NO_CHANGES",
+          "defined": false,
+          "ran": true,
+          "evaluated": true,
+          "taken": true
+        }
+      ],
+      "guard": false,
+      "branchDepends": true,
+      "effect": "not defined: 1 block(s) on, 0 off (its #ifndef blocks are part of the output)"
+    },
+    {
+      "name": "WITH_EXISTING",
+      "defined": true,
+      "definedInSource": false,
+      "neverDefined": false,
+      "tests": [
+        {
+          "file": "space.mush",
+          "line": 15,
+          "kind": "ifdef",
+          "arg": "WITH_EXISTING",
+          "defined": true,
+          "ran": true,
+          "evaluated": true,
+          "taken": true
+        }
+      ],
+      "guard": false,
+      "branchDepends": true,
+      "effect": "defined: 1 block(s) on, 0 off"
+    },
+    {
+      "name": "__SPACE_MINC__",
+      "defined": false,
+      "definedInSource": true,
+      "neverDefined": false,
+      "tests": [
+        {
+          "file": "space.minc",
+          "line": 1,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 5
+            }
+          ],
+          "kind": "ifndef",
+          "arg": "__SPACE_MINC__",
+          "defined": false,
+          "ran": true,
+          "evaluated": true,
+          "taken": true
+        }
+      ],
+      "guard": true,
+      "branchDepends": true,
+      "effect": "defined: 1 block(s) on, 0 off"
+    }
+  ],
+  "notDefined": [
+    "INSTALL",
+    "NO_CHANGES"
+  ],
+  "guesses": [
+    {
+      "name": "INSTALL",
+      "confidence": "flag",
+      "reasons": [
+        "tested by #ifndef, #ifdef and not defined",
+        "not defined: 1 block(s) on, 1 off (its #ifdef blocks are left out of the output; the #else part is used)"
+      ],
+      "uses": 0,
+      "useAt": [
+        {
+          "file": "space.mush",
+          "line": 2
+        },
+        {
+          "file": "space.mush",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "name": "NO_CHANGES",
+      "confidence": "flag",
+      "reasons": [
+        "tested by #ifndef and not defined",
+        "not defined: 1 block(s) on, 0 off (its #ifndef blocks are part of the output)"
+      ],
+      "uses": 0,
+      "useAt": [
+        {
+          "file": "space.mush",
+          "line": 18
+        }
+      ]
+    }
+  ],
+  "attributes": [
+    {
+      "name": "FN_NAME",
+      "uses": 2
+    },
+    {
+      "name": "CHIP_ID",
+      "uses": 1
+    },
+    {
+      "name": "DATA_ONE",
+      "uses": 1
+    },
+    {
+      "name": "DATA_TWO",
+      "uses": 1
+    },
+    {
+      "name": "DO_CHECK",
+      "uses": 1
+    },
+    {
+      "name": "FN_ARM",
+      "uses": 1
+    },
+    {
+      "name": "FN_BAD",
+      "uses": 1
+    },
+    {
+      "name": "FN_RANGE",
+      "uses": 1
+    },
+    {
+      "name": "FN_SPEED",
+      "uses": 1
+    },
+    {
+      "name": "SPD",
+      "uses": 1
+    }
+  ],
+  "summary": "Names that look like defines and are not defined (left as they are):\n  INSTALL is not defined (0 use(s), a condition tests it)\n  NO_CHANGES is not defined (0 use(s), a condition tests it)"
+}

@@ -17,6 +17,28 @@ import type { HighlightRequest, LinesRequest, WireResult } from '@common/lib/mus
 import type { DiskErrorCode } from './diskBridge';
 import type {
   GmppCanonicalOptions,
+  GmppCheckSummary,
+  GmppConfigPlan,
+  GmppConfigSaved,
+  GmppDefinesReport,
+  GmppDefinitionOf,
+  GmppDryRun,
+  GmppIncludeNode,
+  GmppIncludeTree,
+  GmppLinesAt,
+  GmppLocate,
+  GmppMincWritten,
+  GmppOffLines,
+  GmppOptionsChange,
+  GmppOptionsPatch,
+  GmppOptionsState,
+  GmppOutCommandsPage,
+  GmppOutLinesPage,
+  GmppOutputReq,
+  GmppOutputSummary,
+  GmppRootCandidate,
+  GmppSymbolInfo,
+  GmppUsesOf,
   GmppCanonicalResult,
   GmppDetectFile,
   GmppDetection,
@@ -221,6 +243,30 @@ export interface GmppBridge {
   trackAdd(root: string, dir: string, objects: string[]): Promise<void>;
   trackRemove(root: string, dir: string, objects: string[]): Promise<void>;
 
+  // ---- the workbench (P = {root, dir}); the Go side keeps the built output under `id` (8 per project)
+  /** A build of the entry file with the project's options (unsaved buffers included). The summary; the lines come by page. */
+  output(root: string, dir: string, req?: GmppOutputReq): Promise<GmppOutputSummary>;
+  outputLines(id: string, from?: number, count?: number): Promise<GmppOutLinesPage>;
+  outputCommands(id: string, from?: number, count?: number): Promise<GmppOutCommandsPage>;
+  outputLocate(id: string, line: number, col?: number): Promise<GmppLocate>;
+  outputLinesAt(id: string, file: string, line: number): Promise<GmppLinesAt>;
+  defines(root: string, dir: string, o?: { entry?: string; guesses?: boolean }): Promise<GmppDefinesReport>;
+  includes(root: string, dir: string, o?: { entry?: string }): Promise<GmppIncludeTree>;
+  offLines(root: string, dir: string, file: string): Promise<GmppOffLines>;
+  symbolAt(root: string, dir: string, file: string, line: number, col: number): Promise<GmppSymbolInfo>;
+  definitionOf(root: string, dir: string, name: string, entry?: string): Promise<GmppDefinitionOf>;
+  usesOf(root: string, dir: string, name: string, entry?: string): Promise<GmppUsesOf>;
+  check(root: string, dir: string, o?: { entry?: string; markers?: GmppOutputReq['markers'] }): Promise<GmppCheckSummary>;
+  dryrun(root: string, dir: string, o?: { entry?: string; markers?: GmppOutputReq['markers']; pace?: Record<string, unknown> }): Promise<GmppDryRun>;
+  optionsGet(root: string, dir: string): Promise<GmppOptionsState>;
+  optionsSet(root: string, dir: string, patch: GmppOptionsPatch): Promise<GmppOptionsChange>;
+  configPlan(root: string, dir: string, patch?: GmppOptionsPatch): Promise<GmppConfigPlan>;
+  configSave(root: string, dir: string, token: string): Promise<GmppConfigSaved>;
+  suggestRoots(root: string, dir: string): Promise<GmppRootCandidate[]>;
+  /** Reads every file of the project from disk again (after files were made behind the project's back). */
+  reloadAll(root: string, dir: string): Promise<void>;
+  extractMinc(root: string, dir: string, o: { steps?: unknown[]; uploadResultId?: string; path: string; overwrite?: boolean; guard?: string }): Promise<GmppMincWritten>;
+
   /** A fresh job id (so the page can listen and cancel before the call replies). */
   newId(): string;
   /** The "gmpp:progress" event. Returns what stops listening. */
@@ -335,6 +381,80 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
 
     trackAdd: async (root, dir, objects) => void (await ask('gmpp.add', { root, dir, objects })),
     trackRemove: async (root, dir, objects) => void (await ask('gmpp.remove', { root, dir, objects })),
+
+    output: async (root, dir, req = {}) => {
+      const r = await job<GmppOutputSummary & GmppJob>('gmpp.output', { root, dir, id: req.id ?? `o${++counter}`, ...req });
+      return { ...r, problems: arr(r.problems), markers: arr(r.markers), chunks: arr(r.chunks), defines: arr(r.defines), include: arr(r.include), counts: r.counts ?? { commands: 0, errors: 0, warnings: 0 }, lines: r.lines ? arr(r.lines) : undefined };
+    },
+    outputLines: async (id, from, count) => {
+      const r = await ask<GmppOutLinesPage>('gmpp.output.lines', clean({ id, from, count }));
+      return { ...r, lines: arr(r.lines) };
+    },
+    outputCommands: async (id, from, count) => {
+      const r = await ask<GmppOutCommandsPage>('gmpp.output.commands', clean({ id, from, count }));
+      return { ...r, commands: arr(r.commands).map((c) => ({ ...c, source: arr(c.source) })) };
+    },
+    outputLocate: async (id, line, col) => {
+      const r = await ask<GmppLocate>('gmpp.output.locate', clean({ id, line, col }));
+      return { ...r, source: arr(r.source) };
+    },
+    outputLinesAt: async (id, file, line) => {
+      const r = await ask<GmppLinesAt>('gmpp.output.linesAt', { id, file, line });
+      return { ...r, lines: arr(r.lines), positions: arr(r.positions) };
+    },
+    defines: async (root, dir, o) => {
+      const r = await job<GmppDefinesReport & GmppJob>('gmpp.defines', { root, dir, ...o });
+      return { ...r, defined: arr(r.defined), tested: arr(r.tested).map((t) => ({ ...t, tests: arr(t.tests) })), notDefined: arr(r.notDefined), guesses: arr(r.guesses), attributes: arr(r.attributes) };
+    },
+    includes: async (root, dir, o) => {
+      const norm = (n: GmppIncludeNode): GmppIncludeNode => ({ ...n, tried: arr(n.tried), candidates: arr(n.candidates), children: arr(n.children).map(norm) });
+      const t = await ask<GmppIncludeTree>('gmpp.includes', clean({ root, dir, ...o }));
+      return { ...t, node: norm(t.node) };
+    },
+    offLines: async (root, dir, file) => {
+      const r = await ask<GmppOffLines>('gmpp.offlines', { root, dir, file });
+      return { ...r, ranges: arr(r.ranges) };
+    },
+    symbolAt: (root, dir, file, line, col) => ask('gmpp.symbolAt', { root, dir, file, line, col }),
+    definitionOf: async (root, dir, name, entry) => {
+      const r = await ask<GmppDefinitionOf>('gmpp.definitionOf', clean({ root, dir, name, entry }));
+      return { ...r, sites: arr(r.sites) };
+    },
+    usesOf: async (root, dir, name, entry) => {
+      const r = await ask<GmppUsesOf>('gmpp.usesOf', clean({ root, dir, name, entry }));
+      return { ...r, uses: arr(r.uses) };
+    },
+    check: async (root, dir, o) => {
+      const r = await job<GmppCheckSummary & GmppJob>('gmpp.check', { root, dir, ...o });
+      return { ...r, objects: arr(r.objects), created: arr(r.created), once: arr(r.once), chunks: arr(r.chunks), tooLong: arr(r.tooLong), problems: arr(r.problems), blocked: arr(r.blocked) };
+    },
+    dryrun: async (root, dir, o) => {
+      const r = await job<GmppDryRun & GmppJob>('gmpp.dryrun', { root, dir, ...o });
+      return { ...r, problems: arr(r.problems) };
+    },
+    optionsGet: async (root, dir) => {
+      const r = await ask<GmppOptionsState>('gmpp.options.get', { root, dir });
+      const o = r.options;
+      return { ...r, overrides: rec(r.overrides), presets: rec(r.presets), options: { ...o, defines: arr(o?.defines), include: arr(o?.include), roots: arr(o?.roots) } };
+    },
+    optionsSet: async (root, dir, patch) => {
+      const o = await ask<GmppOptionsChange>('gmpp.options.set', { root, dir, patch });
+      return { ...o, defines: arr(o.defines), include: arr(o.include), roots: arr(o.roots) };
+    },
+    configPlan: async (root, dir, patch) => {
+      const p = await ask<GmppConfigPlan>('gmpp.config.plan', clean({ root, dir, patch }));
+      return { ...p, fields: arr(p.fields) };
+    },
+    configSave: async (root, dir, token) => {
+      const r = await ask<GmppConfigSaved>('gmpp.config.save', { root, dir, token });
+      return { ...r, plan: { ...r.plan, fields: arr(r.plan?.fields) } };
+    },
+    reloadAll: async (root, dir) => void (await ask('gmpp.reloadAll', { root, dir })),
+    suggestRoots: async (root, dir) => arr((await ask<{ roots: GmppRootCandidate[] | null }>('gmpp.suggestRoots', { root, dir })).roots),
+    extractMinc: async (root, dir, o) => {
+      const r = await ask<GmppMincWritten>('gmpp.extractMinc', clean({ root, dir, ...o }));
+      return { ...r, names: arr(r.names) };
+    },
 
     newId: () => `j${++counter}`,
     onProgress: onSubscribe,

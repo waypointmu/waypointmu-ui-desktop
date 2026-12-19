@@ -1,0 +1,189 @@
+{
+  "root": "space.mush",
+  "generation": 1,
+  "node": {
+    "name": "space.mush",
+    "path": "space.mush",
+    "from": {
+      "file": "",
+      "line": 0
+    },
+    "directive": "",
+    "state": "ok",
+    "depth": 0,
+    "size": 524,
+    "lines": 22,
+    "units": 4,
+    "children": [
+      {
+        "name": "created.minc",
+        "path": "",
+        "from": {
+          "file": "space.mush",
+          "line": 3
+        },
+        "directive": "#include \"created.minc\"",
+        "state": "off",
+        "tried": [
+          "created.minc"
+        ],
+        "depth": 1,
+        "size": 0,
+        "lines": 0,
+        "units": 0,
+        "children": []
+      },
+      {
+        "name": "space.minc",
+        "path": "space.minc",
+        "from": {
+          "file": "space.mush",
+          "line": 5
+        },
+        "directive": "#include \"space.minc\"",
+        "state": "ok",
+        "tried": [
+          "space.minc"
+        ],
+        "candidates": [
+          "space.minc"
+        ],
+        "depth": 1,
+        "size": 101,
+        "lines": 5,
+        "units": 0,
+        "children": []
+      },
+      {
+        "name": "existing/ALL.mush",
+        "path": "existing/ALL.mush",
+        "from": {
+          "file": "space.mush",
+          "line": 16
+        },
+        "directive": "#include \"existing/ALL.mush\"",
+        "state": "off",
+        "tried": [
+          "existing/ALL.mush"
+        ],
+        "candidates": [
+          "existing/ALL.mush"
+        ],
+        "depth": 1,
+        "size": 79,
+        "lines": 3,
+        "units": 0,
+        "children": []
+      },
+      {
+        "name": "changes/ALL.mush",
+        "path": "changes/ALL.mush",
+        "from": {
+          "file": "space.mush",
+          "line": 19
+        },
+        "directive": "#include \"changes/ALL.mush\"",
+        "state": "ok",
+        "tried": [
+          "changes/ALL.mush"
+        ],
+        "candidates": [
+          "changes/ALL.mush"
+        ],
+        "depth": 1,
+        "size": 48,
+        "lines": 2,
+        "units": 0,
+        "children": [
+          {
+            "name": "ship-01.mush",
+            "path": "changes/ship-01.mush",
+            "from": {
+              "file": "changes/ALL.mush",
+              "line": 1
+            },
+            "directive": "#include \"ship-01.mush\"",
+            "state": "ok",
+            "tried": [
+              "changes/ship-01.mush"
+            ],
+            "candidates": [
+              "changes/ship-01.mush"
+            ],
+            "depth": 2,
+            "size": 106,
+            "lines": 3,
+            "units": 3,
+            "children": []
+          },
+          {
+            "name": "ship-02.mush",
+            "path": "changes/ship-02.mush",
+            "from": {
+              "file": "changes/ALL.mush",
+              "line": 2
+            },
+            "directive": "#include \"ship-02.mush\"",
+            "state": "ok",
+            "tried": [
+              "changes/ship-02.mush"
+            ],
+            "candidates": [
+              "changes/ship-02.mush"
+            ],
+            "depth": 2,
+            "size": 108,
+            "lines": 3,
+            "units": 3,
+            "children": []
+          }
+        ]
+      },
+      {
+        "name": "chips.mush",
+        "path": "chips.mush",
+        "from": {
+          "file": "space.mush",
+          "line": 21
+        },
+        "directive": "#include \"chips.mush\"",
+        "state": "ok",
+        "tried": [
+          "chips.mush"
+        ],
+        "candidates": [
+          "chips.mush"
+        ],
+        "depth": 1,
+        "size": 54,
+        "lines": 2,
+        "units": 2,
+        "children": []
+      },
+      {
+        "name": "gone.mush",
+        "path": "",
+        "from": {
+          "file": "space.mush",
+          "line": 22
+        },
+        "directive": "#include \"gone.mush\"",
+        "state": "missing",
+        "tried": [
+          "gone.mush"
+        ],
+        "depth": 1,
+        "size": 0,
+        "lines": 0,
+        "units": 0,
+        "children": []
+      }
+    ]
+  },
+  "files": 6,
+  "missing": 1,
+  "ambiguous": 0,
+  "cycles": 0,
+  "off": 2,
+  "outside": 0
+}

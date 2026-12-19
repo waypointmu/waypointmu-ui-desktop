@@ -1,0 +1,76 @@
+/* The workbench: toolbar, include tree, output pane, results tabs, status bar. Colours come from theme tokens;
+   nothing is told by colour alone (every state has words or a mark). */
+.wbt { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--ui-border); }
+.wbt button, .wbt select, .wbt input { min-height: 32px; font: inherit; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; }
+.wbt button { padding: 2px 10px; cursor: pointer; }
+.wbt button:disabled { opacity: 0.45; cursor: default; }
+.wbt button:focus-visible, .wbt select:focus-visible, .wbt input:focus-visible, .wb-vlist:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+.wbt-field { display: flex; gap: 6px; align-items: center; }
+.wbt-defines { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 0; padding: 0; margin: 0; }
+.wbt-defines legend { float: left; margin-right: 6px; padding: 0; }
+.wbt-chip { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--ui-border); border-radius: 12px; padding: 0 8px; min-height: 28px; }
+.wbt-chip.wbt-on { border-color: var(--ui-accent); font-weight: 700; }
+.wbt-state { font-size: 0.8em; color: var(--ui-text-dim); }
+.wbt-add input { width: 14em; }
+.wbt-actions { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.wbt-cost { min-width: 10em; font-size: 0.85em; color: var(--ui-text-dim); }
+.wbt-spin { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid var(--ui-border); border-top-color: var(--ui-accent); border-radius: 50%; animation: wbt-spin 0.8s linear infinite; }
+@keyframes wbt-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wbt-spin { animation: none; } }
+.wbt-err { flex-basis: 100%; margin: 0; border-left: 3px solid var(--ui-danger); padding-left: 8px; }
+.wbt-note { margin: 0; padding: 2px 8px; font-size: 0.9em; }
+.wbt-choose { flex-direction: column; align-items: flex-start; }
+
+.wbi h3 { margin: 6px 0 2px; }
+.wbi-mark { display: inline-block; width: 1.2em; text-align: center; }
+.wbi-off > button, .wbi-off > .wbi-why { opacity: 0.6; }
+.wbi-missing > button .wbi-mark, .wbi-cycle > button .wbi-mark, .wbi-ambiguous > button .wbi-mark, .wbi-outside > button .wbi-mark { font-weight: 700; }
+.wbi-info, .wbi-why { padding-left: 14px; }
+
+.wbo { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.wbo-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 2px 8px; border-bottom: 1px solid var(--ui-border); }
+.wbo-head h3 { margin: 0; font-size: 1em; }
+.wbo-head button { min-height: 28px; font: inherit; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; cursor: pointer; }
+.wbo-info { font-size: 0.85em; color: var(--ui-text-dim); }
+.wbo-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wbo-stale .wb-vlist { opacity: 0.7; }
+.wbo-stale-note { position: absolute; right: 12px; top: 4px; z-index: 1; margin: 0; padding: 0 8px; border: 1px solid var(--ui-border); background: var(--ui-panel); border-radius: 6px; font-size: 0.85em; }
+.wb-vlist { flex: 1; min-height: 0; overflow: auto; font-family: var(--font, monospace); font-size: 0.85rem; }
+.wbo-row { display: flex; gap: 6px; align-items: center; white-space: pre; cursor: pointer; overflow: hidden; }
+.wbo-row:hover { background: var(--ui-panel-alt); }
+.wbo-n { flex: none; width: 4.5em; text-align: right; color: var(--ui-text-dim); }
+.wbo-src { flex: none; width: 12em; overflow: hidden; text-overflow: ellipsis; color: var(--ui-text-dim); }
+.wbo-user { flex: none; width: 7em; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.wbo-text { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.wbo-sync-row { background: var(--ui-panel-alt); outline: 1px solid var(--ui-accent); outline-offset: -1px; }
+.wbo-acct { border-left: 3px solid var(--ui-border); }
+.wbo-acct-0 { border-left-style: solid; } .wbo-acct-1 { border-left-style: dashed; } .wbo-acct-2 { border-left-style: dotted; }
+.wbo-acct-3 { border-left-style: double; } .wbo-acct-4 { border-left-style: groove; } .wbo-acct-5 { border-left-style: ridge; }
+.wbo-marker { font-weight: 700; } .wbo-cmd { font-weight: 700; } .wbo-fn { font-style: italic; } .wbo-sub, .wbo-dbref { text-decoration: underline dotted; } .wbo-brk { opacity: 0.8; } .wbo-wait { opacity: 0.5; }
+
+.wbr { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.wbr-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 8px; }
+.wbr-head, .wbr-row { display: grid; grid-template-columns: 8em 10em 10em 1fr 7em 10em; gap: 8px; text-align: left; align-items: center; padding: 0 8px; }
+.wbr-head { font-weight: 700; font-size: 0.85em; }
+.wbr-row { width: 100%; font: inherit; background: none; border: 0; color: var(--ui-text); cursor: pointer; overflow: hidden; white-space: nowrap; }
+.wbr-row > span { overflow: hidden; text-overflow: ellipsis; }
+.wbr-row:hover { background: var(--ui-panel-alt); }
+.wbi-list .wbr-row { grid-template-columns: 1fr 12em 1fr 10em; }
+.wbr-list { list-style: none; margin: 0; padding: 0 8px; }
+.wbr-prob { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; font: inherit; color: var(--ui-text); cursor: pointer; padding: 2px 0; }
+.wbr-sev { flex: none; width: 6.5em; font-weight: 700; }
+.wbr-where { margin-left: auto; color: var(--ui-text-dim); }
+.wbd, .wbdr { padding: 0 8px 12px; }
+.wbd-table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.wbd-table th, .wbd-table td { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--ui-border); overflow-wrap: anywhere; }
+.wbd-never { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.wbd-sites { list-style: none; padding-left: 14px; margin: 2px 0 6px; }
+.wbdr-text { overflow: auto; max-height: 40vh; padding: 6px; border: 1px solid var(--ui-border); border-radius: 6px; white-space: pre-wrap; font-size: 0.85rem; }
+.wbd button, .wbdr button, .wbr button, .wbi button { font: inherit; }
+.um-link { background: none; border: 0; text-decoration: underline; color: var(--ui-link, inherit); cursor: pointer; padding: 0; }
+
+.wbsb { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 2px 8px; border-top: 1px solid var(--ui-border); font-size: 0.85em; color: var(--ui-text-dim); }
+.wbdiff { max-height: 50vh; overflow: auto; padding: 6px; border: 1px solid var(--ui-border); border-radius: 6px; font-size: 0.85rem; }
+.wbdiff-add { font-weight: 700; } .wbdiff-del { text-decoration: line-through; }
+.wb-saveas { display: inline-flex; gap: 4px; align-items: center; }
+.wpf-hover { padding: 2px 8px; font-size: 0.85em; }

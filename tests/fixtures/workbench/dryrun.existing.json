@@ -1,0 +1,90 @@
+{
+  "root": "space.mush",
+  "generation": 1,
+  "outputBytes": 432,
+  "outputLines": 14,
+  "commands": 9,
+  "total": 14,
+  "attributes": 9,
+  "overridden": 0,
+  "objects": [
+    {
+      "object": "[#101]",
+      "commands": 7
+    },
+    {
+      "object": "[#102]",
+      "commands": 1
+    },
+    {
+      "object": "[CHIPHUB_OBJ]",
+      "commands": 1
+    }
+  ],
+  "created": [],
+  "once": [],
+  "chunks": [
+    {
+      "user": "TASpace",
+      "game": "TASpace",
+      "commands": 2,
+      "line": 1,
+      "file": "space.mush",
+      "srcLine": 6
+    },
+    {
+      "user": "TAGlobals",
+      "game": "TAGlobals",
+      "commands": 2,
+      "line": 4,
+      "file": "existing/ALL.mush",
+      "srcLine": 1
+    },
+    {
+      "user": "TACombat",
+      "game": "TACombat",
+      "commands": 2,
+      "line": 7,
+      "file": "changes/ship-01.mush",
+      "srcLine": 1
+    },
+    {
+      "user": "TACombat",
+      "game": "TACombat",
+      "commands": 2,
+      "line": 10,
+      "file": "changes/ship-02.mush",
+      "srcLine": 1
+    },
+    {
+      "user": "TAIsoChip",
+      "game": "TAIsoChip",
+      "commands": 1,
+      "line": 13,
+      "file": "chips.mush",
+      "srcLine": 1
+    }
+  ],
+  "markers": 5,
+  "tooLong": [],
+  "problems": [
+    {
+      "severity": "warning",
+      "message": "Include file \"created.minc\" not found",
+      "file": "space.mush",
+      "line": 3
+    },
+    {
+      "severity": "warning",
+      "message": "Include file \"gone.mush\" not found",
+      "file": "space.mush",
+      "line": 22
+    }
+  ],
+  "errors": 0,
+  "warnings": 2,
+  "fatal": false,
+  "blocked": [],
+  "took": 93458,
+  "text": "# 9 command(s), 432 bytes in 14 line(s), 5 part(s)\n# 9 attribute set(s) on 3 object(s), 0 set again later\n# part as TASpace: 2 command(s)\n# part as TAGlobals: 2 command(s)\n# part as TACombat: 2 command(s)\n# part as TACombat: 2 command(s)\n# part as TAIsoChip: 1 command(s)\n# WARNING: Include file \"created.minc\" not found (space.mush:3)\n# WARNING: Include file \"gone.mush\" not found (space.mush:22)\n"
+}

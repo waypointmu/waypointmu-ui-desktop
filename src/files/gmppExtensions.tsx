@@ -5,6 +5,7 @@
 //   findings    diagnostics for the editor's gutter (gmpp.updateFile, gmpp.lint) for MUSH / umpp text of a project
 //   formats     Expand, Collapse and Format (gmpp.expand / collapse / format), replacing the object editor's hooks
 //   workspace   the Game / Project files pane of a folder that is a gmpp project (gmpp.projectFor)
+//   workbench   the umpp workbench for MUSH / umpp files: build options, include tree, output, defines, dry run
 // Every one steps aside by itself when the bridge says unsupported: the file manager then behaves as it did.
 import type { FilesExtensions, Finding, FormatAction, WorkspaceProps } from '@common/files';
 import { GmppError, type GmppAvailability, type GmppBridge } from './gmppBridge';
@@ -12,6 +13,7 @@ import type { GmppProjectRef } from './gmppTypes';
 import { GmppWorkspace, type GmppWorkspaceInfo } from './gmpp/GmppWorkspace';
 import { gmppHighlightHost } from './gmppHighlight';
 import { makeMushLanguage } from './mushLanguage';
+import { workbenchExtension } from './gmpp/workbench/useWorkbench';
 
 /** The file type id of a detection kind (see fileTypes.ts), or null: no opinion. */
 export function typeOfKind(kind: string, confidence: number): string | null {
@@ -39,7 +41,7 @@ export interface GmppExtensionInput {
 }
 
 /** The pieces of FilesExtensions that gmpp supplies. */
-export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pick<FilesExtensions, 'detectType' | 'findings' | 'formats' | 'workspace' | 'mushLanguage'> {
+export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pick<FilesExtensions, 'detectType' | 'findings' | 'formats' | 'workspace' | 'mushLanguage' | 'workbench'> {
   const refs = new Map<string, { at: number; ref: GmppProjectRef | null }>();
   /** the project that owns a file, for a few seconds */
   const projectOf = async (path: string): Promise<GmppProjectRef | null> => {
@@ -61,6 +63,7 @@ export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pic
 
   return {
     mushLanguage: makeMushLanguage(gmppHighlightHost(bridge)),
+    workbench: workbenchExtension({ bridge, root, avail }),
     detectType: async ({ path, head }) => {
       try {
         const d = await bridge.detect(path.slice(path.lastIndexOf('/') + 1), head);

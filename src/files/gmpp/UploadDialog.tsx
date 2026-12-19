@@ -25,6 +25,14 @@ export interface UploadDialogProps {
   onClose(): void;
   /** called with the build record id when the build-record link is used */
   onBuildRecord?(id: string): void;
+  /** the build's own options (the workbench's -D switches and include paths), as the plan is made with them */
+  argv?: string[];
+  /** the main file of the build, relative to the project folder */
+  entry?: string;
+  /** the game profile to start on */
+  initialGame?: string;
+  /** a run finished (or stopped) under this job id: its replies can be read again by gmpp.extractMinc */
+  onRunId?(id: string): void;
 }
 
 const GAME_ID = /^[A-Za-z0-9._-]+$/;
@@ -54,7 +62,7 @@ export function summarize(s: GmppUploadSchedule): ScheduleSummary {
 
 const blankGame = (): GmppGameProfile => ({ v: 1, id: '', name: '', role: 'test' });
 
-export function UploadDialog({ project, session, onClose, onBuildRecord }: UploadDialogProps) {
+export function UploadDialog({ project, session, onClose, onBuildRecord, argv, entry, initialGame, onRunId }: UploadDialogProps) {
   const { bridge, root, dir } = useGmppEnv();
   const runner = useRunner(bridge);
   const [games, setGames] = useState<GmppGameProfile[] | null>(null);
@@ -82,7 +90,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord }: Uploa
       .then((g) => {
         if (late) return;
         setGames(g);
-        const mine = g.find((x) => x.id === project.config?.game) ?? g[0];
+        const mine = g.find((x) => x.id === (initialGame || project.config?.game)) ?? g[0];
         if (mine) {
           setChoice(mine.id);
           setDraft(mine);
@@ -98,7 +106,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord }: Uploa
     return () => {
       late = true;
     };
-  }, [bridge, root, dir, project.config?.game]);
+  }, [bridge, root, dir, project.config?.game, initialGame]);
 
   const isNew = choice === NEW;
   const idOk = GAME_ID.test(draft.id);
@@ -133,7 +141,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord }: Uploa
     setVerify(null);
     try {
       // a dry run: gmpp.upload.plan sends no command to the game
-      setPlan(await bridge.uploadPlan({ root, dir, mincPath, game: game || undefined, passwords: players.length ? passwords : undefined }));
+      setPlan(await bridge.uploadPlan({ root, dir, argv, entry, mincPath, game: game || undefined, passwords: players.length ? passwords : undefined }));
     } catch (e) {
       setPlanError(sayError(e));
     }
@@ -173,6 +181,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord }: Uploa
         }),
       );
       setRun(r);
+      if (r.id) onRunId?.(r.id);
       setDeciding(needsDecision(r));
     } catch (e) {
       setRunError(codeOf(e) === 'not-found' ? `${sayError(e)} Plan again.` : sayError(e));

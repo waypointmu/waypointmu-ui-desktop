@@ -1,0 +1,827 @@
+{
+  "root": "space.mush",
+  "generation": 1,
+  "text": "\\COBRALAUNCH_USER: TASpace\n\u0026FN_NAME [#101]=[name(%0)]\n\u0026DO_CHECK [#102]=$check *:@pemit %#=[u([#101]/FN_NAME,%0)]\n\\COBRALAUNCH_USER: TAGlobals\n\u0026DATA_ONE [#101]=one\n\u0026DATA_TWO [#101]=two\n\\COBRALAUNCH_USER: TACombat\n\u0026FN_RANGE [#101]=[mul(%0,2)]\n\u0026FN_ARM [#101]=[if(gt(%0,1),armed,idle)]\n\\COBRALAUNCH_USER: TACombat\n\u0026FN_SPEED [#101]=[add(%0,[get(#101/SPD)])]\n\u0026FN_BAD [#101]=[add(%0,1\n\\COBRALAUNCH_USER: TAIsoChip\n\u0026CHIP_ID [CHIPHUB_OBJ]=7\n",
+  "lines": 14,
+  "bytes": 432,
+  "commands": [
+    {
+      "index": 0,
+      "line": 1,
+      "endLine": 1,
+      "offset": 0,
+      "len": 26,
+      "kind": "other",
+      "unit": 0,
+      "source": [
+        {
+          "file": "space.mush",
+          "line": 6,
+          "col": 1,
+          "endLine": 6,
+          "endCol": 27
+        }
+      ],
+      "text": "\\COBRALAUNCH_USER: TASpace",
+      "segments": [
+        {
+          "file": "space.mush",
+          "fromLine": 6,
+          "toLine": 6,
+          "includedFrom": [],
+          "conds": []
+        }
+      ],
+      "marker": "user"
+    },
+    {
+      "index": 1,
+      "line": 2,
+      "endLine": 2,
+      "offset": 27,
+      "len": 26,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "FN_NAME",
+      "unit": 1,
+      "source": [
+        {
+          "file": "space.mush",
+          "line": 12,
+          "col": 1,
+          "endLine": 12,
+          "endCol": 31
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026FN_NAME [#101]=[name(%0)]",
+      "segments": [
+        {
+          "file": "space.mush",
+          "fromLine": 12,
+          "toLine": 12,
+          "includedFrom": [],
+          "conds": [
+            {
+              "kind": "else",
+              "file": "space.mush",
+              "line": 11,
+              "arg": ""
+            }
+          ]
+        }
+      ],
+      "user": "TASpace"
+    },
+    {
+      "index": 2,
+      "line": 3,
+      "endLine": 3,
+      "offset": 54,
+      "len": 58,
+      "kind": "attr-set",
+      "object": "[#102]",
+      "attr": "DO_CHECK",
+      "unit": 2,
+      "source": [
+        {
+          "file": "space.mush",
+          "line": 13,
+          "col": 1,
+          "endLine": 13,
+          "endCol": 71
+        }
+      ],
+      "macros": [
+        "REGISTRY_OBJ",
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026DO_CHECK [#102]=$check *:@pemit %#=[u([#101]/FN_NAME,%0)]",
+      "segments": [
+        {
+          "file": "space.mush",
+          "fromLine": 13,
+          "toLine": 13,
+          "includedFrom": [],
+          "conds": [
+            {
+              "kind": "else",
+              "file": "space.mush",
+              "line": 11,
+              "arg": ""
+            }
+          ]
+        }
+      ],
+      "user": "TASpace"
+    },
+    {
+      "index": 3,
+      "line": 4,
+      "endLine": 4,
+      "offset": 113,
+      "len": 28,
+      "kind": "other",
+      "unit": 3,
+      "source": [
+        {
+          "file": "existing/ALL.mush",
+          "line": 1,
+          "col": 1,
+          "endLine": 1,
+          "endCol": 29
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 16
+        }
+      ],
+      "text": "\\COBRALAUNCH_USER: TAGlobals",
+      "segments": [
+        {
+          "file": "existing/ALL.mush",
+          "fromLine": 1,
+          "toLine": 1,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 16
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifdef",
+              "file": "space.mush",
+              "line": 15,
+              "arg": "WITH_EXISTING"
+            }
+          ]
+        }
+      ],
+      "marker": "user"
+    },
+    {
+      "index": 4,
+      "line": 5,
+      "endLine": 5,
+      "offset": 142,
+      "len": 20,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "DATA_ONE",
+      "unit": 4,
+      "source": [
+        {
+          "file": "existing/ALL.mush",
+          "line": 2,
+          "col": 1,
+          "endLine": 2,
+          "endCol": 25
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 16
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026DATA_ONE [#101]=one",
+      "segments": [
+        {
+          "file": "existing/ALL.mush",
+          "fromLine": 2,
+          "toLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 16
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifdef",
+              "file": "space.mush",
+              "line": 15,
+              "arg": "WITH_EXISTING"
+            }
+          ]
+        }
+      ],
+      "user": "TAGlobals"
+    },
+    {
+      "index": 5,
+      "line": 6,
+      "endLine": 6,
+      "offset": 163,
+      "len": 20,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "DATA_TWO",
+      "unit": 5,
+      "source": [
+        {
+          "file": "existing/ALL.mush",
+          "line": 3,
+          "col": 1,
+          "endLine": 3,
+          "endCol": 25
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 16
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026DATA_TWO [#101]=two",
+      "segments": [
+        {
+          "file": "existing/ALL.mush",
+          "fromLine": 3,
+          "toLine": 3,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 16
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifdef",
+              "file": "space.mush",
+              "line": 15,
+              "arg": "WITH_EXISTING"
+            }
+          ]
+        }
+      ],
+      "user": "TAGlobals"
+    },
+    {
+      "index": 6,
+      "line": 7,
+      "endLine": 7,
+      "offset": 184,
+      "len": 27,
+      "kind": "other",
+      "unit": 6,
+      "source": [
+        {
+          "file": "changes/ship-01.mush",
+          "line": 1,
+          "col": 1,
+          "endLine": 1,
+          "endCol": 28
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 19
+        },
+        {
+          "file": "changes/ALL.mush",
+          "line": 1
+        }
+      ],
+      "text": "\\COBRALAUNCH_USER: TACombat",
+      "segments": [
+        {
+          "file": "changes/ship-01.mush",
+          "fromLine": 1,
+          "toLine": 1,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 1
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifndef",
+              "file": "space.mush",
+              "line": 18,
+              "arg": "NO_CHANGES"
+            }
+          ]
+        }
+      ],
+      "marker": "user"
+    },
+    {
+      "index": 7,
+      "line": 8,
+      "endLine": 8,
+      "offset": 212,
+      "len": 28,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "FN_RANGE",
+      "unit": 7,
+      "source": [
+        {
+          "file": "changes/ship-01.mush",
+          "line": 2,
+          "col": 1,
+          "endLine": 2,
+          "endCol": 33
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 19
+        },
+        {
+          "file": "changes/ALL.mush",
+          "line": 1
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026FN_RANGE [#101]=[mul(%0,2)]",
+      "segments": [
+        {
+          "file": "changes/ship-01.mush",
+          "fromLine": 2,
+          "toLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 1
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifndef",
+              "file": "space.mush",
+              "line": 18,
+              "arg": "NO_CHANGES"
+            }
+          ]
+        }
+      ],
+      "user": "TACombat"
+    },
+    {
+      "index": 8,
+      "line": 9,
+      "endLine": 9,
+      "offset": 241,
+      "len": 40,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "FN_ARM",
+      "unit": 8,
+      "source": [
+        {
+          "file": "changes/ship-01.mush",
+          "line": 3,
+          "col": 1,
+          "endLine": 3,
+          "endCol": 45
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 19
+        },
+        {
+          "file": "changes/ALL.mush",
+          "line": 1
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026FN_ARM [#101]=[if(gt(%0,1),armed,idle)]",
+      "segments": [
+        {
+          "file": "changes/ship-01.mush",
+          "fromLine": 3,
+          "toLine": 3,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 1
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifndef",
+              "file": "space.mush",
+              "line": 18,
+              "arg": "NO_CHANGES"
+            }
+          ]
+        }
+      ],
+      "user": "TACombat"
+    },
+    {
+      "index": 9,
+      "line": 10,
+      "endLine": 10,
+      "offset": 282,
+      "len": 27,
+      "kind": "other",
+      "unit": 9,
+      "source": [
+        {
+          "file": "changes/ship-02.mush",
+          "line": 1,
+          "col": 1,
+          "endLine": 1,
+          "endCol": 28
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 19
+        },
+        {
+          "file": "changes/ALL.mush",
+          "line": 2
+        }
+      ],
+      "text": "\\COBRALAUNCH_USER: TACombat",
+      "segments": [
+        {
+          "file": "changes/ship-02.mush",
+          "fromLine": 1,
+          "toLine": 1,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 2
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifndef",
+              "file": "space.mush",
+              "line": 18,
+              "arg": "NO_CHANGES"
+            }
+          ]
+        }
+      ],
+      "marker": "user"
+    },
+    {
+      "index": 10,
+      "line": 11,
+      "endLine": 11,
+      "offset": 310,
+      "len": 42,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "FN_SPEED",
+      "unit": 10,
+      "source": [
+        {
+          "file": "changes/ship-02.mush",
+          "line": 2,
+          "col": 1,
+          "endLine": 2,
+          "endCol": 51
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 19
+        },
+        {
+          "file": "changes/ALL.mush",
+          "line": 2
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026FN_SPEED [#101]=[add(%0,[get(#101/SPD)])]",
+      "segments": [
+        {
+          "file": "changes/ship-02.mush",
+          "fromLine": 2,
+          "toLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 2
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifndef",
+              "file": "space.mush",
+              "line": 18,
+              "arg": "NO_CHANGES"
+            }
+          ]
+        }
+      ],
+      "user": "TACombat"
+    },
+    {
+      "index": 11,
+      "line": 12,
+      "endLine": 12,
+      "offset": 353,
+      "len": 24,
+      "kind": "attr-set",
+      "object": "[#101]",
+      "attr": "FN_BAD",
+      "unit": 11,
+      "source": [
+        {
+          "file": "changes/ship-02.mush",
+          "line": 3,
+          "col": 1,
+          "endLine": 3,
+          "endCol": 29
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 19
+        },
+        {
+          "file": "changes/ALL.mush",
+          "line": 2
+        }
+      ],
+      "macros": [
+        "SHIP_OBJ"
+      ],
+      "text": "\u0026FN_BAD [#101]=[add(%0,1",
+      "segments": [
+        {
+          "file": "changes/ship-02.mush",
+          "fromLine": 3,
+          "toLine": 3,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 19
+            },
+            {
+              "file": "changes/ALL.mush",
+              "line": 2
+            }
+          ],
+          "conds": [
+            {
+              "kind": "ifndef",
+              "file": "space.mush",
+              "line": 18,
+              "arg": "NO_CHANGES"
+            }
+          ]
+        }
+      ],
+      "user": "TACombat"
+    },
+    {
+      "index": 12,
+      "line": 13,
+      "endLine": 13,
+      "offset": 378,
+      "len": 28,
+      "kind": "other",
+      "unit": 12,
+      "source": [
+        {
+          "file": "chips.mush",
+          "line": 1,
+          "col": 1,
+          "endLine": 1,
+          "endCol": 29
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 21
+        }
+      ],
+      "text": "\\COBRALAUNCH_USER: TAIsoChip",
+      "segments": [
+        {
+          "file": "chips.mush",
+          "fromLine": 1,
+          "toLine": 1,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 21
+            }
+          ],
+          "conds": []
+        }
+      ],
+      "marker": "user"
+    },
+    {
+      "index": 13,
+      "line": 14,
+      "endLine": 14,
+      "offset": 407,
+      "len": 24,
+      "kind": "attr-set",
+      "object": "[CHIPHUB_OBJ]",
+      "attr": "CHIP_ID",
+      "unit": 13,
+      "source": [
+        {
+          "file": "chips.mush",
+          "line": 2,
+          "col": 1,
+          "endLine": 2,
+          "endCol": 25
+        }
+      ],
+      "includedFrom": [
+        {
+          "file": "space.mush",
+          "line": 21
+        }
+      ],
+      "text": "\u0026CHIP_ID [CHIPHUB_OBJ]=7",
+      "segments": [
+        {
+          "file": "chips.mush",
+          "fromLine": 2,
+          "toLine": 2,
+          "includedFrom": [
+            {
+              "file": "space.mush",
+              "line": 21
+            }
+          ],
+          "conds": []
+        }
+      ],
+      "user": "TAIsoChip"
+    }
+  ],
+  "markers": [
+    {
+      "command": 0,
+      "line": 1,
+      "kind": "user",
+      "user": "TASpace",
+      "game": "TASpace",
+      "file": "space.mush",
+      "srcLine": 6
+    },
+    {
+      "command": 3,
+      "line": 4,
+      "kind": "user",
+      "user": "TAGlobals",
+      "game": "TAGlobals",
+      "file": "existing/ALL.mush",
+      "srcLine": 1
+    },
+    {
+      "command": 6,
+      "line": 7,
+      "kind": "user",
+      "user": "TACombat",
+      "game": "TACombat",
+      "file": "changes/ship-01.mush",
+      "srcLine": 1
+    },
+    {
+      "command": 9,
+      "line": 10,
+      "kind": "user",
+      "user": "TACombat",
+      "game": "TACombat",
+      "file": "changes/ship-02.mush",
+      "srcLine": 1
+    },
+    {
+      "command": 12,
+      "line": 13,
+      "kind": "user",
+      "user": "TAIsoChip",
+      "game": "TAIsoChip",
+      "file": "chips.mush",
+      "srcLine": 1
+    }
+  ],
+  "chunks": [
+    {
+      "user": "TASpace",
+      "marker": 0,
+      "first": 1,
+      "last": 2,
+      "commands": 2,
+      "line": 1,
+      "game": "TASpace"
+    },
+    {
+      "user": "TAGlobals",
+      "marker": 3,
+      "first": 4,
+      "last": 5,
+      "commands": 2,
+      "line": 4,
+      "game": "TAGlobals"
+    },
+    {
+      "user": "TACombat",
+      "marker": 6,
+      "first": 7,
+      "last": 8,
+      "commands": 2,
+      "line": 7,
+      "game": "TACombat"
+    },
+    {
+      "user": "TACombat",
+      "marker": 9,
+      "first": 10,
+      "last": 11,
+      "commands": 2,
+      "line": 10,
+      "game": "TACombat"
+    },
+    {
+      "user": "TAIsoChip",
+      "marker": 12,
+      "first": 13,
+      "last": 13,
+      "commands": 1,
+      "line": 13,
+      "game": "TAIsoChip"
+    }
+  ],
+  "problems": [
+    {
+      "severity": "warning",
+      "message": "Include file \"created.minc\" not found",
+      "file": "space.mush",
+      "line": 3
+    },
+    {
+      "severity": "warning",
+      "message": "Include file \"gone.mush\" not found",
+      "file": "space.mush",
+      "line": 22
+    }
+  ],
+  "stderr": "space.mush:3: WARNING: Include file \"created.minc\" not found\n\nspace.mush:22: WARNING: Include file \"gone.mush\" not found\n\n",
+  "counts": {
+    "commands": 9,
+    "errors": 0,
+    "warnings": 2
+  },
+  "fatal": false,
+  "total": 14,
+  "defines": [
+    "WITH_EXISTING"
+  ],
+  "include": null,
+  "took": 0,
+  "cached": false,
+  "own": true
+}

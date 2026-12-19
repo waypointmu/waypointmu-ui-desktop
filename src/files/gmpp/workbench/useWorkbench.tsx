@@ -1,0 +1,442 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The workbench controller: the hook the File Manager calls on every render (FilesExtensions.workbench). For a
+// MUSH / umpp file it finds the project (gmpp.projectFor) or, with no gmpp-project.json, the main file the user
+// chose for the folder, keeps a WorkbenchStore for it, and hands the panel its parts: toolbar, include tree,
+// Output pane, results tabs, status bar, the editor's off lines, findings and keys. For anything else it
+// returns null and the File Manager is exactly what it was.
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { EditorAt, Finding, WorkbenchExtension, WorkbenchHost, WorkbenchParts } from '@common/files';
+import { shown } from '@common/files';
+import type { GmppAvailability, GmppBridge } from '../../gmppBridge';
+import type { GmppGameProfile, GmppProjectRef, GmppRootCandidate, GmppSession, GmppSymbolInfo } from '../../gmppTypes';
+import { GmppEnvProvider, sayError } from '../shared';
+import type { WorkspaceTabContext } from '../GmppWorkspace';
+import { UploadDialog } from '../UploadDialog';
+import { ConfigPlanDialog } from './ConfigPlanDialog';
+import { useWb, WbProvider, type Prefs, type SyncTarget, type WbContext } from './context';
+import { Help } from './Help';
+import { IncludePane } from './IncludePane';
+import { OutputPane } from './OutputPane';
+import { Results } from './Results';
+import { StatusBar } from './StatusBar';
+import { absOf, dirPrefix, offList, relTo, slash, WorkbenchStore, type WbState } from './store';
+import { mainKey, PREFS_KEY, read, recentKey, write } from './storage';
+import { Toolbar } from './Toolbar';
+import './tabs';
+import './workbench.css';
+
+const DEFAULT_PREFS: Prefs = { sync: true, outputMode: 'side', overrides: false };
+
+const isMushPath = (p: string): boolean => /\.(mush|minc|umpp)$/i.test(p) || !/\.[^/]+$/.test(p.slice(p.lastIndexOf('/') + 1));
+
+export function workbenchExtension(input: { bridge: GmppBridge; root: string; avail: GmppAvailability }): WorkbenchExtension {
+  return { useController: (host) => useWorkbench(host, input.bridge, input.root, input.avail) };
+}
+
+const idle = new WorkbenchStore({} as GmppBridge, '', '', { hasProjectFile: false });
+
+function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, avail: GmppAvailability): WorkbenchParts | null {
+  const { openPath, openTypeId } = host;
+  const enabled = openPath !== null && openTypeId === 'mush' && isMushPath(openPath);
+
+  // ---- which project the open file belongs to
+  const folder = openPath === null ? '' : openPath.startsWith(dirPrefix(host.cwd)) && host.cwd !== '' ? host.cwd : slash(openPath);
+  // what projectFor said, kept: a file of a project that is already known needs no new question, so that moving
+  // between the files of a project keeps the workbench (and its build) where it is
+  const [known, setKnown] = useState<{ ref: GmppProjectRef | null; folder: string }[]>([]);
+  const hit = enabled && openPath !== null ? known.find((k) => (k.ref ? relTo(k.ref.dir ?? '.', openPath) !== null : k.folder === folder)) : undefined;
+  const askKey = enabled && !hit ? `${root}|${folder}|${openPath}` : '';
+  useEffect(() => {
+    if (!askKey || openPath === null) return;
+    let late = false;
+    bridge
+      .projectFor(root, openPath)
+      .then((r) => !late && setKnown((k) => [...k, { ref: r.found ? r : null, folder }]))
+      .catch(() => !late && setKnown((k) => [...k, { ref: null, folder }]));
+    return () => {
+      late = true;
+    };
+  }, [askKey, bridge, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setKnown([]), [bridge, root]);
+  const probed = enabled && !!hit;
+  const ref = hit?.ref ?? null;
+  const dir = ref?.dir !== undefined && ref.dir !== '' ? ref.dir : ref ? '.' : folder === '' ? '.' : folder;
+  const hasProjectFile = !!ref?.found && !!ref.configPath;
+  const [chosen, setChosen] = useState(0);
+  const storedMain = useMemo(() => (enabled ? read<string | null>(mainKey(root, dir), null) : null), [enabled, root, dir, chosen]);
+  const active = enabled && probed && (hasProjectFile || storedMain !== null);
+
+  // ---- the store of this project
+  const store = useMemo(
+    () => (active ? new WorkbenchStore(bridge, root, dir, { entry: storedMain ?? undefined, hasProjectFile, want: () => wantRef.current }) : idle),
+    [active, bridge, root, dir, hasProjectFile], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const wantRef = useRef({ guesses: false, check: false, dry: false });
+  useEffect(() => {
+    if (store === idle) return;
+    void store.init();
+    return () => store.dispose();
+  }, [store]);
+  const state: WbState = useSyncExternalStore(store.subscribe, store.getState);
+
+  // ---- prefs, tab, notes
+  const [prefs, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULT_PREFS, ...read<Partial<Prefs>>(PREFS_KEY, {}) }));
+  const setPrefs = useCallback((p: Partial<Prefs>) => setPrefsState((o) => (write(PREFS_KEY, { ...o, ...p }), { ...o, ...p })), []);
+  const [tab, setTab] = useState('commands');
+  wantRef.current = { guesses: false, check: tab === 'dryrun', dry: tab === 'dryrun' };
+  const [toggle, setToggle] = useState(0);
+  const [help, setHelp] = useState(false);
+  const [note, setNote] = useState('');
+  const [uses, setUses] = useState<{ name: string; list: { file: string; line: number; kind: string }[] } | null>(null);
+  const [lastUpload, setLastUpload] = useState<string | null>(null);
+
+  // ---- suggested roots, games, the connection
+  const [roots, setRoots] = useState<GmppRootCandidate[]>([]);
+  useEffect(() => {
+    if (!active && !(enabled && probed)) return;
+    let late = false;
+    bridge.suggestRoots(root, dir).then((r) => !late && setRoots(r)).catch(() => !late && setRoots([]));
+    return () => {
+      late = true;
+    };
+  }, [enabled, probed, active, bridge, root, dir]);
+  const [games, setGames] = useState<GmppGameProfile[]>([]);
+  const [gameId, setGameId] = useState('');
+  useEffect(() => {
+    if (!active || !hasProjectFile || !avail.live) return setGames([]);
+    let late = false;
+    bridge.gamesList(root, dir).then((g) => !late && (setGames(g), setGameId((cur) => cur || ref?.config?.game || ''))).catch(() => !late && setGames([]));
+    return () => {
+      late = true;
+    };
+  }, [active, hasProjectFile, bridge, root, dir, avail.live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [session, setSession] = useState<GmppSession | null | 'none'>('none');
+  useEffect(() => {
+    if (!active || !avail.live) return;
+    let late = false;
+    bridge.sessionCurrent().then((s) => !late && setSession(s)).catch(() => !late && setSession(null));
+    return () => {
+      late = true;
+    };
+  }, [active, bridge, avail.live]);
+  const [uploading, setUploading] = useState<GmppSession | null>(null);
+
+  const rel = openPath === null ? null : relTo(dir, openPath);
+  useEffect(() => {
+    if (store !== idle) store.watch(rel);
+  }, [store, rel]);
+
+  // ---- the editor's text goes to the project (the open file and every other with unsaved changes)
+  const sent = useRef(new Map<string, string>());
+  useEffect(() => sent.current.clear(), [store]);
+  useEffect(() => {
+    if (store === idle) return;
+    const now = new Map(host.unsaved);
+    if (openPath !== null && host.openText !== null) now.set(openPath, host.openText);
+    for (const [path, text] of now) {
+      const r = relTo(dir, path);
+      if (r === null) continue;
+      const prev = sent.current.get(r);
+      if (prev === undefined && path === openPath && !host.unsaved.has(path)) {
+        sent.current.set(r, text);
+        continue;
+      }
+      if (prev !== text) {
+        sent.current.set(r, text);
+        store.textChanged(r, text);
+      }
+    }
+  }, [store, host.openText, host.unsaved, openPath, dir]);
+
+  // ---- the cursor: the output follows it
+  const [cursor, setCursor] = useState<WbContext['cursor']>(null);
+  const subscribeCursor = host.subscribeCursor;
+  useEffect(() => {
+    if (store === idle) return;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const off = subscribeCursor((c) => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => {
+        const f = relTo(dir, c.path);
+        setCursor(f === null ? null : { file: f, line: c.line, col: c.col });
+      }, 100);
+    });
+    return () => {
+      off();
+      if (t) clearTimeout(t);
+    };
+  }, [store, subscribeCursor, dir]);
+  const [syncTarget, setSyncTarget] = useState<SyncTarget | null>(null);
+  const syncN = useRef(0);
+  const outId = state.summary?.id;
+  useEffect(() => {
+    if (store === idle || !prefs.sync || !cursor || !outId) return;
+    let late = false;
+    void store.linesAt(cursor.file, cursor.line).then((r) => {
+      if (late || !r || r.lines.length === 0) return;
+      const p = r.positions[0];
+      setSyncTarget({ line: r.lines[0], endLine: p?.endLine ?? r.lines[0], n: ++syncN.current });
+    });
+    return () => {
+      late = true;
+    };
+  }, [store, prefs.sync, cursor, outId]);
+
+  // ---- actions
+  const openFile = useCallback((file: string, line?: number) => host.onOpen(absOf(dir, file), line), [host, dir]);
+  const saveText = useCallback(
+    async (name: string, text: string) => {
+      const path = absOf(host.cwd === '' ? '' : host.cwd, name);
+      await host.backend.write(path, new TextEncoder().encode(text));
+      host.onFilesChanged();
+    },
+    [host],
+  );
+  const chooseMain = useCallback(
+    (file: string) => {
+      write(mainKey(root, dir), file);
+      write(recentKey(root), [file, ...read<string[]>(recentKey(root), []).filter((x) => x !== file)].slice(0, 8));
+      setChosen((n) => n + 1);
+      if (store !== idle) void store.setEntry(file);
+    },
+    [root, dir, store],
+  );
+  const recents = useMemo(() => read<string[]>(recentKey(root), []), [root, chosen]);
+
+  const [plan, setPlan] = useState<{ plan: Awaited<ReturnType<GmppBridge['configPlan']>>; create: boolean } | null>(null);
+  const openPlan = useCallback(
+    async (create: boolean) => {
+      try {
+        setPlan({ plan: await bridge.configPlan(root, dir), create });
+      } catch (e) {
+        setNote(sayError(e));
+      }
+    },
+    [bridge, root, dir],
+  );
+
+  const argv = useMemo(() => [...(state.options?.options.defines ?? []).map((d) => `-D${d}`), ...(state.options?.options.include ?? []).flatMap((i) => ['-I', i])], [state.options]);
+  const upload = useCallback(() => {
+    if (session !== 'none' && session) return setUploading(session);
+    bridge
+      .sessionCurrent()
+      .then((s) => (s ? setUploading(s) : setNote('No game is connected. Connect to a game, then upload.')))
+      .catch((e: unknown) => setNote(sayError(e)));
+  }, [bridge, session]);
+
+  const readOnly = host.readOnly;
+  const ctx: WbContext = {
+    store,
+    state,
+    host,
+    bridge,
+    root,
+    dir,
+    prefs,
+    setPrefs,
+    syncTarget,
+    openFile,
+    saveText,
+    cursor,
+    showTab: setTab,
+    upload,
+    canUpload: avail.live,
+    saveProject: () => void openPlan(!hasProjectFile),
+    openHelp: () => setHelp(true),
+    roots,
+    recents,
+    chooseMain,
+    createProject: !readOnly && !hasProjectFile && storedMain !== null ? () => void openPlan(true) : null,
+    games,
+    gameId,
+    setGameId,
+    tab,
+    lastUpload,
+    readOnly,
+    uses,
+  };
+
+  // ---- the editor's own part: off lines, findings, F12
+  const symbolAt = useCallback(
+    async (at: EditorAt): Promise<GmppSymbolInfo | null> => {
+      if (rel === null) return null;
+      try {
+        const s = await bridge.symbolAt(root, dir, rel, at.line, at.col);
+        return s.kind === 'none' ? null : s;
+      } catch {
+        return null;
+      }
+    },
+    [bridge, root, dir, rel],
+  );
+  const editor = useMemo(
+    () => ({
+      keys: [
+        {
+          key: 'F12',
+          run: (at: EditorAt) => {
+            void (async () => {
+              const s = await symbolAt(at);
+              if (!s) return setNote('Nothing to go to here.');
+              if (s.kind === 'define' || s.kind === 'define-use' || s.kind === 'condition-name') {
+                const d = await bridge.definitionOf(root, dir, s.name, state.entry);
+                const site = d.sites.find((x) => x.last) ?? d.sites[0];
+                return site ? openFile(site.file, site.line) : setNote(`${s.name} is not defined in this build.`);
+              }
+              if (s.definition) return openFile(s.definition.file, s.definition.line);
+              setNote(`No definition found for ${s.name}.`);
+            })();
+          },
+        },
+        {
+          key: 'Shift-F12',
+          run: (at: EditorAt) => {
+            void (async () => {
+              const s = await symbolAt(at);
+              if (!s) return setNote('Nothing to find the uses of here.');
+              const u = await bridge.usesOf(root, dir, s.name, state.entry);
+              setUses({ name: s.name, list: u.uses });
+              setTab('uses');
+            })();
+          },
+        },
+      ],
+      hover: async (at: EditorAt) => {
+        const s = await symbolAt(at);
+        if (!s) return null;
+        const bits = [`${s.kind}: ${s.name}`];
+        if (s.value) bits.push(`= ${s.value}`);
+        if (s.detail) bits.push(s.detail);
+        if (s.uses) bits.push(`${s.uses} uses`);
+        return shown(bits.join('  '));
+      },
+    }),
+    [symbolAt, bridge, root, dir, state.entry, openFile],
+  );
+
+  const findings = useMemo<Finding[] | undefined>(() => {
+    if (rel === null || store === idle) return undefined;
+    const out: Finding[] = [];
+    for (const p of state.summary?.problems ?? []) {
+      const sev = p.severity === 'error' || p.severity === 'warning' ? p.severity : 'info';
+      if (p.file === rel) out.push({ severity: sev, message: p.message, line: p.line ?? 0 });
+      else {
+        const via = p.includedFrom?.find((s) => s.file === rel);
+        if (via) out.push({ severity: sev, message: `${p.message} (in ${p.file ?? ''}:${p.line ?? 0})`, line: via.line });
+      }
+    }
+    for (const f of state.lint[rel] ?? []) {
+      const sev = f.severity === 'error' || f.severity === 'warning' ? f.severity : 'info';
+      const message = f.label ? `${f.label}: ${f.message}` : f.message;
+      if (!out.some((o) => o.line === (f.line ?? 0) && o.message === message)) out.push({ severity: sev, message, line: f.line ?? 0 });
+    }
+    return out;
+  }, [rel, store, state.summary, state.lint]);
+
+  const projectRef: GmppProjectRef = ref ?? { found: false, role: 'none', dir };
+  const tabCtx: WorkspaceTabContext = {
+    bridge,
+    root,
+    info: { project: projectRef, live: avail.live },
+    backend: host.backend,
+    openPath,
+    readOnly,
+    onOpen: host.onOpen,
+    onFilesChanged: host.onFilesChanged,
+    cwd: host.cwd,
+    unsavedText: (p) => host.unsaved.get(p),
+    project: projectRef,
+    live: avail.live,
+    env: { bridge, root, dir },
+    openUpload: setUploading,
+    wb: ctx,
+  };
+
+  if (!enabled || !probed) return null;
+
+  const wrap = (n: React.ReactNode): React.ReactNode => <WbProvider value={ctx}>{n}</WbProvider>;
+  const connection = !avail.live ? 'No game connection in this build' : session === 'none' ? 'Game: checking' : session ? `Game: ${shown(session.name)} (${session.state})` : 'Game: not connected';
+
+  if (!active) {
+    return {
+      toolbar: wrap(<Chooser openPath={openPath} />),
+      sidebar: { label: 'Project', content: wrap(<p className="wpp-note">Choose the file that starts the build. Its includes appear here.</p>) },
+      output: null,
+      results: <p className="wpp-note">Choose a main file to see the build.</p>,
+      status: wrap(<div className="wbsb" role="status">No main file chosen for this folder</div>),
+    };
+  }
+
+  return {
+    toolbar: (
+      <>
+        {wrap(<Toolbar />)}
+        {note && (
+          <p className="wbt-note" role="status">
+            {shown(note)} <button type="button" onClick={() => setNote('')}>Dismiss</button>
+          </p>
+        )}
+        {help && <Help onClose={() => setHelp(false)} />}
+        {plan && (
+          <ConfigPlanDialog
+            plan={plan.plan}
+            create={plan.create}
+            save={(token) => bridge.configSave(root, dir, token)}
+            replan={() => bridge.configPlan(root, dir)}
+            onClose={() => setPlan(null)}
+            onSaved={() => {
+              setPlan(null);
+              setKnown([]);
+              setNote(plan.create ? 'gmpp-project.json was created.' : 'The project file was saved.');
+              host.onFilesChanged();
+            }}
+          />
+        )}
+        {uploading && (
+          <GmppEnvProvider value={{ bridge, root, dir }}>
+            <UploadDialog project={projectRef} session={uploading} argv={argv} entry={state.entry} initialGame={gameId || undefined} onRunId={setLastUpload} onClose={() => setUploading(null)} />
+          </GmppEnvProvider>
+        )}
+      </>
+    ),
+    sidebar: { label: 'Project', content: wrap(<IncludePane />) },
+    output: prefs.outputMode === 'side' ? wrap(<OutputPane />) : null,
+    results: wrap(<Results ctx={tabCtx} withProject={hasProjectFile} />),
+    status: wrap(<StatusBar connection={connection} />),
+    offLines: rel === null ? undefined : offList(state.off[rel]),
+    findings,
+    editor,
+    toggleOutput: toggle,
+    onKeyDown: (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      const code = (e as unknown as { code?: string }).code;
+      if (mod && e.altKey && (e.key.toLowerCase() === 'o' || code === 'KeyO')) {
+        e.preventDefault();
+        setToggle((n) => n + 1);
+      } else if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        void store.refresh();
+      }
+    },
+  };
+}
+
+/** The toolbar of a folder with no project file and no main file chosen yet. */
+function Chooser({ openPath }: { openPath: string | null }) {
+  const w = useWb();
+  const mine = openPath === null ? null : relTo(w.dir, openPath);
+  return (
+    <div className="wbt wbt-choose" role="group" aria-label="Choose the main file">
+      <p>This folder has no gmpp-project.json. The main file is the one that starts the build; everything it includes is part of it.</p>
+      {mine !== null && <button type="button" onClick={() => w.chooseMain(mine)}>Use this file as the main file</button>}
+      <ul aria-label="Suggested main files">
+        {w.roots.map((r) => (
+          <li key={r.file}>
+            <button type="button" onClick={() => w.chooseMain(r.file)}>Use {shown(r.file)}{r.suggested ? ' (suggested)' : ''}</button> reaches {r.reaches} files
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

@@ -36,7 +36,9 @@ describe('the gmpp code of the File Manager', () => {
   });
 
   it('holds no password: nothing stored, nothing logged', () => {
-    const bad = gmppFiles.filter(([f, c]) => /localStorage|sessionStorage|console\./.test(c) && f !== 'gmppBridge.ts').map(([f]) => f);
+    // the workbench remembers names and pane choices in one small module of its own, which never mentions a password
+    const bad = gmppFiles.filter(([f, c]) => /localStorage|sessionStorage|console\./.test(c) && !['gmppBridge.ts', 'gmpp/workbench/storage.ts'].includes(f)).map(([f]) => f);
     expect(bad).toEqual([]);
+    expect(sources.find(([f]) => f === 'gmpp/workbench/storage.ts')![1]).not.toMatch(/password/i);
   });
 });

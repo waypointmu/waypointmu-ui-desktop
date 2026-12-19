@@ -3,6 +3,7 @@
 // Manager) and whether it is building. The rest (commands, bytes, accounts, the game) is in the Workbench panel.
 import { shown } from '@common/files';
 import { useWb } from './context';
+import { GameChip } from '../GameChip';
 import { defineName } from './store';
 
 /** The foot of the Workbench drawer: what is not in the status bar (commands and bytes, accounts, the game, the cost). The error and warning counts and the defines are in the status bar only. */
@@ -21,7 +22,7 @@ export function DetailLine({ connection }: { connection: string }) {
 }
 
 export function StatusBar({ connection }: { connection: string }) {
-  const { state, showTab, openDefines, openPanel } = useWb();
+  const { state, showTab, openDefines, openPanel, binding, connect } = useWb();
   const s = state.summary;
   const defines = (state.options?.options.defines ?? []).map(defineName);
   return (
@@ -43,6 +44,7 @@ export function StatusBar({ connection }: { connection: string }) {
       <button type="button" className="wpa-sbtn" aria-label={`${defines.length} defines on`} title={`Defines on: ${defines.join(' ') || 'none'}. Open the Define Manager`} onClick={openDefines}>
         {defines.length} defines on
       </button>
+      <GameChip binding={binding} connect={connect} />
     </>
   );
 }

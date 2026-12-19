@@ -60,17 +60,6 @@ export function Toolbar() {
             {busy ? 'Building...' : state.stale ? 'Output is stale' : state.tookMs !== null ? `Built in ${state.tookMs} ms${state.summary?.cached ? ' (cached)' : ''}` : 'Not built yet'}
           </p>
           <button type="button" data-close onClick={() => void store.refresh()} aria-keyshortcuts="Control+R Meta+R">Refresh (Ctrl+R)</button>
-          {w.games.length > 0 && (
-            <label className="wbt-field">
-              Game
-              <select aria-label="Game" value={w.gameId} onChange={(e) => w.setGameId(e.target.value)}>
-                <option value="">(choose in the upload)</option>
-                {w.games.map((g) => (
-                  <option key={g.id} value={g.id}>{shown(g.name || g.id)}</option>
-                ))}
-              </select>
-            </label>
-          )}
           <button type="button" data-close onClick={() => w.showTab('dryrun')}>Dry run</button>
           {w.createProject ? (
             <button type="button" data-close onClick={w.createProject}>Create gmpp-project.json</button>

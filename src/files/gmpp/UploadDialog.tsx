@@ -4,13 +4,12 @@
 // connection that is open, decide what a dropped connection left uncertain, and verify what the game now
 // holds. Passwords are plain text and gmpp never stores them: an account is the connection in use, and a
 // password is asked for only when the source creates a player, held in the host's memory for this upload.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { shown } from '@common/files';
 import { needsDecision } from '../gmppBridge';
 import type {
   GmppGameProfile,
   GmppProjectRef,
-  GmppSession,
   GmppUploadPlan,
   GmppUploadRunResult,
   GmppUploadSchedule,
@@ -18,10 +17,10 @@ import type {
   GmppVerifyResult,
 } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, sayError, useGmppEnv, useRunner } from './shared';
+import { hostPort, profileFor, useGameBinding, whyNot, worldName } from './binding';
 
 export interface UploadDialogProps {
   project: GmppProjectRef;
-  session: GmppSession;
   onClose(): void;
   /** called with the build record id when the build-record link is used */
   onBuildRecord?(id: string): void;
@@ -29,8 +28,6 @@ export interface UploadDialogProps {
   argv?: string[];
   /** the main file of the build, relative to the project folder */
   entry?: string;
-  /** the game profile to start on */
-  initialGame?: string;
   /** a run finished (or stopped) under this job id: its replies can be read again by gmpp.extractMinc */
   onRunId?(id: string): void;
   /** what the build holds (for the summary the player confirms): the accounts that send, the commands and the bytes */
@@ -38,7 +35,6 @@ export interface UploadDialogProps {
 }
 
 const GAME_ID = /^[A-Za-z0-9._-]+$/;
-const NEW = '\u0000new';
 /** the longest line the game takes */
 export const MAX_LINE = 4095;
 
@@ -62,21 +58,19 @@ export function summarize(s: GmppUploadSchedule): ScheduleSummary {
   return out;
 }
 
-const blankGame = (): GmppGameProfile => ({ v: 1, id: '', name: '', role: 'test' });
-
-export function UploadDialog({ project, session, onClose, onBuildRecord, argv, entry, initialGame, onRunId, build }: UploadDialogProps) {
-  const { bridge, root, dir } = useGmppEnv();
+export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onRunId, build }: UploadDialogProps) {
+  const { bridge, root, dir, connect } = useGmppEnv();
   const runner = useRunner(bridge);
+  const binding = useGameBinding(bridge, root, dir, true, project.config?.game);
+  const { refresh } = binding;
   const [games, setGames] = useState<GmppGameProfile[] | null>(null);
   const [gamesError, setGamesError] = useState<string | null>(null);
-  const [choice, setChoice] = useState<string>(NEW);
-  const [draft, setDraft] = useState<GmppGameProfile>({ ...blankGame(), id: project.config?.game ?? '' });
-  const [minc, setMinc] = useState('');
-  const [record, setRecord] = useState(true);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [role, setRole] = useState<'test' | 'reference'>('test');
+  const [adv, setAdv] = useState<{ id?: string; name?: string; minc?: string }>({});
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<GmppUploadPlan | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
-  const [saveNote, setSaveNote] = useState<string | null>(null);
   const [run, setRun] = useState<GmppUploadRunResult | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [deciding, setDeciding] = useState<number[]>([]);
@@ -85,20 +79,18 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
   const [copied, setCopied] = useState<string | null>(null);
   const [kind, setKind] = useState<'plan' | 'run' | 'verify'>('plan');
 
+  // who is logged in on each open connection: asked once, when the dialog opens
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void refresh(true);
+  }, [refresh]);
   useEffect(() => {
     let late = false;
     bridge
       .gamesList(root, dir)
-      .then((g) => {
-        if (late) return;
-        setGames(g);
-        const mine = g.find((x) => x.id === (initialGame || project.config?.game)) ?? g[0];
-        if (mine) {
-          setChoice(mine.id);
-          setDraft(mine);
-          setMinc(mine.bindings?.path ?? '');
-        }
-      })
+      .then((g) => !late && setGames(g))
       .catch((e: unknown) => {
         if (!late) {
           setGames([]);
@@ -108,32 +100,35 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
     return () => {
       late = true;
     };
-  }, [bridge, root, dir, project.config?.game, initialGame]);
+  }, [bridge, root, dir]);
 
-  const isNew = choice === NEW;
-  const idOk = GAME_ID.test(draft.id);
-  const game = isNew ? (record && idOk ? draft.id : '') : draft.id;
-  const mincPath = minc.trim() || undefined;
+  const open = binding.sessions ?? [];
+  // the connection that is sent to: what the player picked here, else the one the project is bound to, else the one in front
+  const usable = (id: string | null): (typeof open)[number] | undefined => open.find((s) => s.id === id && whyNot(s) === null);
+  const chosen = usable(picked) ?? usable(binding.boundId) ?? usable(binding.front) ?? open.find((s) => whyNot(s) === null) ?? null;
+  const derived = useMemo(() => (chosen ? profileFor(chosen, games ?? []) : null), [chosen, games]);
+  // a profile the project already has for this world is used as it is; its role is the one it was made with
+  const existing = derived?.existing ? derived.profile : (games ?? []).find((g) => g.id === adv.id) ?? null;
+  const gameId = adv.id ?? derived?.profile.id ?? '';
+  const idOk = GAME_ID.test(gameId);
+  const isNew = !existing;
+  const roleNow = existing ? (existing.role === 'reference' ? 'reference' : 'test') : role;
+  const mincPath = (adv.minc ?? existing?.bindings?.path ?? '').trim() || undefined;
   const sched = plan?.schedule ?? null;
   const planErrors = (sched?.problems ?? []).filter((p) => p.severity === 'error');
   const fatal = !!plan?.compiled.fatal || !sched;
   const players = (sched?.decls ?? []).filter((d) => d.Type === 'player');
   const sum = sched ? summarize(sched) : null;
   const locked = runner.running;
+  const session = chosen;
 
   const pick = (id: string): void => {
-    setChoice(id);
+    setPicked(id);
+    binding.bind(id);
+    setAdv({});
     setPlan(null);
     setRun(null);
     setVerify(null);
-    const g = (games ?? []).find((x) => x.id === id);
-    if (g) {
-      setDraft(g);
-      setMinc(g.bindings?.path ?? '');
-    } else {
-      setDraft({ ...blankGame(), id: project.config?.game ?? '' });
-      setMinc('');
-    }
   };
 
   const doPlan = async (): Promise<void> => {
@@ -143,28 +138,14 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
     setVerify(null);
     try {
       // a dry run: gmpp.upload.plan sends no command to the game
-      setPlan(await bridge.uploadPlan({ root, dir, argv, entry, mincPath, game: game || undefined, passwords: players.length ? passwords : undefined }));
+      setPlan(await bridge.uploadPlan({ root, dir, argv, entry, mincPath, game: gameId || undefined, passwords: players.length ? passwords : undefined }));
     } catch (e) {
       setPlanError(sayError(e));
     }
   };
 
-  const saveProfile = async (): Promise<void> => {
-    setSaveNote(null);
-    if (!idOk) return;
-    try {
-      const saved = await bridge.gamesSave(root, dir, { ...draft, bindings: mincPath ? { ...(draft.bindings ?? {}), path: mincPath } : draft.bindings });
-      setGames((g) => [...(g ?? []).filter((x) => x.id !== saved.id), saved]);
-      setChoice(saved.id);
-      setDraft(saved);
-      setSaveNote(`Saved the profile of ${saved.id}.`);
-    } catch (e) {
-      setSaveNote(sayError(e));
-    }
-  };
-
   const doRun = async (resume?: GmppUploadRunResult, accept?: number[]): Promise<void> => {
-    if (!plan?.planId) return;
+    if (!plan?.planId || !session) return;
     setKind('run');
     setRunError(null);
     setDeciding([]);
@@ -174,10 +155,11 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
           root,
           dir,
           id,
+          session: session.id,
           planId: plan.planId,
-          game: game || undefined,
-          role: isNew && game ? (draft.role === 'reference' ? 'reference' : 'test') : undefined,
-          record: game ? record : undefined,
+          game: gameId || undefined,
+          role: isNew && gameId ? roleNow : undefined,
+          record: gameId ? true : undefined,
           resume: resume?.result,
           accept: accept ? Object.fromEntries(accept.map((n) => [String(n), true])) : undefined,
         }),
@@ -191,13 +173,13 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
   };
 
   const doVerify = async (): Promise<void> => {
-    const g = run?.result?.game ?? game;
+    const g = run?.result?.game ?? gameId;
     if (!g) return;
     setKind('verify');
     setVerifyError(null);
     setVerify(null);
     try {
-      setVerify(await runner.run((id) => bridge.uploadVerify({ root, dir, id, game: g, build: run?.result?.build?.id })));
+      setVerify(await runner.run((id) => bridge.uploadVerify({ root, dir, id, game: g, session: session?.id, build: run?.result?.build?.id })));
     } catch (e) {
       setVerifyError(sayError(e));
     }
@@ -207,75 +189,90 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
   const finished = !!result?.done && run?.status === 'done';
 
   return (
-    <Modal title="Upload to a game" onClose={onClose} locked={locked} wide>
-      <p>
-        Uploads this project to the game you are connected to: <strong>{shown(session.name)}</strong>. The account is the one in use on that connection.
-        Nothing is sent until you click Run upload.
-      </p>
-
-      <fieldset disabled={locked || !!result}>
-        <legend>Game profile</legend>
-        {games === null ? (
-          <p role="status">Loading the game profiles...</p>
-        ) : (
-          <>
-            {gamesError && <p role="alert">{gamesError}</p>}
-            <label>
-              Game
-              <select value={choice} onChange={(e) => pick(e.target.value)}>
-                {games.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name ? `${g.name} (${g.id})` : g.id}
-                  </option>
-                ))}
-                <option value={NEW}>A new game...</option>
-              </select>
-            </label>
-            {games.length === 0 && !gamesError && <p className="wpg-dim">No game profile yet. The first upload to a game can make one.</p>}
-            <div className="wpg-fields">
-              <label>
-                Game id
-                <input value={draft.id} readOnly={!isNew} onChange={(e) => setDraft({ ...draft, id: e.target.value })} aria-invalid={isNew && draft.id !== '' && !idOk} />
-              </label>
-              <label>
-                Name
-                <input value={draft.name ?? ''} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-              </label>
-              <fieldset className="wpg-inline">
-                <legend>Role</legend>
-                {(['reference', 'test'] as const).map((r) => (
-                  <label key={r}>
-                    <input type="radio" name="wpg-role" checked={draft.role === r} onChange={() => setDraft({ ...draft, role: r })} /> {r}
-                  </label>
-                ))}
-              </fieldset>
-              <label>
-                Minc file
-                <input value={minc} onChange={(e) => setMinc(e.target.value)} placeholder="created.minc" />
-              </label>
-              {draft.baseRef && <p className="wpg-dim">Base: {shown(draft.baseRef)}</p>}
-              {draft.lastBuild && <p className="wpg-dim">Last upload: {shown(draft.lastBuild)}</p>}
+    <Modal title="Upload to a game" onClose={onClose} locked={locked}>
+      <div className="wpg-upload">
+        <section aria-label="Send to">
+          <h4>Send to</h4>
+          {binding.sessions === null ? (
+            <p role="status">Looking for the games you have open...</p>
+          ) : open.length === 0 ? (
+            <div className="wpg-none">
+              <p role="status">No game is open in your world view. Open a world and connect to it, and it appears here.</p>
+              {connect && (
+                <button type="button" className="primary" onClick={() => (onClose(), connect())}>
+                  Open a world...
+                </button>
+              )}
             </div>
-            {isNew ? (
-              <label>
-                <input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Create the game profile when the upload runs, and keep a
-                build record of it
-              </label>
-            ) : (
-              <button type="button" onClick={() => void saveProfile()}>
-                Save the profile
-              </button>
-            )}
-            {isNew && draft.id !== '' && !idOk && <p role="alert">A game id uses letters, digits, dot, underscore and dash.</p>}
-            {saveNote && <p role="status">{saveNote}</p>}
-            <p className="wpg-dim">Account: uses the current connection ({shown(session.name)}). Passwords are never stored by gmpp.</p>
+          ) : (
+            <div role="radiogroup" aria-label="Open games" className="wpg-cards">
+              {open.map((s) => {
+                const why = whyNot(s);
+                const on = chosen?.id === s.id;
+                const has = games?.find((g) => g.id === profileFor(s, games ?? []).profile.id && profileFor(s, games ?? []).existing);
+                return (
+                  <label key={s.id} className={`wpg-card${on ? ' on' : ''}${why ? ' off' : ''}`}>
+                    <input type="radio" name="wpg-send-to" disabled={locked || !!result || why !== null} checked={on} onChange={() => pick(s.id)} aria-label={shown(worldName(s))} />
+                    <span className="wpg-card-main">
+                      <strong>{shown(worldName(s))}</strong>
+                      <span className="wpg-dim">
+                        {[hostPort(s), why ?? (s.state === 'connected' ? 'connected' : s.state), !why && (s.account ? `logged in as ${s.account}` : s.identityError ? 'account not known' : '')].filter((x): x is string => !!x).map(shown).join(' - ')}
+                      </span>
+                    </span>
+                    {has && <span className="wpg-badge">{has.role === 'reference' ? 'Reference game' : 'Test game'}</span>}
+                    {why && <span className="wpg-badge">{why}</span>}
+                  </label>
+                );
+              })}
+              {open.length > 0 && !chosen && <p role="alert">None of the open games is connected yet. Wait until one is, then it can be chosen.</p>}
+            </div>
+          )}
+          {gamesError && <p role="alert">{gamesError}</p>}
+          {binding.error && <p role="alert">{shown(binding.error)}</p>}
+        </section>
+
+        {chosen && (
+          <>
+            <fieldset className="wpg-seg" disabled={locked || !!result || !!existing}>
+              <legend>This game is a</legend>
+              {(['test', 'reference'] as const).map((r) => (
+                <label key={r} className={roleNow === r ? 'on' : undefined}>
+                  <input type="radio" name="wpg-role" checked={roleNow === r} onChange={() => setRole(r)} /> {r === 'test' ? 'Test game' : 'Reference game'}
+                </label>
+              ))}
+              <p className="wpg-dim">{roleNow === 'test' ? 'A copy you can send to freely and try things on.' : 'The game your source is compared against: send to it with care.'}</p>
+            </fieldset>
+            <p className="wpg-dim wpg-quiet">
+              {isNew
+                ? `A game profile "${gameId}" is made for ${shown(worldName(chosen))} when the upload runs, and a build record is kept.`
+                : `The game profile "${gameId}" of this project is used, and a build record is kept.`}
+            </p>
+            <details className="wpg-adv">
+              <summary>Advanced</summary>
+              <div className="wpg-fields">
+                <label>
+                  Game id
+                  <input value={gameId} readOnly={!!derived?.existing} onChange={(e) => setAdv({ ...adv, id: e.target.value })} aria-invalid={gameId !== '' && !idOk} />
+                </label>
+                <label>
+                  Name
+                  <input value={adv.name ?? existing?.name ?? derived?.profile.name ?? ''} readOnly={!!derived?.existing} onChange={(e) => setAdv({ ...adv, name: e.target.value })} />
+                </label>
+                <label>
+                  Minc file
+                  <input value={adv.minc ?? existing?.bindings?.path ?? ''} onChange={(e) => setAdv({ ...adv, minc: e.target.value })} placeholder="created.minc" />
+                </label>
+              </div>
+              {existing?.lastBuild && <p className="wpg-dim">Last upload: {shown(existing.lastBuild)}</p>}
+            </details>
+            {gameId !== '' && !idOk && <p role="alert">A game id uses letters, digits, dot, underscore and dash.</p>}
           </>
         )}
-      </fieldset>
+      </div>
 
       <div className="wpg-row">
-        <button type="button" onClick={() => void doPlan()} disabled={locked || games === null || !!result || (isNew && record && !idOk)}>
-          {plan ? 'Plan again' : 'Plan the upload (dry run)'}
+        <button type="button" className={plan ? undefined : 'primary'} onClick={() => void doPlan()} disabled={locked || games === null || !chosen || !!result || !idOk}>
+          {plan ? 'Plan again' : 'Plan upload'}
         </button>
       </div>
       {planError && <p role="alert">{planError}</p>}
@@ -284,8 +281,8 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
         <section aria-label="The plan">
           <h4>The plan</h4>
           <dl className="wpg-confirm" aria-label="Upload summary">
-            <dt>Target game</dt>
-            <dd>{shown(session.name)} ({session.state})</dd>
+            <dt>Send to</dt>
+            <dd>{session ? `${shown(worldName(session))} (${session.state})` : ''}</dd>
             {build && (
               <>
                 <dt>Accounts</dt>
@@ -390,7 +387,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
               </button>
               <span className="wpg-dim">
                 {(sched.creates ?? []).filter((c) => c.Action === 'create' || c.Action === 'recreate').length} objects will be created and {sched.commands} commands
-                sent to {shown(session.name)}.
+                sent to {session ? shown(worldName(session)) : 'the game'}.
               </span>
             </div>
           )}
@@ -411,7 +408,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
               {result.stopped ? shown(result.stopped) : ''}
             </p>
           )}
-          {result.profileCreated && <p role="status">The game profile of {shown(result.game ?? game)} was created.</p>}
+          {result.profileCreated && <p role="status">The game profile of {shown(result.game ?? gameId)} was created.</p>}
           {(result.creates ?? []).length > 0 && (
             <ul aria-label="Creations">
               {result.creates!.map((c) => (
@@ -481,7 +478,7 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
               <span className="wpg-dim">Steps that finished are not sent again.</span>
             </div>
           )}
-          {finished && (result.game || game) && (
+          {finished && (result.game || gameId) && (
             <div className="wpg-row">
               <button type="button" onClick={() => void doVerify()} disabled={locked}>
                 Verify what the game holds

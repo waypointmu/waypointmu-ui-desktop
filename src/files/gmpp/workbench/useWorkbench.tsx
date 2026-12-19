@@ -9,11 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { EditorAt, Finding, WorkbenchExtension, WorkbenchHost, WorkbenchParts } from '@common/files';
 import { shown } from '@common/files';
 import type { GmppAvailability, GmppBridge } from '../../gmppBridge';
-import type { GmppGameProfile, GmppProjectRef, GmppRootCandidate, GmppSession, GmppSymbolInfo } from '../../gmppTypes';
+import type { GmppGameProfile, GmppProjectRef, GmppRootCandidate, GmppSymbolInfo } from '../../gmppTypes';
 import { GmppEnvProvider, sayError } from '../shared';
 import type { WorkspaceTabContext } from '../GmppWorkspace';
 import { UploadDialog } from '../UploadDialog';
 import { UploadGate, type Gate } from './UploadGate';
+import { useGameBinding } from '../binding';
+import { chipText } from '../GameChip';
 import { ConfigPlanDialog } from './ConfigPlanDialog';
 import { DefineManager } from './DefineManager';
 import { useWb, WbProvider, type Prefs, type SyncTarget, type WbContext } from './context';
@@ -127,16 +129,9 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
       late = true;
     };
   }, [active, hasProjectFile, bridge, root, dir, avail.live]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [session, setSession] = useState<GmppSession | null | 'none'>('none');
-  useEffect(() => {
-    if (!active || !avail.live) return;
-    let late = false;
-    bridge.sessionCurrent().then((s) => !late && setSession(s)).catch(() => !late && setSession(null));
-    return () => {
-      late = true;
-    };
-  }, [active, bridge, avail.live]);
-  const [uploading, setUploading] = useState<GmppSession | null>(null);
+  // the game this project is bound to: every game action follows it
+  const binding = useGameBinding(bridge, root, dir, avail.live && active, ref?.config?.game);
+  const [uploading, setUploading] = useState(false);
 
   const rel = openPath === null ? null : relTo(dir, openPath);
   useEffect(() => {
@@ -239,23 +234,16 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
   const argv = useMemo(() => [...(state.options?.options.defines ?? []).map((d) => `-D${d}`), ...(state.options?.options.include ?? []).flatMap((i) => ['-I', i])], [state.options]);
   const [gate, setGate] = useState<Gate | null>(null);
   const upload = useCallback(() => {
-    // every outcome of pressing Upload is shown: a gate says what is missing, or the dialog opens with the plan
+    // every outcome of pressing Upload is shown: a gate says what is missing, or the dialog opens (it lists the open games itself)
     if (!avail.live) return setGate({ kind: 'no-live' });
     if (state.error) return setGate({ kind: 'build' });
-    setGate({ kind: 'checking' });
-    bridge
-      .sessionCurrent()
-      .then((s) => {
-        if (!s) return setGate({ kind: 'none' });
-        if (s.state !== 'connected') return setGate({ kind: 'not-connected', name: s.name, state: s.state });
-        setGate(null);
-        setUploading(s);
-      })
-      .catch((e: unknown) => setGate({ kind: 'error', message: sayError(e) }));
-  }, [bridge, avail.live, state.error]);
+    setUploading(true);
+  }, [avail.live, state.error]);
 
   const readOnly = host.readOnly;
   const ctx: WbContext = {
+    binding,
+    connect,
     store,
     state,
     host,
@@ -385,15 +373,15 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     unsavedText: (p) => host.unsaved.get(p),
     project: projectRef,
     live: avail.live,
-    env: { bridge, root, dir },
-    openUpload: setUploading,
+    env: { bridge, root, dir, connect },
+    openUpload: () => setUploading(true),
     wb: ctx,
   };
 
   if (!enabled || !probed) return null;
 
   const wrap = (n: React.ReactNode): React.ReactNode => <WbProvider value={ctx}>{n}</WbProvider>;
-  const connection = !avail.live ? 'No game connection in this build' : session === 'none' ? 'Game: checking' : session ? `Game: ${shown(session.name)} (${session.state})` : 'Game: not connected';
+  const connection = !avail.live ? 'No game connection in this build' : chipText(binding);
 
   if (!active) {
     return {
@@ -432,8 +420,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
           />
         )}
         {uploading && (
-          <GmppEnvProvider value={{ bridge, root, dir }}>
-            <UploadDialog project={projectRef} session={uploading} build={{ accounts: [...new Set((state.summary?.chunks ?? []).map((c) => c.user).filter(Boolean) as string[])], commands: state.summary?.counts.commands ?? 0, bytes: state.summary?.total ?? 0 }} argv={argv} entry={state.entry} initialGame={gameId || undefined} onRunId={setLastUpload} onClose={() => setUploading(null)} />
+          <GmppEnvProvider value={{ bridge, root, dir, connect }}>
+            <UploadDialog project={projectRef} build={{ accounts: [...new Set((state.summary?.chunks ?? []).map((c) => c.user).filter(Boolean) as string[])], commands: state.summary?.counts.commands ?? 0, bytes: state.summary?.total ?? 0 }} argv={argv} entry={state.entry} onRunId={setLastUpload} onClose={() => setUploading(false)} />
           </GmppEnvProvider>
         )}
       </>

@@ -59,6 +59,7 @@ import type {
   GmppProgress,
   GmppProjectRef,
   GmppSession,
+  GmppSessionList,
   GmppStandingReport,
   GmppStandingReq,
   GmppStandingResult,
@@ -223,6 +224,8 @@ export interface GmppBridge {
   // the live calls
   /** null: no open game session */
   sessionCurrent(): Promise<GmppSession | null>;
+  /** The game connections the player has open and which one is in front. identify: ask each connected one who is logged in (3 commands against its quota). */
+  sessionList(opts?: { identify?: boolean }): Promise<GmppSessionList>;
   fetch(req: GmppFetchReq): Promise<GmppFetchResult>;
   sync(req: GmppSyncReq): Promise<GmppSyncResult>;
   standing(req: GmppStandingReq): Promise<GmppStandingResult>;
@@ -338,6 +341,17 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
     },
 
     sessionCurrent: async () => (await ask<{ session: GmppSession | null } | null>('gmpp.session.current'))?.session ?? null,
+    sessionList: async (opts) => {
+      try {
+        const r = await ask<{ sessions: GmppSession[] | null; current: string | null } | null>('gmpp.session.list', clean({ identify: opts?.identify }));
+        return { sessions: arr(r?.sessions), current: r?.current || null };
+      } catch (e) {
+        // a host with no list call knows only the session in front
+        if (!(e instanceof GmppError && e.code === 'unsupported')) throw e;
+        const s = (await ask<{ session: GmppSession | null } | null>('gmpp.session.current'))?.session ?? null;
+        return { sessions: s ? [s] : [], current: s?.id ?? null };
+      }
+    },
     fetch: async (req) => {
       const r = await job<GmppFetchResult>('gmpp.fetch', withId(req) as unknown as Record<string, unknown>);
       return { ...r, fetch: normFetch(r.fetch) };

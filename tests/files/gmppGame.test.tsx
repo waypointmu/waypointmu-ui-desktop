@@ -12,7 +12,7 @@ import { F, clone, projectRef, protectedUnit, standingOf, unit } from './gmppFix
 
 afterEach(cleanup);
 
-const SESSION = { session: { id: 's1', name: 'Space', state: 'open', host: 'space.example', port: 4201 } };
+const SESSION = { session: { id: 's1', name: 'Space', state: 'connected', host: 'space.example', port: 4201 } };
 const fetchSummary = (fetched: string[], requested = ['#10', '#11']) => ({ requested, fetched, complete: fetched.length === requested.length, problems: [], captures: 1, commands: 4, waitedMs: 0, dumpBytes: 100 });
 
 function setup(host = new MockGmppHost(), o: { live?: boolean; readOnly?: boolean; config?: Record<string, unknown> } = {}) {
@@ -35,17 +35,17 @@ const group = (c: string): HTMLElement => [...document.querySelectorAll<HTMLElem
 const text = () => document.body.textContent ?? '';
 
 describe('without a game', () => {
-  it('says no game is connected and offers neither a check nor an upload', async () => {
+  it('says no game is open and offers no check, only the upload dialog that says the same', async () => {
     const host = new MockGmppHost().reply('gmpp.session.current', { session: null });
     const { user } = setup(host);
-    await screen.findByText(/No game is connected/);
+    await screen.findByText(/No game is open in your world view/);
     expect(screen.queryByRole('button', { name: 'Check for changes' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Upload to a game/ })).toBeNull();
-    // the connection comes up; Look again finds it
+    expect(screen.getByRole('button', { name: 'Game: none' })).toBeTruthy();
+    // the game comes up and is the only one open: Look again finds it and the project is bound to it
     host.reply('gmpp.session.current', SESSION);
     await user.click(screen.getByRole('button', { name: 'Look again' }));
     await screen.findByRole('button', { name: 'Check for changes' });
-    expect(text()).toContain('Connected to Space');
+    expect(screen.getByRole('button', { name: 'Game: Space' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Upload to a game/ })).toBeTruthy();
   });
 
@@ -70,7 +70,8 @@ describe('without a game', () => {
     await screen.findByRole('button', { name: 'Check for changes' });
     host.reply('gmpp.session.current', { session: null });
     await check(user);
-    await screen.findByText(/No game is connected. Connect to a game, then check again./);
+    await screen.findByText(/The game connection this project was bound to has closed/);
+    expect(screen.getByRole('button', { name: 'Game: disconnected' })).toBeTruthy();
     expect(host.callsOf('gmpp.standing')).toHaveLength(0);
   });
 

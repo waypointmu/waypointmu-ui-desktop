@@ -19,7 +19,7 @@ function host() {
   return new MockGmppHost()
     .on('gmpp.detect', ({ head }) => ({ kind: String(head).startsWith('&') ? 'mush-softcode' : 'other', confidence: 0.9, reasons: [] }))
     .on('gmpp.projectFor', ({ path }) => (String(path).startsWith('proj/') ? projectRef('proj', { config: { objects: ['#10'], protect: ['existing/'] } }) : { found: false, role: 'none' }))
-    .reply('gmpp.session.current', { session: { id: 's', name: 'Space', state: 'open' } })
+    .reply('gmpp.session.current', { session: { id: 's', name: 'Space', state: 'connected' } })
     .reply('gmpp.files', ['main.mush', 'existing/10.mush', 'script'])
     .on('gmpp.updateFile', ({ name }) => ({ ...F.updateFile, diagnostics: [{ severity: 'error', message: `bad thing in ${name}`, file: name, line: 1, includedFrom: [] }] }))
     .reply('gmpp.lint', [])
@@ -59,7 +59,7 @@ describe('a folder that is a project', () => {
     await screen.findByRole('tab', { name: 'Game' });
     expect(screen.getByRole('tab', { name: 'Project files' })).toBeTruthy();
     expect(await screen.findByText('Tracked objects (1)')).toBeTruthy();
-    await waitFor(() => expect(document.body.textContent).toContain('Connected to Space'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Game: Space' })).toBeTruthy());
   });
 
   it('lists the project files, marks the protected ones, and opens one through the backend', async () => {

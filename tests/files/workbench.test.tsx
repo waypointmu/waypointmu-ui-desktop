@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { FileManagerScreen } from '../../src/files/FileManagerScreen';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
-import { disk, openFile, openMore, openManager, rowOf, enter, useCleanState } from './workbenchHelpers';
+import { disk, openFile, openManager, rowOf, enter, useCleanState } from './workbenchHelpers';
 import { MODEL, PROJECT_FILES, workbenchHost } from './workbenchFixtures';
 
 useCleanState();
@@ -64,8 +64,7 @@ describe('the toolbar: defines', () => {
     const preset = within(dlg).getByRole('combobox', { name: 'Preset' });
     expect(within(preset).getAllByRole('option').map((o) => o.textContent)).toEqual(['No preset', 'install', 'full']);
     fireEvent.keyDown(dlg, { key: 'Escape' });
-    await openMore();
-    expect(await screen.findByRole('combobox', { name: 'Game' })).toBeTruthy();
+    fireEvent.keyDown(dlg, { key: 'Escape' });
   });
 
   it('a switch writes the options with options.set (no reopen), then builds again and the output changes', async () => {

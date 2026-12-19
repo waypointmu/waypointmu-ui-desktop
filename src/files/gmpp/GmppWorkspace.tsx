@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { joinPath, shown, type WorkspaceProps } from '@common/files';
 import type { GmppBridge } from '../gmppBridge';
-import type { GmppProjectRef, GmppSession } from '../gmppTypes';
+import type { GmppProjectRef } from '../gmppTypes';
 import { GamePanel, dirPath } from './GamePanel';
 import { GmppEnvProvider, sayError, type GmppEnv } from './shared';
 import { UploadDialog } from './UploadDialog';
@@ -20,6 +20,8 @@ export interface GmppWorkspaceInfo {
 export interface GmppWorkspaceProps extends WorkspaceProps {
   bridge: GmppBridge;
   root: string;
+  /** opens a world (the Worlds dialog) */
+  connect?: () => void;
 }
 
 /** What a tab of the project pane is given. */
@@ -27,7 +29,7 @@ export interface WorkspaceTabContext extends GmppWorkspaceProps {
   project: GmppProjectRef;
   live: boolean;
   env: GmppEnv;
-  openUpload(session: GmppSession): void;
+  openUpload(): void;
   /** the workbench's context, for tabs of scope "workbench" (a WbContext) */
   wb?: unknown;
 }
@@ -68,10 +70,10 @@ export function GmppWorkspace(props: GmppWorkspaceProps) {
   const { bridge, root, info, backend, openPath, readOnly, onOpen, onFilesChanged, cwd, unsavedText } = props;
   const { project, live } = info as GmppWorkspaceInfo;
   const dir = project.dir ?? '.';
-  const env: GmppEnv = { bridge, root, dir };
+  const env: GmppEnv = { bridge, root, dir, connect: props.connect };
   const TABS = workspaceTabs();
   const [tab, setTab] = useState<string>('game');
-  const [upload, setUpload] = useState<GmppSession | null>(null);
+  const [upload, setUpload] = useState(false);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const onKey = (e: KeyboardEvent): void => {
     const at = TABS.findIndex((t) => t.id === tab);
@@ -103,9 +105,9 @@ export function GmppWorkspace(props: GmppWorkspaceProps) {
           ))}
         </div>
         <div className="wpp-scroll" role="tabpanel" id={`wpg-panel-${tab}`} aria-labelledby={`wpg-tab-${tab}`}>
-          {TABS.find((t) => t.id === tab)?.render({ bridge, root, info, backend, openPath, readOnly, onOpen, onFilesChanged, cwd, unsavedText, project, live, env, openUpload: setUpload })}
+          {TABS.find((t) => t.id === tab)?.render({ bridge, root, info, backend, openPath, readOnly, onOpen, onFilesChanged, cwd, unsavedText, project, live, env, openUpload: () => setUpload(true) })}
         </div>
-        {upload && <UploadDialog project={project} session={upload} onClose={() => setUpload(null)} />}
+        {upload && <UploadDialog project={project} onClose={() => setUpload(false)} />}
       </div>
     </GmppEnvProvider>
   );

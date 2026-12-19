@@ -13,8 +13,8 @@ import { DetailLine } from './StatusBar';
 
 export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabContext; withProject: boolean; connection: string }) {
   const w = useWb();
-  // the include tree is the sidebar's Project tab: it is not repeated here
-  const tabs = workbenchTabs(withProject).filter((t) => t.id !== 'include' && (t.id !== 'uses' || !!w.uses));
+  // the include tree and the project's files are the sidebar's Project tab: they are not repeated here
+  const tabs = workbenchTabs(withProject).filter((t) => t.id !== 'include' && t.id !== 'files' && (t.id !== 'uses' || !!w.uses));
   const all: { id: string; title: string; body(): ReactNode }[] = tabs.map((t) => ({ id: t.id, title: t.title ? t.title(ctx) : t.label, body: () => t.render(ctx) }));
   if (w.prefs.outputMode === 'tab') all.unshift({ id: 'output', title: 'Output', body: () => <OutputPane /> });
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});

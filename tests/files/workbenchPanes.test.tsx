@@ -36,7 +36,8 @@ describe('the include tree', () => {
     expect(name('space.minc: ok').textContent).toContain('\u2713');
     expect(name('created.minc: missing').textContent).toMatch(/\u2717.*missing/);
     expect(name('existing/ALL.mush: switched off by a condition').textContent).toContain('switched off');
-    expect(within(t).getByText(/Not read: the #include stands in a branch/)).toBeTruthy();
+    // why it is dimmed is its tooltip, not a paragraph of its own
+    expect(name('existing/ALL.mush: switched off by a condition').getAttribute('title')).toContain('Not read: the #include stands in a branch');
     expect(screen.getByLabelText('Include counts').textContent).toMatch(/2 missing/);
     // missing: where it was looked for
     expect(within(t).getByText(/Looked in: created\.minc/)).toBeTruthy();
@@ -310,34 +311,33 @@ describe('the results tabs (registered with registerWorkspaceTab)', () => {
 });
 
 describe('Upload', () => {
-  it('opens the existing Upload dialog with the plan made from the same -D options and the chosen game', async () => {
+  it('opens the Upload dialog on the bound game, with the plan made from the same -D options', async () => {
     const { host } = workbenchHost();
     host.on('gmpp.upload.plan', () => ({ planId: 'p1', compiled: { commands: 7, creates: 0 }, schedule: { steps: [], problems: [], creates: [], decls: [], commands: 7, captures: 2 } }));
-    host.reply('gmpp.games.get', { game: { v: 1, id: 'test', name: 'Space test', role: 'test' } });
     await ready(host);
     await switchOn('INSTALL');
     await waitFor(() => expect(screen.getByRole('button', { name: '1 defines on' })).toBeTruthy());
-    await openMore();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Game' }), 'test');
     await userEvent.click(screen.getByRole('button', { name: 'Upload...' }));
     const dlg = await screen.findByRole('dialog', { name: 'Upload to a game' });
-    await userEvent.click(await within(dlg).findByRole('button', { name: /Plan|Dry run|Check/ }));
+    expect(await within(dlg).findByRole('radio', { name: 'Space' })).toBeTruthy();
+    await waitFor(() => expect((within(dlg).getByRole('button', { name: 'Plan upload' }) as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Plan upload' }));
     await waitFor(() => expect(host.callsOf('gmpp.upload.plan')).toHaveLength(1));
-    expect(host.callsOf('gmpp.upload.plan')[0]).toMatchObject({ root: 'r', dir: 'proj', argv: ['-DINSTALL'], game: 'test' });
+    expect(host.callsOf('gmpp.upload.plan')[0]).toMatchObject({ root: 'r', dir: 'proj', argv: ['-DINSTALL'], game: 'space' });
   });
 
-  it('says so when no game is connected', async () => {
+  it('says so when no game is open: the dialog lists none and offers to open a world', async () => {
     const { host } = workbenchHost();
-    host.reply('gmpp.session.current', { session: null });
+    host.sessions([]);
     await ready(host);
     await userEvent.click(screen.getByRole('button', { name: 'Upload...' }));
-    // never a silent no-op: a dialog says so, with a way to pick a game
-    const gate = await screen.findByRole('dialog', { name: 'Upload' });
-    expect(within(gate).getByRole('alert').textContent).toContain('No game is connected');
-    expect(within(gate).getByRole('button', { name: 'Choose a game...' })).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Upload to a game' })).toBeNull();
-    fireEvent.keyDown(gate, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Upload' })).toBeNull());
+    // never a silent no-op: a dialog says so
+    const dlg = await screen.findByRole('dialog', { name: 'Upload to a game' });
+    expect((await within(dlg).findByRole('status')).textContent).toContain('No game is open in your world view');
+    expect(within(dlg).queryByRole('radio')).toBeNull();
+    expect((within(dlg).getByRole('button', { name: 'Plan upload' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(dlg, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Upload to a game' })).toBeNull());
   });
 });
 

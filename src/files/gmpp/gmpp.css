@@ -50,3 +50,25 @@
 .wpg-confirm { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 6px 0 10px; padding: 8px 12px; background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 8px; }
 .wpg-confirm dt { color: var(--ui-text-dim); }
 .wpg-confirm dd { margin: 0; font-weight: 600; }
+
+/* the Upload dialog: who it sends to, what kind of game, and a quiet note */
+.wpg-upload { display: flex; flex-direction: column; gap: 10px; }
+.wpg-upload h4 { margin: 0 0 4px; }
+.wpg-cards { display: flex; flex-direction: column; gap: 6px; }
+.wpg-card { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--ui-border); border-radius: 8px; cursor: pointer; }
+.wpg-card.on { border-color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
+.wpg-card.off { opacity: 0.6; cursor: default; }
+.wpg-card:focus-within { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+.wpg-card-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.wpg-card-main .wpg-dim { overflow-wrap: anywhere; }
+.wpg-none { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.wpg-seg { border: 1px solid var(--ui-border); border-radius: 8px; padding: 6px 10px; margin: 0; }
+.wpg-seg legend { padding: 0 4px; font-size: 0.85rem; color: var(--ui-text-dim); }
+.wpg-seg label { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; }
+.wpg-seg label.on { font-weight: 600; }
+.wpg-seg p { margin: 4px 0 0; }
+.wpg-quiet { margin: 0; font-size: 0.85rem; }
+.wpg-adv > summary { cursor: pointer; color: var(--ui-text-dim); font-size: 0.9rem; }
+.wpg-adv .wpg-fields { margin-top: 6px; display: grid; gap: 8px; }
+.wpg-adv label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
+.wpg-adv input { font: inherit; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; padding: 4px 8px; }

@@ -3,11 +3,13 @@
 // The Game tab of a project folder: the tracked objects (add / remove), the game connection in use, and
 // "Check for changes" (gmpp.standing, a dry run over the live connection) with its three-part view, and the
 // writes that follow from it (gmpp.sync with apply, after a preview and an explicit click).
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { joinPath, parentOf, shown, type FileBackend } from '@common/files';
-import type { GmppFetchSummary, GmppProblem, GmppProjectRef, GmppSession, GmppStandingResult, GmppStandingUnit, GmppSyncResult } from '../gmppTypes';
+import type { GmppFetchSummary, GmppProblem, GmppProjectRef, GmppStandingResult, GmppStandingUnit, GmppSyncResult } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, parseObjects, sayError, sortObjects, useGmppEnv, useRunner } from './shared';
 import { StandingView, unitsOf } from './StandingView';
+import { GameChip } from './GameChip';
+import { hostPort, useGameBinding, worldName } from './binding';
 
 export interface GamePanelProps {
   backend: FileBackend;
@@ -17,7 +19,7 @@ export interface GamePanelProps {
   readOnly: boolean;
   onOpen(path: string, line?: number): void;
   onFilesChanged(): void;
-  onUpload(session: GmppSession): void;
+  onUpload(): void;
 }
 
 type Outcome = { kind: 'result'; r: GmppStandingResult } | { kind: 'error'; message: string; code: string };
@@ -47,11 +49,21 @@ export function changesFileText(u: GmppStandingUnit): string | null {
 
 const safeName = (s: string): string => s.replace(/[^A-Za-z0-9_.-]/g, '_');
 
+/** What to say when a game action has no connection to go to. */
+export function unboundText(b: { status: string; session: { name: string; host?: string; port?: number } | null; boundId: string | null; sessions: unknown[] | null }): string {
+  if (b.status === 'gone') return 'The game connection this project was bound to has closed. Pick another open game above, or open the world again.';
+  if (b.status === 'connecting') return `${b.session ? worldName(b.session) : 'The game'} is still connecting. Try again when it is connected.`;
+  if ((b.sessions?.length ?? 0) === 0) return 'No game is open in your world view. Open a world and connect to it, then pick it above.';
+  return 'No game is bound to this project. Pick one of your open games above.';
+}
+
 export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesChanged, onUpload }: GamePanelProps) {
   const { bridge, root, dir } = useGmppEnv();
   const runner = useRunner(bridge);
-  const [session, setSession] = useState<GmppSession | null | undefined>(undefined);
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  const { connect } = useGmppEnv();
+  const binding = useGameBinding(bridge, root, dir, live, project.config?.game);
+  // the connection this project is bound to; every game action here goes to it
+  const session = binding.status === 'bound' ? binding.session : null;
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [applying, setApplying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -60,34 +72,18 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const tracked = sortObjects(project.config?.objects ?? []);
 
-  const refreshSession = useCallback(async (): Promise<GmppSession | null> => {
-    if (!live) return null;
-    try {
-      const s = await bridge.sessionCurrent();
-      setSession(s);
-      setSessionError(null);
-      return s;
-    } catch (e) {
-      setSession(null);
-      setSessionError(sayError(e));
-      return null;
-    }
-  }, [bridge, live]);
-  useEffect(() => {
-    void refreshSession();
-  }, [refreshSession]);
-
   const check = async (): Promise<void> => {
     setNote(null);
     setOutcome(null);
-    const s = await refreshSession();
+    const open = await binding.refresh();
+    const s = binding.boundId ? open.find((x) => x.id === binding.boundId && x.state === 'connected') : undefined;
     if (!s) {
-      setOutcome({ kind: 'error', code: 'no-session', message: 'No game is connected. Connect to a game, then check again.' });
+      setOutcome({ kind: 'error', code: 'no-session', message: unboundText(binding) });
       return;
     }
     try {
       // a dry run: nothing is written. verifyWrites makes "apply" a write that was planned and checked.
-      const r = await runner.run((id) => bridge.standing({ root, dir, id, verifyWrites: true }));
+      const r = await runner.run((id) => bridge.standing({ root, dir, id, session: s.id, verifyWrites: true }));
       setOutcome({ kind: 'result', r });
     } catch (e) {
       setOutcome({ kind: 'error', message: sayError(e), code: codeOf(e) });
@@ -194,30 +190,37 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
         <h4>The game</h4>
         {!live ? (
           <p className="wpg-dim">This build cannot read from a game yet.</p>
-        ) : session === undefined ? (
-          <p role="status">Looking for the game connection...</p>
-        ) : session ? (
-          <p>
-            Connected to <strong>{shown(session.name)}</strong> ({shown(session.state)}
-            {session.host ? `, ${shown(session.host)}${session.port ? `:${session.port}` : ''}` : ''}).{' '}
-            {session.dbref ? `Account ${shown(session.dbref)}${session.canExamine ? ', can examine everything' : ', cannot examine objects it does not own'}${session.exempt ? ', not rate limited' : ''}.` : ''}
-          </p>
         ) : (
-          <p role="status">{sessionError ?? 'No game is connected. Connect to a game to check for changes or upload.'}</p>
+          <>
+            <div className="wpg-row">
+              <GameChip binding={binding} connect={connect} variant="field" />
+              {session && (
+                <span className="wpg-dim">
+                  {[hostPort(session), session.account ? `logged in as ${session.account}` : ''].filter(Boolean).map(shown).join(' - ')}
+                  {session.dbref ? ` Account ${shown(session.dbref)}${session.canExamine ? ', can examine everything' : ', cannot examine objects it does not own'}${session.exempt ? ', not rate limited' : ''}.` : ''}
+                </span>
+              )}
+              {!session && (
+                <button type="button" onClick={() => void binding.refresh()} disabled={busy}>
+                  Look again
+                </button>
+              )}
+            </div>
+            {!session && (
+              <p role="status" className={binding.status === 'gone' ? 'wpg-warn' : undefined}>
+                {binding.error ? shown(binding.error) : unboundText(binding)}
+              </p>
+            )}
+          </>
         )}
         <div className="wpg-row">
-          {live && (
-            <button type="button" onClick={() => void refreshSession()} disabled={busy}>
-              Look again
-            </button>
-          )}
           {live && session && (
             <button type="button" className="primary" onClick={() => void check()} disabled={busy || tracked.length === 0}>
               Check for changes
             </button>
           )}
-          {live && session && !readOnly && (
-            <button type="button" onClick={() => onUpload(session)} disabled={busy}>
+          {live && !readOnly && (
+            <button type="button" onClick={() => onUpload()} disabled={busy}>
               Upload to a game...
             </button>
           )}
@@ -292,6 +295,7 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
       {applying && report && (
         <ApplyBox
           units={applyUnits}
+          session={session?.id}
           onClose={() => setApplying(false)}
           onDone={() => {
             setApplying(false);
@@ -305,7 +309,7 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
 }
 
 /** The preview of the writes the game's changes make, and the click that makes them. */
-export function ApplyBox({ units, onClose, onDone }: { units: GmppStandingUnit[]; onClose(): void; onDone(): void }) {
+export function ApplyBox({ units, session, onClose, onDone }: { units: GmppStandingUnit[]; session?: string; onClose(): void; onDone(): void }) {
   const { bridge, root, dir } = useGmppEnv();
   const runner = useRunner(bridge);
   const [adopt, setAdopt] = useState(false);
@@ -316,7 +320,7 @@ export function ApplyBox({ units, onClose, onDone }: { units: GmppStandingUnit[]
     setError(null);
     try {
       // the one write of this screen: apply is explicit here, and the host's default is a dry run
-      setResult(await runner.run((id) => bridge.sync({ root, dir, id, apply: true, adoptAdded: adopt })));
+      setResult(await runner.run((id) => bridge.sync({ root, dir, id, session, apply: true, adoptAdded: adopt })));
     } catch (e) {
       setError(sayError(e));
     }

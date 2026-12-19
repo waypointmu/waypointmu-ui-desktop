@@ -5,10 +5,12 @@ import { setThemes } from '@common/themes';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach } from 'vitest';
 import { forgetFilesState } from '@common/files';
+import { forgetBindings } from '../src/files/gmpp/binding';
 
 // the File Manager keeps its state for the next time it opens (in memory): every test starts without it
 beforeEach(() => {
   forgetFilesState();
+  forgetBindings();
   try {
     window.sessionStorage.removeItem('wpf-sidebar-tab');
     window.sessionStorage.removeItem('wpmu.workbench.tab');

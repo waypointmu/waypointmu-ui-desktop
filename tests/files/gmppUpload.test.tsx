@@ -2,7 +2,8 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryBackend } from '@common/files';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetBindings } from '../../src/files/gmpp/binding';
 import { InitDialog } from '../../src/files/gmpp/InitDialog';
 import { registerWorkspaceTab, workspaceTabs } from '../../src/files/gmpp/GmppWorkspace';
 import { GmppEnvProvider } from '../../src/files/gmpp/shared';
@@ -11,22 +12,31 @@ import { MockGmppFailure, MockGmppHost } from '../../src/files/mockGmppHost';
 import { F, clone, projectRef } from './gmppFixtures';
 
 afterEach(cleanup);
+beforeEach(() => forgetBindings());
+// the world is called "tg", so that its game profile (the id a world's name makes) is the fixture's "tg"
 const SESSION = { id: 's1', name: 'Space', state: 'open' };
+const OPEN = [{ id: 's1', name: 'tg', host: 'tg.example', port: 4201, account: 'TASpace' }];
 
-function upload(host: MockGmppHost) {
+function upload(host: MockGmppHost, open: Parameters<MockGmppHost['sessions']>[0] = OPEN) {
   if (!host['handlers'].has('gmpp.games.list')) host.reply('gmpp.games.list', { games: F.games });
+  if (!host['handlers'].has('gmpp.session.list')) host.sessions(open);
   const bridge = host.bridge();
   const onClose = vi.fn();
   render(
     <GmppEnvProvider value={{ bridge, root: 'r', dir: 'proj' }}>
-      <UploadDialog project={projectRef('proj', { config: { game: 'tg' } })} session={SESSION} onClose={onClose} />
+      <UploadDialog project={projectRef('proj', { config: { game: 'tg' } })} onClose={onClose} />
     </GmppEnvProvider>,
   );
   return { host, onClose, user: userEvent.setup() };
 }
+/** The open games are listed and the profiles are loaded: Plan upload can be pressed. */
+const planReady = async () => {
+  await screen.findByRole('radio', { name: 'tg' });
+  await waitFor(() => expect((screen.getByRole('button', { name: /Plan upload/ }) as HTMLButtonElement).disabled).toBe(false));
+};
 const plan = async (user: ReturnType<typeof userEvent.setup>) => {
-  await screen.findByRole('option', { name: 'tg' });
-  await user.click(screen.getByRole('button', { name: /Plan/ }));
+  await planReady();
+  await user.click(screen.getByRole('button', { name: /Plan upload/ }));
   await screen.findByRole('region', { name: 'The plan' });
 };
 const sched = (over: Record<string, unknown> = {}) => ({ ...clone(F.uploadPlanCreates), schedule: { ...clone(F.uploadPlanCreates.schedule!), ...over } });
@@ -36,8 +46,8 @@ describe('the Upload dialog: the plan', () => {
     const host = new MockGmppHost().reply('gmpp.upload.plan', F.uploadPlanUpload);
     const { user } = upload(host);
     await plan(user);
-    expect(screen.getByText(/uses the current connection \(Space\)/)).toBeTruthy();
-    expect((screen.getByRole('textbox', { name: 'Game id' }) as HTMLInputElement).value).toBe('tg');
+    expect(screen.getByRole('radio', { name: 'tg' })).toBeTruthy();
+    expect((screen.getByLabelText('Game id') as HTMLInputElement).value).toBe('tg');
     expect(host.callsOf('gmpp.upload.plan')[0]).toMatchObject({ root: 'r', dir: 'proj', mincPath: 'created.minc', game: 'tg' });
     expect(host.callsOf('gmpp.upload.run')).toHaveLength(0);
     expect(host.calls.some((c) => c.method === 'gmpp.fetch')).toBe(false);
@@ -81,8 +91,8 @@ describe('the Upload dialog: the plan', () => {
   it('shows an error of the plan call', async () => {
     const host = new MockGmppHost().fail('gmpp.upload.plan', 'no-session', 'x');
     const { user } = upload(host);
-    await screen.findByRole('option', { name: 'tg' });
-    await user.click(screen.getByRole('button', { name: /Plan/ }));
+    await planReady();
+    await user.click(screen.getByRole('button', { name: /Plan upload/ }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/No game is connected/);
   });
 
@@ -101,52 +111,60 @@ describe('the Upload dialog: the plan', () => {
 });
 
 describe('the Upload dialog: the game profile', () => {
-  it('has the choice of a new game, with its id checked, and makes the profile when the upload runs', async () => {
-    const host = new MockGmppHost().reply('gmpp.upload.plan', F.uploadPlanUpload).on('gmpp.upload.run', () => ({ result: { ...clone(F.uploadResult), profileCreated: true, game: 'fresh' } }));
-    const { user } = upload(host);
-    await screen.findByRole('option', { name: 'tg' });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Game' }), 'A new game...');
-    const id = screen.getByRole('textbox', { name: 'Game id' });
+  const fresh = [{ id: 's9', name: 'Fresh Game', host: 'fresh.example', port: 4300, account: 'Wiz' }];
+  const readyFresh = async () => {
+    await screen.findByRole('radio', { name: 'Fresh Game' });
+    await waitFor(() => expect((screen.getByRole('button', { name: /Plan upload/ }) as HTMLButtonElement).disabled).toBe(false));
+  };
+
+  it('derives the profile of a new world from its name, as a test game, and makes it when the upload runs', async () => {
+    const host = new MockGmppHost().reply('gmpp.upload.plan', F.uploadPlanUpload).on('gmpp.upload.run', () => ({ result: { ...clone(F.uploadResult), profileCreated: true, game: 'fresh-game' } }));
+    const { user } = upload(host, fresh);
+    await readyFresh();
+    expect(screen.getByText(/A game profile "fresh-game" is made for Fresh Game when the upload runs, and a build record is kept/)).toBeTruthy();
+    expect((screen.getByRole('radio', { name: 'Test game' }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole('radio', { name: 'Reference game' }));
+    await user.click(screen.getByRole('button', { name: /Plan upload/ }));
+    await user.click(await screen.findByRole('button', { name: 'Run upload' }));
+    await screen.findByText(/The game profile of fresh-game was created/);
+    expect(host.callsOf('gmpp.upload.plan')[0].game).toBe('fresh-game');
+    expect(host.callsOf('gmpp.upload.run')[0]).toMatchObject({ game: 'fresh-game', role: 'reference', record: true, session: 's9' });
+  });
+
+  it('uses the project\'s profile for the world silently, with its own role', async () => {
+    const host = new MockGmppHost().reply('gmpp.upload.plan', F.uploadPlanUpload);
+    upload(host);
+    await planReady();
+    expect(screen.getByText(/The game profile "tg" of this project is used/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('keeps the id, name and minc file under Advanced, and checks a changed id', async () => {
+    const host = new MockGmppHost().reply('gmpp.upload.plan', F.uploadPlanUpload);
+    const { user } = upload(host, fresh);
+    await readyFresh();
+    const adv = document.querySelector('details.wpg-adv') as HTMLDetailsElement;
+    expect(adv.open).toBe(false);
+    expect(within(adv).getByText('Advanced')).toBeTruthy();
+    await user.click(within(adv).getByText('Advanced'));
+    const id = screen.getByLabelText('Game id');
+    await user.clear(id);
     await user.type(id, 'bad id!');
     expect(screen.getByText(/A game id uses letters, digits/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Plan/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Plan upload/ }) as HTMLButtonElement).disabled).toBe(true);
     await user.clear(id);
-    await user.type(id, 'fresh');
-    await user.click(screen.getByRole('radio', { name: 'reference' }));
-    await user.click(screen.getByRole('button', { name: /Plan/ }));
-    await user.click(await screen.findByRole('button', { name: 'Run upload' }));
-    await screen.findByText(/The game profile of fresh was created/);
-    expect(host.callsOf('gmpp.upload.plan')[0].game).toBe('fresh');
-    expect(host.callsOf('gmpp.upload.run')[0]).toMatchObject({ game: 'fresh', role: 'reference', record: true });
+    await user.type(id, 'mine');
+    await user.type(screen.getByLabelText('Minc file'), 'made.minc');
+    await user.click(screen.getByRole('button', { name: /Plan upload/ }));
+    await screen.findByRole('region', { name: 'The plan' });
+    expect(host.callsOf('gmpp.upload.plan')[0]).toMatchObject({ game: 'mine', mincPath: 'made.minc' });
   });
 
-  it('can leave the profile and the build record out', async () => {
-    const host = new MockGmppHost().reply('gmpp.games.list', { games: [] }).reply('gmpp.upload.plan', F.uploadPlanUpload).on('gmpp.upload.run', () => ({ result: F.uploadResult }));
-    const { user } = upload(host);
-    await screen.findByText(/No game profile yet/);
-    await user.click(screen.getByRole('checkbox', { name: /Create the game profile/ }));
-    await user.click(screen.getByRole('button', { name: /Plan/ }));
-    await user.click(await screen.findByRole('button', { name: 'Run upload' }));
-    await waitFor(() => expect(host.callsOf('gmpp.upload.run')).toHaveLength(1));
-    expect(host.callsOf('gmpp.upload.run')[0].game).toBeUndefined();
-  });
-
-  it('saves an edited profile through the host, keeping the fields it does not show', async () => {
-    const host = new MockGmppHost().on('gmpp.games.save', (p) => ({ game: p.game }));
-    const { user } = upload(host);
-    await screen.findByRole('option', { name: 'tg' });
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Test game');
-    await user.click(screen.getByRole('button', { name: 'Save the profile' }));
-    await screen.findByText('Saved the profile of tg.');
-    expect(host.callsOf('gmpp.games.save')[0].game).toMatchObject({ id: 'tg', name: 'Test game', anchor: '#1', lastBuild: F.game.lastBuild, bindings: { path: 'created.minc', fingerprint: F.game.bindings!.fingerprint } });
-    expect(JSON.stringify(host.calls)).not.toMatch(/password/);
-  });
-
-  it('shows an error loading profiles and still lets a new game be made', async () => {
+  it('shows an error loading profiles and still sends to a new profile', async () => {
     const host = new MockGmppHost().fail('gmpp.games.list', 'gmpp', 'the store is damaged');
     upload(host);
     await screen.findByText('the store is damaged');
-    expect(screen.getByRole('option', { name: 'A new game...' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'tg' })).toBeTruthy();
   });
 });
 
@@ -169,15 +187,15 @@ describe('the Upload dialog: Run', () => {
       return { result: F.uploadResult };
     });
     expect(host.callsOf('gmpp.upload.run')).toHaveLength(0);
-    expect(screen.getByText(/0 objects will be created and 8 commands sent to Space/)).toBeTruthy();
+    expect(screen.getByText(/0 objects will be created and 8 commands sent to tg/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Run upload' }));
     await waitFor(() => expect(document.body.textContent).toContain('upload 2 of 5'));
-    expect((screen.getByRole('textbox', { name: 'Game id' }) as HTMLInputElement).closest('fieldset')!.disabled).toBe(true);
+    expect((screen.getByRole('radio', { name: 'tg' }) as HTMLInputElement).disabled).toBe(true);
     await act(async () => finish());
     await screen.findByText(/The upload is done: \d+ commands in \d+ captures./);
     expect(screen.getByRole('table', { name: 'Steps' })).toBeTruthy();
     expect(screen.getByText(/Build record 1 for tg/)).toBeTruthy();
-    expect(host.callsOf('gmpp.upload.run')[0]).toMatchObject({ planId: F.uploadPlanUpload.planId, game: 'tg' });
+    expect(host.callsOf('gmpp.upload.run')[0]).toMatchObject({ planId: F.uploadPlanUpload.planId, game: 'tg', session: 's1' });
   });
 
   it('cancels, and Resume sends the partial result back so finished steps are not sent again', async () => {
@@ -251,7 +269,7 @@ describe('the Upload dialog: Run', () => {
     expect(screen.getByRole('list', { name: 'Verify counts' }).textContent).toMatch(/equal 7.*transformed 1.*differs 1/);
     expect(screen.getByText(/Changed in a way the game is known to change \(1\)/)).toBeTruthy();
     expect(screen.getByText('The game has').nextElementSibling!.textContent).toBe('two');
-    expect(host.callsOf('gmpp.upload.verify')[0]).toMatchObject({ game: 'tg', build: F.uploadResult.build!.id });
+    expect(host.callsOf('gmpp.upload.verify')[0]).toMatchObject({ game: 'tg', session: 's1', build: F.uploadResult.build!.id });
   });
 
   it('says the game holds what was sent when it does', async () => {

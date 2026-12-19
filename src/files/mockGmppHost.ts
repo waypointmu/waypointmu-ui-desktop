@@ -61,6 +61,18 @@ export class MockGmppHost {
     return this.on(method, () => data);
   }
 
+  /**
+   * The game connections the mock player has open (and which is in front), for gmpp.session.list and, for the one
+   * in front, gmpp.session.current. Without a call the host has none.
+   */
+  sessions(list: { id: string; name: string; host?: string; port?: number; state?: string; account?: string; worldId?: string }[], front?: string): this {
+    const all = list.map((s) => ({ state: 'connected', ...s }));
+    const cur = all.find((s) => s.id === (front ?? all[0]?.id)) ?? null;
+    this.on('gmpp.session.list', () => ({ sessions: all, current: cur?.id ?? null }));
+    this.on('gmpp.session.current', () => ({ session: cur }));
+    return this;
+  }
+
   /** Makes a method fail with this code. */
   fail(method: string, code: string, message: string): this {
     return this.on(method, () => {

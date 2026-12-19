@@ -14,6 +14,8 @@ export interface GmppEnv {
   root: string;
   /** the project folder, root-relative ("" or "." is the root) */
   dir: string;
+  /** the app's way to open a world (the Worlds dialog), for "Open a world..." */
+  connect?: () => void;
 }
 
 const Ctx = createContext<GmppEnv | null>(null);

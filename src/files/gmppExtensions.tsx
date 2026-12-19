@@ -62,7 +62,7 @@ export function gmppExtensions({ bridge, root, avail, connect }: GmppExtensionIn
     return ref;
   };
 
-  const Panel = (p: WorkspaceProps) => <GmppWorkspace {...p} bridge={bridge} root={root} />;
+  const Panel = (p: WorkspaceProps) => <GmppWorkspace {...p} bridge={bridge} root={root} connect={connect} />;
 
   return {
     mushLanguage: makeMushLanguage(gmppHighlightHost(bridge), async (path) => {

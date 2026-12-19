@@ -5,6 +5,7 @@ import type { WorkbenchHost } from '@common/files';
 import type { GmppBridge } from '../../gmppBridge';
 import type { GmppGameProfile, GmppRootCandidate } from '../../gmppTypes';
 import type { WbState, WorkbenchStore } from './store';
+import type { GameBinding } from '../binding';
 
 /** Where the output viewer should show: the lines made from the cursor's source line. */
 export interface SyncTarget {
@@ -23,6 +24,10 @@ export interface Prefs {
 }
 
 export interface WbContext {
+  /** the game connection this project is bound to, and the open ones it can be moved to */
+  binding: GameBinding;
+  /** opens a world (the Worlds dialog) */
+  connect?: () => void;
   store: WorkbenchStore;
   state: WbState;
   host: WorkbenchHost;

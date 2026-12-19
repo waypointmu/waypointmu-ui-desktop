@@ -23,23 +23,109 @@ export const STATE_MARK: Record<string, { mark: string; text: string }> = {
 };
 export const stateOf = (s: string): { mark: string; text: string } => STATE_MARK[s] ?? { mark: '?', text: s };
 
+/** Every file of the tree once, with how many times it is included (the first edge is kept for its state). */
+export function uniqueFiles(root: GmppIncludeNode): { node: GmppIncludeNode; times: number }[] {
+  const by = new Map<string, { node: GmppIncludeNode; times: number }>();
+  const walk = (n: GmppIncludeNode): void => {
+    const k = n.path || n.name;
+    const have = by.get(k);
+    if (have) have.times++;
+    else by.set(k, { node: n, times: 1 });
+    n.children.forEach(walk);
+  };
+  walk(root);
+  return [...by.values()];
+}
+
+/** The tooltip for a row: the full path, and why it is dimmed or marked. */
+const tip = (n: GmppIncludeNode, times = 1): string =>
+  [n.path || n.name, n.state === 'off' ? 'Not read: the #include stands in a branch a condition leaves out' : n.state !== 'ok' ? stateOf(n.state).text : '', times > 1 ? `included ${times} times` : ''].filter(Boolean).join(' - ');
+
 export function IncludePane() {
   const w = useWb();
   const tree = w.state.tree;
+  const [mode, setMode] = useState<'order' | 'folder'>('order');
+  const [q, setQ] = useState('');
   if (w.state.error && !tree) return <p role="alert" className="wpp-note">{shown(words(w.state.error))}</p>;
   if (!tree) return <p role="status" className="wpp-note">Reading the includes...</p>;
   const t = tree;
+  const problems = t.missing + t.ambiguous + t.cycles + t.outside;
+  const needle = q.trim().toLowerCase();
+  const files = uniqueFiles(t.node);
+  const found = needle ? files.filter((f) => (f.node.path || f.node.name).toLowerCase().includes(needle)) : [];
+  const folders = new Map<string, typeof files>();
+  for (const f of files) {
+    const p = f.node.path || f.node.name;
+    const d = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.';
+    folders.set(d, [...(folders.get(d) ?? []), f]);
+  }
   return (
     <div className="wbi">
-      <h3>Includes</h3>
-      <p className="wpp-note" aria-label="Include counts">
-        {t.files} files, {t.missing} missing, {t.ambiguous} ambiguous, {t.cycles} cycles, {t.off} switched off, {t.outside} outside
-      </p>
-      <ul className="wpp-tree" aria-label="Include tree">
-        <Node n={t.node} key="root" top />
-      </ul>
-      <p className="wpp-note">Main file: {shown(t.node.name)}</p>
+      <div className="wbi-head">
+        <strong className="wbi-proj" title={w.dir}>{shown(w.dir === '.' || w.dir === '' ? 'Project' : w.dir.slice(w.dir.lastIndexOf('/') + 1))}</strong>
+        <span className="wbi-main" title={`Main file: ${t.node.name}`}>{shown(t.node.name)}</span>
+      </div>
+      {/* the sentence is for screen readers and the tooltip; the chips are what is seen */}
+      <p className="wbi-sr" aria-label="Include counts">{t.files} files, {t.missing} missing, {t.ambiguous} ambiguous, {t.cycles} cycles, {t.off} switched off, {t.outside} outside</p>
+      <div className="wbi-chips" aria-hidden="true" title={`${t.files} files, ${t.missing} missing, ${t.ambiguous} ambiguous, ${t.cycles} cycles, ${t.off} switched off, ${t.outside} outside`}>
+        <span className="wbi-chip">{t.files} files</span>
+        <span className={`wbi-chip${problems ? ' warn' : ''}`}>{problems} problems</span>
+        {t.off > 0 && <span className="wbi-chip">{t.off} off</span>}
+      </div>
+      <div className="wbi-tools">
+        <input type="search" aria-label="Filter project files" placeholder="Filter files" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div role="group" aria-label="Show the files" className="wbi-seg">
+          <button type="button" aria-pressed={mode === 'order'} onClick={() => setMode('order')}>In include order</button>
+          <button type="button" aria-pressed={mode === 'folder'} onClick={() => setMode('folder')}>By folder</button>
+        </div>
+      </div>
+      {needle ? (
+        <ul className="wpp-tree wbi-flat" aria-label="Matching files">
+          {found.map((f) => <FileRow key={f.node.path || f.node.name} f={f} />)}
+          {found.length === 0 && <li className="wpp-note">No file matches.</li>}
+        </ul>
+      ) : mode === 'folder' ? (
+        <div className="wbi-folders" aria-label="Files by folder">
+          {[...folders.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([d, list]) => (
+            <details key={d} open className="wbi-folder">
+              <summary title={d}>{shown(d === '.' ? 'project folder' : d)} <span className="wbi-n">{list.length}</span></summary>
+              <ul className="wpp-tree wbi-flat">
+                {list.map((f) => <FileRow key={f.node.path || f.node.name} f={f} base />)}
+              </ul>
+            </details>
+          ))}
+        </div>
+      ) : (
+        <ul className="wpp-tree" aria-label="Include tree">
+          <Node n={t.node} key="root" top />
+        </ul>
+      )}
     </div>
+  );
+}
+
+/** A file of the project as one row: quiet unless something is notable. */
+function FileRow({ f, base }: { f: { node: GmppIncludeNode; times: number }; base?: boolean }) {
+  const w = useWb();
+  const { node: n, times } = f;
+  const st = stateOf(n.state);
+  const name = base ? (n.path || n.name).slice((n.path || n.name).lastIndexOf('/') + 1) : n.path || n.name;
+  return (
+    <li className={`wbi-node wbi-${n.state}`}>
+      <button
+        type="button"
+        className={`wpp-row wpp-inc-${n.state}`}
+        title={tip(n, times)}
+        aria-label={`${n.path || n.name}: ${st.text}`}
+        aria-current={w.host.openPath !== null && n.path === w.host.openPath ? 'true' : undefined}
+        onClick={() => (n.state === 'ok' || n.state === 'cycle' || n.state === 'ambiguous' ? w.openFile(n.path || n.name) : n.from?.file && w.openFile(n.from.file, n.from.line))}
+      >
+        <span className="wbi-mark" aria-hidden="true">{st.mark}</span>
+        <span className="wpp-name">{shown(name)}</span>
+        {n.state !== 'ok' && <span className="wpp-mark">{st.text}</span>}
+        {times > 1 && <span className="wpp-mark">x{times}</span>}
+      </button>
+    </li>
   );
 }
 
@@ -94,15 +180,13 @@ function Node({ n, top }: { n: GmppIncludeNode; top?: boolean }): ReactNode {
       else setMsg(sayError(e));
     }
   };
-  const off = n.state === 'off';
   return (
     <li className={`wbi-node wbi-${n.state}`}>
-      <button type="button" className={`wpp-row wpp-inc-${n.state}`} aria-current={top ? undefined : undefined} aria-label={`${n.name}: ${st.text}${n.repeated ? ', repeated' : ''}`} onClick={open}>
+      <button type="button" className={`wpp-row wpp-inc-${n.state}`} title={tip(n)} aria-label={`${n.name}: ${st.text}${n.repeated ? ', repeated' : ''}`} onClick={open}>
         <span className="wbi-mark" aria-hidden="true">{st.mark}</span>
         <span className="wpp-name">{shown(n.name)}</span>
-        {!top && <span className="wpp-mark">{st.text}{n.repeated ? ', repeated' : ''}</span>}
+        {!top && (n.state !== 'ok' || n.repeated) && <span className="wpp-mark">{n.state !== 'ok' ? st.text : ''}{n.repeated ? (n.state !== 'ok' ? ', again' : 'again') : ''}</span>}
       </button>
-      {off && <p className="wpp-note wbi-why">Not read: the #include stands in a branch a condition leaves out.</p>}
       {(missing || n.state === 'ambiguous') && (
         <div className="wbi-info">
           {missing && n.tried && n.tried.length > 0 && <p className="wpp-note">Looked in: {n.tried.map(shown).join(', ')}</p>}

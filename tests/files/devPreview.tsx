@@ -31,7 +31,12 @@ if (scratch) Object.assign(files, scratch);
 const bridge = new MockDiskBridge({ roots: { home: { path: '/Users/me/work', files } }, policy: { mode: 'os', ...(q.get('trash') ? { trash: 'app' } : {}) } as never });
 const { host } = workbenchHost();
 host.on('gmpp.upload.plan', () => ({ planId: 'p1', compiled: { commands: 7, creates: 0 }, schedule: { stage: 'full', steps: [], problems: [], creates: [{ Decl: { Name: 'SHIP_OBJ', ObjName: 'Ship Registry', Type: 'thing' }, Action: 'create' }], decls: [], commands: 7, captures: 2 } }));
-if (q.get('nogame')) host.reply('gmpp.session.current', { session: null });
+// the open games: ?games=two (default one), ?games=none, ?games=disconnected (one up, one connecting)
+const games = q.get('games') ?? (q.get('nogame') ? 'none' : 'two');
+if (games === 'none') host.sessions([]);
+else if (games === 'one') host.sessions([{ id: 's1', name: 'Space', host: 'localhost', port: 4201, account: 'TASpace' }]);
+else if (games === 'unnamed') host.sessions([{ id: 's1', name: 'unnamed1', host: 'localhost', port: 4201, account: 'Wizard' }]);
+else host.sessions([{ id: 's1', name: 'Space', host: 'localhost', port: 4201, account: 'TASpace' }, { id: 's2', name: 'Dungeon', host: 'dungeon.example', port: 4300, account: 'Hero' }, ...(games === 'disconnected' ? [{ id: 's3', name: 'Old Realm', host: 'old.example', port: 4000, state: 'connecting' }] : [])], 's2');
 // closing the File Manager shows a stand-in for the game; opening it again must find the manager where it was left
 function Preview() {
   const [open, setOpen] = useState(true);

@@ -59,20 +59,26 @@ describe('Upload is never silent', () => {
     expect((await screen.findByRole('dialog', { name: 'Upload' })).textContent).toContain('no live game connection');
   });
 
-  it('says that the game is not connected yet', async () => {
+  it('lists a game that is still connecting as disabled, with the reason', async () => {
     const { host } = workbenchHost();
-    host.reply('gmpp.session.current', { session: { id: 's', name: 'Space', state: 'connecting' } });
+    host.sessions([{ id: 's', name: 'Space', state: 'connecting', host: 'space.example', port: 4201 }]);
     await openFile(host);
     await userEvent.click(await screen.findByRole('button', { name: 'Upload...' }));
-    expect((await screen.findByRole('dialog', { name: 'Upload' })).textContent).toContain('Space is not connected yet');
+    const dlg = await screen.findByRole('dialog', { name: 'Upload to a game' });
+    const radio = (await within(dlg).findByRole('radio', { name: 'Space' })) as HTMLInputElement;
+    expect(radio.disabled).toBe(true);
+    expect(dlg.textContent).toContain('still connecting');
+    expect(within(dlg).getByRole('alert').textContent).toContain('None of the open games is connected yet');
   });
 
-  it('shows what it found when the question fails', async () => {
+  it('shows what it found when the list of open games cannot be had', async () => {
     const { host } = workbenchHost();
     await openFile(host);
+    host.fail('gmpp.session.list', 'io', 'the engine is busy');
     host.fail('gmpp.session.current', 'io', 'the engine is busy');
     await userEvent.click(await screen.findByRole('button', { name: 'Upload...' }));
-    expect((await screen.findByRole('dialog', { name: 'Upload' })).textContent).toContain('the engine is busy');
+    const dlg = await screen.findByRole('dialog', { name: 'Upload to a game' });
+    expect((await within(dlg).findByRole('alert')).textContent).toContain('the engine is busy');
   });
 
   it('opens the upload with the plan summary: the target game, accounts, commands and size', async () => {
@@ -81,7 +87,9 @@ describe('Upload is never silent', () => {
     await openFile(host);
     await userEvent.click(await screen.findByRole('button', { name: 'Upload...' }));
     const dlg = await screen.findByRole('dialog', { name: 'Upload to a game' });
-    await userEvent.click(await within(dlg).findByRole('button', { name: /Plan the upload/ }));
+    await within(dlg).findByRole('radio', { name: 'Space' });
+    await waitFor(() => expect((within(dlg).getByRole('button', { name: 'Plan upload' }) as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Plan upload' }));
     const sum = await within(dlg).findByLabelText('Upload summary');
     expect(sum.textContent).toContain('Space');
     expect(sum.textContent).toContain('Commands');

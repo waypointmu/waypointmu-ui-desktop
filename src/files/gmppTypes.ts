@@ -199,12 +199,24 @@ export interface GmppSession {
   host?: string;
   port?: number;
   state: string;
+  /** the world the session was opened from, when it has one */
+  worldId?: string;
+  /** the account in use on the connection (the identity probe's answer), once known */
+  account?: string;
+  identityError?: string;
   /** not in the contract today: api.Identity.Dbref */
   dbref?: string;
   /** not in the contract today: api.Pace.Exempt */
   exempt?: boolean;
   /** not in the contract today: api.Identity.CanExamine */
   canExamine?: boolean;
+}
+
+/** gmpp.session.list: every game connection the app holds, and the id of the one in front. */
+export interface GmppSessionList {
+  sessions: GmppSession[];
+  /** the session in front (null: none) */
+  current: string | null;
 }
 
 // ---- long calls

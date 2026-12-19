@@ -20,7 +20,7 @@ export function place(anchor: { left: number; right: number; top: number; bottom
   return { left, top };
 }
 
-export function Popover({ label, button, children, buttonLabel, role, selected }: { label: string; button: ReactNode; buttonLabel?: string; children: ReactNode; /** the trigger's role: a tab among tabs */ role?: 'tab'; selected?: boolean }) {
+export function Popover({ label, button, children, buttonLabel, role, selected, className }: { label: string; button: ReactNode; buttonLabel?: string; children: ReactNode; /** the trigger's role: a tab among tabs */ role?: 'tab'; selected?: boolean; /** classes of the trigger */ className?: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -51,7 +51,7 @@ export function Popover({ label, button, children, buttonLabel, role, selected }
   };
   return (
     <>
-      <button ref={trigger} type="button" role={role} aria-selected={role === 'tab' ? !!selected : undefined} tabIndex={role === 'tab' && !selected ? -1 : undefined} aria-label={buttonLabel ?? label} title={buttonLabel ?? label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={className} role={role} aria-selected={role === 'tab' ? !!selected : undefined} tabIndex={role === 'tab' && !selected ? -1 : undefined} aria-label={buttonLabel ?? label} title={buttonLabel ?? label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
         {button}
       </button>
       {open &&

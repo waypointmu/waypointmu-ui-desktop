@@ -95,8 +95,10 @@ describe('a folder that is a project', () => {
     await waitFor(() => expect(document.querySelector('.wpf-find-error')).not.toBeNull(), { timeout: 3000 });
     expect(document.querySelector('.wpf-find')!.getAttribute('title')).toBe('bad thing in main.mush');
     expect(g.callsOf('gmpp.updateFile')[0]).toMatchObject({ root: 'r', dir: 'proj', name: 'main.mush', text: MUSH });
-    for (const label of ['Expand', 'Collapse', 'Format']) expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Expand' }));
+    // the format actions are items of the editor's actions menu
+    await userEvent.click(screen.getByRole('button', { name: 'Editor actions' }));
+    for (const label of ['Expand', 'Collapse', 'Format']) expect(await screen.findByRole('menuitem', { name: label })).toBeTruthy();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Expand' }));
     const view = EditorView.findFromDOM(dom)!;
     await waitFor(() => expect(view.state.doc.toString()).toBe(`EXPANDED ${MUSH}`));
     expect(screen.getByText(/1 line could not be read with certainty and was left as written/)).toBeTruthy();
@@ -107,8 +109,8 @@ describe('a folder that is a project', () => {
     await enter('proj');
     await userEvent.click(await rowOf('proj/script'));
     await userEvent.keyboard('{Enter}');
-    const select = (await screen.findByRole('combobox', { name: 'File type' })) as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe('mush'));
+    // the language is in the status bar
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Language: MUSH/ })).toBeTruthy());
   });
 
   it('puts "Start a project from a game..." in the folder menu', async () => {

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
-import { openFile, useCleanState } from './workbenchHelpers';
+import { openFile, openMore, useCleanState } from './workbenchHelpers';
 import { MODEL, workbenchHost } from './workbenchFixtures';
 
 useCleanState();
@@ -176,6 +176,7 @@ describe('keyboard', () => {
   it('the help popover lists the shortcuts and closes with Escape', async () => {
     const { host } = workbenchHost();
     await ready(host);
+    await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Help and shortcuts' }));
     const dlg = await screen.findByRole('dialog', { name: 'Workbench shortcuts' });
     const table = within(dlg).getByRole('table', { name: 'Shortcuts' });
@@ -190,7 +191,7 @@ describe('layout and accessibility', () => {
     const { host } = workbenchHost();
     await ready(host);
     expect(screen.getByRole('toolbar', { name: 'Workbench' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Defines' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Flags' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Preprocessed output' }).getAttribute('tabindex')).toBe('0');
     const tabs = within(screen.getByRole('tablist', { name: 'Workbench results' })).getAllByRole('tab');
     expect(tabs.length).toBeGreaterThanOrEqual(5);
@@ -317,8 +318,9 @@ describe('Go to Folder and the folder keys inside the workbench', () => {
     expect(host.callsOf('gmpp.output')).toHaveLength(builds);
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Go to Folder' }), { key: 'Escape' });
     await userEvent.click(screen.getByRole('tab', { name: 'Files' }));
-    expect(document.querySelector('button[aria-haspopup=dialog]')!.textContent).toContain('Go to');
-    await userEvent.click(document.querySelector('button[aria-haspopup=dialog]')!);
+    // Go to Folder is an item of the file list's More menu
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Go to Folder/ }));
     expect(await screen.findByRole('dialog', { name: 'Go to Folder' })).toBeTruthy();
   });
 

@@ -13,6 +13,9 @@ export function useCleanState(): void {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
+    // the app starts with the Workbench panel closed and its Output in a tab; these tests look at the parts side by side
+    window.localStorage.setItem('wpmu.files.layout', JSON.stringify({ desktop: { files: true, results: true, output: true } }));
+    window.localStorage.setItem('wpmu.workbench.prefs', JSON.stringify({ outputMode: 'side' }));
   });
   afterEach(() => {
     cleanup();
@@ -35,7 +38,17 @@ export async function openFile(host: MockGmppHost, path = 'proj/space.mush', bri
   for (let i = 1; i <= parts.length; i++) await enter(parts.slice(0, i).join('/'));
   fireEvent.click(await rowOf(path));
   await act(async () => void fireEvent.keyDown(await rowOf(path), { key: 'Enter' }));
+  // the include tree is the sidebar's Project tab (the file list shows first)
+  const project = screen.queryByRole('tab', { name: 'Project' });
+  if (project) await act(async () => void fireEvent.click(project));
 }
+
+/** The Workbench bar's "..." popover (Game, Dry run, Save to project, Help) and the Define Manager dialog. */
+export const openMore = async (): Promise<void> => void (await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'More Workbench actions' }))));
+export const openManager = async (): Promise<HTMLElement> => {
+  await act(async () => void fireEvent.click(await screen.findByRole('button', { name: /^Define Manager/ })));
+  return screen.findByRole('dialog', { name: 'Define Manager' });
+};
 
 export const tab = (name: string | RegExp) => screen.findByRole('tab', { name });
 export const tick = (ms = 30) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));

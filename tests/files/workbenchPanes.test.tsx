@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
 import type { MockWorkbenchModel } from '../../src/files/mockWorkbench';
 import { FileManagerScreen } from '../../src/files/FileManagerScreen';
-import { disk, openFile, rowOf, enter, useCleanState } from './workbenchHelpers';
+import { disk, openFile, openMore, openManager, rowOf, enter, useCleanState } from './workbenchHelpers';
 import { MODEL, PROJECT_FILES, workbenchHost } from './workbenchFixtures';
 import outputBase from '../fixtures/workbench/output.base.json';
 
@@ -346,6 +346,7 @@ describe('the results tabs (registered with registerWorkspaceTab)', () => {
   it('the toolbar\'s Dry run button shows the tab', async () => {
     const { host } = workbenchHost();
     await ready(host);
+    await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Dry run' }));
     expect(screen.getByRole('tab', { name: 'Dry run', selected: true })).toBeTruthy();
     await waitFor(() => expect(host.callsOf('gmpp.dryrun').length).toBeGreaterThan(0));
@@ -360,6 +361,7 @@ describe('Upload', () => {
     await ready(host);
     await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
     await waitFor(() => expect(statusText()).toContain('Defines: INSTALL'));
+    await openMore();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Game' }), 'test');
     await userEvent.click(screen.getByRole('button', { name: 'Upload...' }));
     const dlg = await screen.findByRole('dialog', { name: 'Upload to a game' });
@@ -384,6 +386,7 @@ describe('Save to project: config plan, preview, save, conflict', () => {
     await ready(host);
     await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
     await waitFor(() => expect(statusText()).toContain('Defines: INSTALL'));
+    await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Save to project' }));
     const dlg = await screen.findByRole('dialog', { name: 'Save to gmpp-project.json' });
     const diff = within(dlg).getByLabelText('Changes to the project file');
@@ -406,6 +409,7 @@ describe('Save to project: config plan, preview, save, conflict', () => {
     await ready(host);
     await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
     await waitFor(() => expect(statusText()).toContain('Defines: INSTALL'));
+    await openMore();
     await userEvent.click(screen.getByRole('button', { name: 'Save to project' }));
     const dlg = await screen.findByRole('dialog', { name: 'Save to gmpp-project.json' });
     wb.touchFile('{"roots":["space.mush"],"include":["inc"]}\n');
@@ -460,6 +464,7 @@ describe('a folder with no gmpp-project.json', () => {
     wb.file.text = '';
     window.localStorage.setItem('wpmu.workbench.main:r:solo', '"main.mush"');
     await openFile(host, 'solo/main.mush', disk(solo));
+    await openMore();
     await userEvent.click(await screen.findByRole('button', { name: 'Create gmpp-project.json' }));
     const dlg = await screen.findByRole('dialog', { name: 'Create gmpp-project.json' });
     expect(dlg.textContent).toContain('(does not exist yet)');
@@ -476,8 +481,11 @@ describe('the read-only policy', () => {
     const ro = disk(PROJECT_FILES, { policy: { mode: 'os', readOnly: true } });
     await ready(host, 'proj/space.mush', ro);
     for (const n of ['INSTALL', 'NO_CHANGES']) expect((await screen.findByRole('switch', { name: n }) as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByRole('textbox', { name: 'Add -D NAME[=value]' }) as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByRole('combobox', { name: 'Preset' }) as HTMLSelectElement).disabled).toBe(true);
+    const mgr = await openManager();
+    expect((within(mgr).getByRole('textbox', { name: 'New define' }) as HTMLInputElement).disabled).toBe(true);
+    expect((within(mgr).getByRole('combobox', { name: 'Preset' }) as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.keyDown(mgr, { key: 'Escape' });
+    await openMore();
     expect(screen.queryByRole('button', { name: 'Save to project' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Create from/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Extract from/ })).toBeNull();

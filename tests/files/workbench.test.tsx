@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { FileManagerScreen } from '../../src/files/FileManagerScreen';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
-import { disk, openFile, rowOf, enter, useCleanState } from './workbenchHelpers';
+import { disk, openFile, openMore, openManager, rowOf, enter, useCleanState } from './workbenchHelpers';
 import { MODEL, PROJECT_FILES, workbenchHost } from './workbenchFixtures';
 
 useCleanState();
@@ -54,8 +54,12 @@ describe('the toolbar: defines', () => {
     await toolbar();
     for (const n of ['INSTALL', 'WITH_EXISTING', 'NO_CHANGES']) expect((await sw(n)).checked).toBe(false);
     expect(screen.queryByRole('switch', { name: '__SPACE_MINC__' })).toBeNull();
-    const preset = screen.getByRole('combobox', { name: 'Preset' });
-    expect(within(preset).getAllByRole('option').map((o) => o.textContent)).toEqual(['No preset', 'install - first run', 'full']);
+    // the presets are in the Define Manager, the game behind the bar's "..."
+    const dlg = await openManager();
+    const preset = within(dlg).getByRole('combobox', { name: 'Preset' });
+    expect(within(preset).getAllByRole('option').map((o) => o.textContent)).toEqual(['No preset', 'install', 'full']);
+    fireEvent.keyDown(dlg, { key: 'Escape' });
+    await openMore();
     expect(await screen.findByRole('combobox', { name: 'Game' })).toBeTruthy();
   });
 
@@ -84,12 +88,14 @@ describe('the toolbar: defines', () => {
     const { host, wb } = workbenchHost();
     await openFile(host);
     await toolbar();
-    const box = screen.getByRole('textbox', { name: 'Add -D NAME[=value]' });
+    const dlg = await openManager();
+    const box = within(dlg).getByRole('textbox', { name: 'New define' });
     await userEvent.type(box, '-D MARK=7{Enter}');
     await waitFor(() => expect(wb.options.defines).toEqual(['MARK=7']));
-    expect((await sw('MARK')).checked).toBe(true);
+    expect(((await within(dlg).findAllByRole('switch', { name: 'MARK' }))[0] as HTMLInputElement).checked).toBe(true);
+    // what is not a name cannot be added
     await userEvent.type(box, '9bad{Enter}');
-    expect((await screen.findByRole('alert')).textContent).toContain('is not NAME or NAME=value');
+    expect((within(dlg).getByRole('button', { name: 'Add define' }) as HTMLButtonElement).disabled).toBe(true);
     expect(host.callsOf('gmpp.options.set')).toHaveLength(1);
   });
 
@@ -97,10 +103,11 @@ describe('the toolbar: defines', () => {
     const { host, wb } = workbenchHost();
     await openFile(host);
     await toolbar();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Preset' }), 'install');
+    const dlg = await openManager();
+    await userEvent.selectOptions(within(dlg).getByRole('combobox', { name: 'Preset' }), 'install');
     await waitFor(() => expect(wb.options.activePreset).toBe('install'));
     expect(host.callsOf('gmpp.options.set')[0]).toMatchObject({ patch: { activePreset: 'install' } });
-    await waitFor(() => expect((screen.getByRole('switch', { name: 'INSTALL' }) as HTMLInputElement).checked).toBe(true));
+    await waitFor(() => expect((screen.getAllByRole('switch', { name: 'INSTALL' }) as HTMLInputElement[]).every((x) => x.checked)).toBe(true));
   });
 
   it('a slow answer to an earlier switch never overwrites a later one (stale responses are dropped)', async () => {

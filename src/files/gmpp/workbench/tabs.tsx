@@ -183,7 +183,7 @@ export function DefinesTab() {
           <input type="checkbox" checked={prefs.overrides} disabled={w.readOnly} onChange={(e) => setPrefs({ overrides: e.target.checked })} /> Allow overrides
         </label>
       </div>
-      {r.summary && <p className="wpp-note">{shown(r.summary)}</p>}
+      <p className="wpp-note">This is the report. To switch, edit or add defines, use the <button type="button" className="um-link" onClick={w.openDefines}>Define Manager</button>.</p>
       <h4>Defined ({defined.length})</h4>
       <table className="wbd-table" aria-label="Defines">
         <thead>

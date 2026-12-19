@@ -14,6 +14,7 @@ import { GmppEnvProvider, sayError } from '../shared';
 import type { WorkspaceTabContext } from '../GmppWorkspace';
 import { UploadDialog } from '../UploadDialog';
 import { ConfigPlanDialog } from './ConfigPlanDialog';
+import { DefineManager } from './DefineManager';
 import { useWb, WbProvider, type Prefs, type SyncTarget, type WbContext } from './context';
 import { Help } from './Help';
 import { IncludePane } from './IncludePane';
@@ -23,11 +24,10 @@ import { StatusBar } from './StatusBar';
 import { claimFindings } from './claims';
 import { absOf, dirPrefix, offList, relTo, slash, WorkbenchStore, type WbState } from './store';
 import { mainKey, PREFS_KEY, read, recentKey, write } from './storage';
-import { Toolbar } from './Toolbar';
 import './tabs';
 import './workbench.css';
 
-const DEFAULT_PREFS: Prefs = { sync: true, outputMode: 'side', overrides: false };
+const DEFAULT_PREFS: Prefs = { sync: true, outputMode: 'tab', overrides: false };
 
 const isMushPath = (p: string): boolean => /\.(mush|minc|umpp)$/i.test(p) || !/\.[^/]+$/.test(p.slice(p.lastIndexOf('/') + 1));
 
@@ -88,6 +88,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
   wantRef.current = { guesses: false, check: tab === 'dryrun', dry: tab === 'dryrun' };
   const [toggle, setToggle] = useState(0);
   const [help, setHelp] = useState(false);
+  const [defs, setDefs] = useState(false);
+  const [panelN, setPanelN] = useState(0);
   const [note, setNote] = useState('');
   const [uses, setUses] = useState<{ name: string; list: { file: string; line: number; kind: string }[] } | null>(null);
   const [lastUpload, setLastUpload] = useState<string | null>(null);
@@ -249,6 +251,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     canUpload: avail.live,
     saveProject: () => void openPlan(!hasProjectFile),
     openHelp: () => setHelp(true),
+    openDefines: () => setDefs(true),
+    openPanel: () => setPanelN((n) => n + 1),
     roots,
     recents,
     chooseMain,
@@ -370,24 +374,24 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
 
   if (!active) {
     return {
-      toolbar: wrap(<Chooser openPath={openPath} />),
+      toolbar: null,
       sidebar: { label: 'Project', content: wrap(<p className="wpp-note">Choose the file that starts the build. Its includes appear here.</p>) },
       output: null,
-      results: <p className="wpp-note">Choose a main file to see the build.</p>,
-      status: wrap(<div className="wbsb" role="status">No main file chosen for this folder</div>),
+      results: wrap(<Chooser openPath={openPath} />),
+      status: <span className="wpa-seg" role="status">No main file chosen</span>,
     };
   }
 
   return {
     toolbar: (
       <>
-        {wrap(<Toolbar />)}
         {note && (
           <p className="wbt-note" role="status">
             {shown(note)} <button type="button" onClick={() => setNote('')}>Dismiss</button>
           </p>
         )}
         {help && <Help onClose={() => setHelp(false)} />}
+        {defs && wrap(<DefineManager onClose={() => setDefs(false)} />)}
         {plan && (
           <ConfigPlanDialog
             plan={plan.plan}
@@ -412,18 +416,33 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     ),
     sidebar: { label: 'Project', content: wrap(<IncludePane />) },
     output: prefs.outputMode === 'side' ? wrap(<OutputPane />) : null,
-    results: wrap(<Results ctx={tabCtx} withProject={hasProjectFile} />),
+    results: wrap(<Results ctx={tabCtx} withProject={hasProjectFile} connection={connection} />),
     status: wrap(<StatusBar connection={connection} />),
     offLines: rel === null ? undefined : offList(state.off[rel]),
     findings,
     editor,
     toggleOutput: toggle,
+    openResults: panelN,
+    commands: [
+      { label: 'Open the Workbench', run: () => setPanelN((n) => n + 1) },
+      ...(
+        [['output', 'Output'], ['commands', 'Commands'], ['problems', 'Problems'], ['defines', 'Defines report'], ['include', 'Include list'], ['dryrun', 'Dry run']] as const
+      ).map(([id, name]) => ({ label: `Show ${name}`, run: () => (setTab(id), setPanelN((n) => n + 1)) })),
+      { label: 'Define Manager...', keys: 'Ctrl+Shift+D', run: () => setDefs(true) },
+      { label: 'Build again', keys: 'Ctrl+R', run: () => void store.refresh() },
+      ...(avail.live && !state.error ? [{ label: 'Upload to the game...', run: upload }] : []),
+      ...(!readOnly && hasProjectFile ? [{ label: 'Save defines to the project file...', run: () => void openPlan(false) }] : []),
+      { label: 'Workbench help and shortcuts', run: () => setHelp(true) },
+    ],
     // the project's options changed: the editor reads its highlighting again (project macros, off lines)
     syntaxKey: `${state.options?.options.generation ?? 0}|${state.summary?.generation ?? 0}`,
     onKeyDown: (e) => {
       const mod = e.metaKey || e.ctrlKey;
       const code = (e as unknown as { code?: string }).code;
-      if (mod && e.altKey && (e.key.toLowerCase() === 'o' || code === 'KeyO')) {
+      if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setDefs(true);
+      } else if (mod && e.altKey && (e.key.toLowerCase() === 'o' || code === 'KeyO')) {
         e.preventDefault();
         setToggle((n) => n + 1);
       } else if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r') {

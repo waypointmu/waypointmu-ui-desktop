@@ -113,10 +113,13 @@ describe('the screen', () => {
     expect(await screen.findByRole('dialog', { name: 'File Manager' })).toBeInTheDocument();
     expect(await screen.findByText(/proj/)).toBeInTheDocument();
     // the desktop's capabilities show their controls
-    expect(screen.getByRole('button', { name: 'Type a path' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Places' })).toBeInTheDocument();
+    // (they are items of the More menu, not buttons of the toolbar)
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(await screen.findByRole('menuitem', { name: /Type a path/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Bookmarks and recent folders/ })).toBeInTheDocument();
     // zip transfer is not a desktop capability yet
-    expect(screen.queryByRole('button', { name: 'Import / export' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Export all/ })).toBeNull();
+    await userEvent.keyboard('{Escape}');
     // open and save a file: it goes through the bridge
     await userEvent.click(screen.getByText('a.txt'));
     // the real CodeMirror editor: type by a transaction
@@ -132,7 +135,8 @@ describe('the screen', () => {
     await waitFor(async () => expect((await m.read('r', 'a.txt')).content).toBe('hello!'));
     expect(m.calls.some((c) => c.startsWith('write a.txt'))).toBe(true);
     // the path bar: with no "home" root, ~ is this root
-    await userEvent.click(screen.getByRole('button', { name: 'Type a path' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Type a path/ }));
     const box = screen.getByLabelText('Go to folder');
     await userEvent.clear(box);
     await userEvent.type(box, '~/elsewhere{enter}');
@@ -156,7 +160,8 @@ describe('the screen', () => {
     render(<FileManagerScreen bridge={make({ policy: { mode: 'os', readOnly: true } })} onClose={() => {}} />);
     await screen.findByText(/proj/);
     for (const name of ['New file', 'New folder', 'Rename', 'Delete', 'Move to trash']) expect(screen.queryByRole('button', { name })).toBeNull();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Type a path' })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'More' }));
+    expect(await screen.findByRole('menuitem', { name: /Type a path/ })).toBeInTheDocument();
   });
 
   it('says so, instead of crashing, in a build with no backend', async () => {
@@ -192,12 +197,15 @@ describe('the virtual trash', () => {
     const m = make({ policy: { mode: 'os', trash: 'app' } });
     render(<FileManagerScreen bridge={m} onClose={() => {}} />);
     await screen.findByText(/proj/);
-    expect(screen.getByRole('button', { name: 'Trash' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(await screen.findByRole('menuitem', { name: 'Show the Trash' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     await userEvent.pointer({ keys: '[MouseRight]', target: screen.getByText('a.txt') });
     await userEvent.click(await screen.findByRole('menuitem', { name: /Move to trash/ }));
     await userEvent.click((await screen.findAllByRole('button', { name: 'Move to trash' })).pop()!);
     await waitFor(() => expect(m.trashed).toEqual(['a.txt']));
-    await userEvent.click(screen.getByRole('button', { name: 'Trash' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Show the Trash' }));
     expect(await screen.findByText('a.txt')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
     await waitFor(async () => expect((await m.read('r', 'a.txt')).content).toBe('hello'));
@@ -222,7 +230,8 @@ describe('the virtual trash', () => {
     m.addOrphan('lost.txt', 'found');
     render(<FileManagerScreen bridge={m} onClose={() => {}} />);
     await screen.findByText(/proj/);
-    await userEvent.click(screen.getByRole('button', { name: 'Trash' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Show the Trash' }));
     await userEvent.click(await screen.findByRole('button', { name: /Restore to/ }));
     const box = await screen.findByLabelText('Path');
     await userEvent.clear(box);

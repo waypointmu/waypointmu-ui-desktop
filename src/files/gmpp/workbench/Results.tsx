@@ -7,8 +7,10 @@ import { GmppEnvProvider } from '../shared';
 import { workbenchTabs, type WorkspaceTabContext } from '../GmppWorkspace';
 import { useWb } from './context';
 import { OutputPane } from './OutputPane';
+import { Toolbar } from './Toolbar';
+import { DetailLine } from './StatusBar';
 
-export function Results({ ctx, withProject }: { ctx: WorkspaceTabContext; withProject: boolean }) {
+export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabContext; withProject: boolean; connection: string }) {
   const w = useWb();
   const tabs = workbenchTabs(withProject).filter((t) => t.id !== 'uses' || !!w.uses);
   const all: { id: string; title: string; body(): ReactNode }[] = tabs.map((t) => ({ id: t.id, title: t.title ? t.title(ctx) : t.label, body: () => t.render(ctx) }));
@@ -27,6 +29,7 @@ export function Results({ ctx, withProject }: { ctx: WorkspaceTabContext; withPr
   return (
     <GmppEnvProvider value={ctx.env}>
     <div className="wpg-pane wpp-results wbres" aria-label="Workbench results">
+      <Toolbar />
       <div className="wpp-tabs" role="tablist" aria-label="Workbench results" onKeyDown={onKey}>
         {all.map((t) => (
           <button
@@ -47,6 +50,7 @@ export function Results({ ctx, withProject }: { ctx: WorkspaceTabContext; withPr
       <div className="wpp-scroll wbres-body" role="tabpanel" id={`wbt-panel-${current.id}`} aria-labelledby={`wbt-tab-${current.id}`}>
         {current.body()}
       </div>
+      <DetailLine connection={connection} />
     </div>
     </GmppEnvProvider>
   );

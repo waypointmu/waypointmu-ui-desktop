@@ -47,6 +47,10 @@ export interface WbContext {
   /** the project file is to be written with the current options */
   saveProject(): void;
   openHelp(): void;
+  /** the Define Manager */
+  openDefines(): void;
+  /** open the Workbench panel (the status bar's counts) */
+  openPanel(): void;
   /** the main file chooser */
   roots: GmppRootCandidate[];
   recents: string[];

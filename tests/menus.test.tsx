@@ -39,6 +39,7 @@ describe('menus and tab menu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     await userEvent.click(screen.getByRole('menuitem', { name: /^Settings/ }));
     expect(useUi.getState().dialog).toBe('settings');
+    act(() => useUi.getState().openDialog(null)); // a dialog makes the page behind it inert: close it to use the menu again
     // Connection Settings is about the foreground tab
     await userEvent.click(screen.getByRole('menuitem', { name: 'File' }));
     await userEvent.click(screen.getByRole('menuitem', { name: /Connection Settings/ }));

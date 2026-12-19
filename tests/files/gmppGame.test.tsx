@@ -265,8 +265,8 @@ describe('the three-part view', () => {
     expect(within(card).getByRole('region', { name: 'As it was' }).textContent).toContain('base conf');
     const diff = within(card).getByRole('region', { name: 'What the game changed' });
     expect(diff.textContent).toContain('What the game changed: changed (+1 -1)');
-    expect(within(diff).getByLabelText('removed line').textContent).toBe('-base conf');
-    expect(within(diff).getByLabelText('added line').textContent).toBe('+remote conf');
+    expect(diff.querySelector('.wpg-del')!.textContent).toBe('-Removed: base conf'); // the sign is text, and there are words for a reader
+    expect(diff.querySelector('.wpg-add')!.textContent).toBe('+Added: remote conf');
     const ours = within(card).getByRole('region', { name: 'Your change' });
     expect(ours.textContent).toContain('Your change: edited');
     expect(ours.textContent).toContain('ours conf');

@@ -34,9 +34,10 @@ export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabCon
   };
   return (
     <GmppEnvProvider value={ctx.env}>
-    <div className="wpg-pane wpp-results wbres" aria-label="Workbench results">
+    <div role="group" className="wpg-pane wpp-results wbres" aria-label="Workbench results">
       <Toolbar />
       <div className="wbres-head">
+      {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- the tabs inside carry the focus (roving tabindex); this container only moves it with the arrow keys */}
       <div className="wpp-tabs" role="tablist" aria-label="Workbench results" onKeyDown={onKey}>
         {primary.map((t) => (
           <button
@@ -56,6 +57,7 @@ export function Results({ ctx, withProject, connection }: { ctx: WorkspaceTabCon
         {rest.length > 0 && (
           <Popover
             label="More views"
+            menu
             buttonLabel="More tabs"
             role="tab"
             selected={rest.some((t) => t.id === current.id)}

@@ -117,7 +117,7 @@ export function bpWhere(b: Breakpoint): string {
 function BreakpointList() {
   const { bps } = useDebug();
   return (
-    <div className="dt-bp-list" aria-label="Breakpoints">
+    <div role="group" className="dt-bp-list" aria-label="Breakpoints">
       <div className="dt-src-head">
         Breakpoints
         {bps.length > 0 && (
@@ -250,6 +250,7 @@ function SourceView() {
                     <option value="log">Logpoint</option>
                   </select>
                   <input
+                    // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens with focus on its safe or primary control on purpose; the dialog restores focus when it closes
                     autoFocus
                     value={edit.text}
                     placeholder={
@@ -359,7 +360,7 @@ function PausedView() {
       <div className="dt-src-head">
         Paused ({p.reason}) in {p.ctx}
       </div>
-      <div className="dt-stack" aria-label="Call stack">
+      <div role="group" className="dt-stack" aria-label="Call stack">
         {p.frames.map((fr) => (
           <button
             key={fr.index}
@@ -374,7 +375,7 @@ function PausedView() {
           </button>
         ))}
       </div>
-      <div className="dt-scopes" aria-label="Scopes">
+      <div role="group" className="dt-scopes" aria-label="Scopes">
         {scopes.map((s) => (
           <ObjectTree
             key={s.kind}

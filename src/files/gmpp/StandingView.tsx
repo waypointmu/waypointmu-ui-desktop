@@ -89,10 +89,12 @@ export function DiffLines({ unit }: { unit: GmppStandingUnit }) {
       {d.layoutOnly && <p className="wpg-dim">Only the layout differs.</p>}
       <div role="group" aria-label="Changed lines">
         {lines.map((l, i) => (
-          <div key={i} className={`wpg-line ${l.op === '+' ? 'wpg-add' : 'wpg-del'}`} aria-label={l.op === '+' ? 'added line' : 'removed line'}>
+          <div key={i} className={`wpg-line ${l.op === '+' ? 'wpg-add' : 'wpg-del'}`}>
+            {/* the sign is shown as text (colour is not the only carrier) and said as words: aria-label on a plain div is not spoken */}
             <span className="wpg-op" aria-hidden="true">
               {l.op}
             </span>
+            <span className="sr-only">{l.op === '+' ? 'Added: ' : 'Removed: '}</span>
             <span className="wpg-linetext">{clip(l.text)}</span>
           </div>
         ))}

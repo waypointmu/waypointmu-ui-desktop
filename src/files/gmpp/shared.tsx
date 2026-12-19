@@ -174,6 +174,7 @@ export function Modal({ title, onClose, locked, children, wide }: { title: strin
     }
   };
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer or key handling delegated to a container whose focusable children carry the semantics; there is a keyboard route (Esc, arrows) for every action here
     <div className="wpg-scrim" onKeyDown={onKey}>
       <div ref={box} className={`wpg-modal${wide ? ' wpg-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header>

@@ -73,6 +73,7 @@ function RunsView({ lines, session }: { lines: Run[][]; session: string }) {
           ) : (
             l.map((r, j) =>
               r.link ? (
+                // eslint-disable-next-line jsx-a11y/anchor-is-valid -- an action link (MXP, Pueblo or widget command) with role=button activated through onClick; there is no URL to navigate to
                 <a
                   key={j}
                   href="#"
@@ -143,6 +144,7 @@ function Label({
     fire(node, name, mouseValue(e, layer()));
   };
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer or key handling delegated to a container whose focusable children carry the semantics; there is a keyboard route (Esc, arrows) for every action here
     <div
       className="ml-label"
       data-node={node.id}

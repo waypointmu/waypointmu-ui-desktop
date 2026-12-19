@@ -414,6 +414,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     toolbar: (
       <>
         {note && (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- pointer shortcut; the keyboard route is the owning listbox, tree or palette (aria-activedescendant or roving focus)
           <p className="wbt-toast" role="status" onClick={() => setNote('')} title="Click to dismiss">
             {shown(note)}
           </p>

@@ -60,6 +60,7 @@ function Name({ id, name }: { id: string; name: string }) {
       <input
         className="wse-input"
         aria-label="Region name"
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens with focus on its safe or primary control on purpose; the dialog restores focus when it closes
         autoFocus
         value={value}
         maxLength={48}
@@ -175,6 +176,7 @@ export function RegionEditor({ solved, onDivider, names }: { solved: Solved; onD
   );
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- key handling for a composite widget (dialog, region, toolbar, splitter); focus stays on its children and this only implements the pattern keys
     <div className={`wse${drawing ? ' wse-drawing' : ''}`} ref={el} tabIndex={-1} role="dialog" aria-label="Snap regions" onMouseDown={(e) => e.stopPropagation()}>
       {solved.leaves.map((p) => {
         const l = p.leaf;

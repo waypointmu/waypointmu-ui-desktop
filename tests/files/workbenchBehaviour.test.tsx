@@ -197,7 +197,7 @@ describe('layout and accessibility', () => {
     expect(screen.getByRole('region', { name: 'Preprocessed output' }).getAttribute('tabindex')).toBe('0');
     const tabs = within(screen.getByRole('tablist', { name: 'Workbench results' })).getAllByRole('tab');
     expect(tabs.length).toBeGreaterThanOrEqual(3);
-    const panel = screen.getByRole('tabpanel');
+    const panel = screen.getAllByRole('tabpanel').find((p) => p.id.startsWith('wbt-panel'))!; // the editor's tab strip has a panel too
     const selected = tabs.find((t) => t.getAttribute('aria-selected') === 'true')!;
     expect(selected.getAttribute('aria-controls')).toBe(panel.id);
     expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);

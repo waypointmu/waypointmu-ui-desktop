@@ -119,14 +119,14 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
     return (
       <div className="wpf wpf-l-desktop" role="dialog" aria-modal="true" aria-label="File Manager">
         <div className="wpf-card">
-          <header className="wpf-head">
+          <div className="wpf-head">
             <div className="wpf-heading">
               <h2>File Manager</h2>
             </div>
             <button type="button" aria-label="Close" onClick={onClose}>
               Close
             </button>
-          </header>
+          </div>
           {state.phase === 'loading' && <p role="status">Loading...</p>}
           {state.phase === 'error' && <p role="alert">{state.message}</p>}
           {ready && (
@@ -144,6 +144,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
 
   return (
     // keys typed in the panel reach neither the app's shortcuts nor the command palette
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- not a control: a wrapper that stops key events reaching the app's shortcuts; every control is inside the panel
     <div onKeyDown={(e) => e.stopPropagation()}>
       <FilesPanel
         backend={backend}

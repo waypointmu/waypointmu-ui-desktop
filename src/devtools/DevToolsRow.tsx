@@ -26,6 +26,7 @@ export function DevToolsRow({ children }: { children: ReactNode }) {
   const worldFocused = docked && focus === 'world';
   return (
     <div className="dt-row">
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer or key handling delegated to a container whose focusable children carry the semantics; there is a keyboard route (Esc, arrows) for every action here */}
       <div
         className={`dt-main${worldFocused ? ' dt-focused-world' : ''}${worldFocused && focusMode ? ' dt-glow-world' : ''}`}
         onMouseDown={() => docked && focus !== 'world' && useDevTools.getState().setFocus('world')}

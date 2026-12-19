@@ -89,6 +89,7 @@ export function GmppWorkspace(props: GmppWorkspaceProps) {
     <GmppEnvProvider value={env}>
       <div className="wpg-pane wpp-results">
         <BaselineNotice live={live} readOnly={readOnly} onFilesChanged={onFilesChanged} />
+        {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- focus is managed by the owner (roving tabindex or aria-activedescendant); the element is a composite container */}
         <div className="wpp-tabs" role="tablist" aria-label="Project" onKeyDown={onKey}>
           {TABS.map((t) => (
             <button

@@ -51,9 +51,9 @@ export function ContributedSections({ close }: { close(): void }) {
           <div key={`${s.package}/${s.id}`} role="group" aria-label={s.title} className="dh-pop-sec">
             <div className="dh-pop-h">{s.title}</div>
             {s.items.map((it) => entry(s, it))}
-            {s.items.length > 0 && s.footer.length > 0 && <hr role="separator" />}
+            {s.items.length > 0 && s.footer.length > 0 && <hr />}
             {s.footer.map((it) => entry(s, it))}
-            <hr role="separator" />
+            <hr />
           </div>
         ))}
     </>
@@ -96,7 +96,7 @@ export function MacPopover({ close }: { close(): void }) {
     }
   };
   return (
-    <div ref={root} className="dh-pop" role="menu" aria-label="WaypointMU" onKeyDown={onKey}>
+    <div ref={root} className="dh-pop" role="menu" tabIndex={-1} aria-label="WaypointMU" onKeyDown={onKey}>
       <ContributedSections close={close} />
       <div role="group" aria-label="Scripts & Packages" className="dh-pop-sec">
         <div className="dh-pop-h">Scripts &amp; Packages</div>
@@ -114,13 +114,13 @@ export function MacPopover({ close }: { close(): void }) {
             {noted('File Manager…', 'files')}
           </button>
         )}
-        <hr role="separator" />
+        <hr />
       </div>
       <button type="button" role="menuitemcheckbox" aria-checked={dev} onClick={toggleDev}>
         <span className="dh-check" aria-hidden="true">{dev ? '✓' : ''}</span>
         Developer Mode
       </button>
-      <hr role="separator" />
+      <hr />
       <button type="button" role="menuitem" onClick={() => act('settings')}>
         <span className="dh-check" aria-hidden="true" />
         Settings…<span className="dh-key">⌘,</span>
@@ -190,7 +190,7 @@ export function MenuDropdown({ close }: { close(): void }) {
     }
   };
   return (
-    <div ref={root} className="dh-dd menubar" role="menu" aria-label="Application menu" onKeyDown={onKey}>
+    <div ref={root} className="dh-dd menubar" role="menu" tabIndex={-1} aria-label="Application menu" onKeyDown={onKey}>
       <div className="dh-menus">
         {menus.map((m, mi) => (
           <button
@@ -210,7 +210,7 @@ export function MenuDropdown({ close }: { close(): void }) {
           </button>
         ))}
         <ContributedSections close={close} />
-        <hr role="separator" />
+        <hr />
         <button
           type="button"
           role="menuitemcheckbox"

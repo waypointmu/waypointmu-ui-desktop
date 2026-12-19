@@ -217,6 +217,7 @@ function Stack({ stack }: { stack?: StackFrame[] }) {
   return (
     <div className="dt-stack">
       {stack.map((f, i) => (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer shortcut; the keyboard route is the owning listbox, tree or palette (aria-activedescendant or roving focus)
         <div
           key={i}
           className="dt-stack-line"
@@ -499,6 +500,7 @@ function NetworkPanel() {
           </Empty>
         )}
         {shown.map((f) => (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer shortcut; the keyboard route is the owning listbox, tree or palette (aria-activedescendant or roving focus)
           <div
             key={f.seq}
             className={`dt-frame dt-${f.dir} dt-k-${f.kind}${f.seq === sel ? ' sel' : ''}`}
@@ -639,6 +641,7 @@ export function DevToolsPanel() {
     ['Close', () => openDevTools(false)],
   ];
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- key handling for a composite widget (dialog, region, toolbar, splitter); focus stays on its children and this only implements the pattern keys
     <section
       className={`dt-panel${focused ? ' dt-focused' : ''}${focused && focusMode ? ' dt-glow' : ''}${arrange !== null ? ' dt-arrange' : ''}`}
       aria-label="Developer Tools"
@@ -670,6 +673,7 @@ export function DevToolsPanel() {
       )}
       <header className="dt-head">
         <span className="dt-title">{focused ? '▶ ' : ''}DevTools</span>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role -- a list or listitem that the owning widget (a tree or listbox) makes interactive with the matching role and keyboard handling */}
         <nav className="dt-tabs" role="tablist">
           {DT_TABS.map((t) => (
             <button

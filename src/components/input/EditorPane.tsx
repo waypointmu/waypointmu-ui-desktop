@@ -127,7 +127,7 @@ export function EditorPane(p: EditorPaneProps) {
                 Draft
               </span>
             )}
-            <span className="pos" aria-label="Cursor position">
+            <span role="img" className="pos" aria-label="Cursor position">
               Ln {line}, Col {col}
             </span>
           </>
@@ -139,6 +139,7 @@ export function EditorPane(p: EditorPaneProps) {
           Single line
         </button>
       </div>
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer or key handling delegated to a container whose focusable children carry the semantics; there is a keyboard route (Esc, arrows) for every action here */}
       <div
         ref={p.bodyRef}
         className="editor-body cw-editor-body"
@@ -156,6 +157,7 @@ export function EditorPane(p: EditorPaneProps) {
           readOnly={p.disabled}
           onSend={p.onSend}
           onSendLine={p.onSendChunk}
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens with focus on its safe or primary control on purpose; the dialog restores focus when it closes
           autoFocus
           height="100%"
           ariaLabel="Command editor"

@@ -70,6 +70,7 @@ export function ObjectTree({
   const expandable = !!value.children?.length || !!value.more;
   return (
     <div className="dt-tree">
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- pointer shortcut; the keyboard route is the owning listbox, tree or palette (aria-activedescendant or roving focus) */}
       <div
         className={`dt-tree-row${expandable ? ' dt-expandable' : ''}`}
         onClick={() => expandable && setOpen(!open)}

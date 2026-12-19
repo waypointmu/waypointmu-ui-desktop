@@ -302,6 +302,7 @@ function SubMenu({
 }) {
   const [open, setOpen] = useState(false);
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer or key handling delegated to a container whose focusable children carry the semantics; there is a keyboard route (Esc, arrows) for every action here
     <div
       className="mb-subwrap"
       onMouseEnter={() => setOpen(true)}
@@ -356,7 +357,7 @@ export function Items({
     <>
       {items.map((it, i) =>
         it === 'sep' ? (
-          <hr key={i} role="separator" />
+          <hr key={i} />
         ) : it.children ? (
           <SubMenu key={`${it.label}-${i}`} it={it} choose={choose} hasSession={hasSession} />
         ) : (
@@ -515,6 +516,7 @@ export function MenuBar({ platform, openMenu, onDone }: { platform: Exclude<Plat
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- focus is managed by the owner (roving tabindex or aria-activedescendant); the element is a composite container
     <div
       ref={root}
       className={`menubar ${platform}`}

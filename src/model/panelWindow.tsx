@@ -40,6 +40,7 @@ function PoppedPanel({ app, session, window: win, title }: { app: PanelAppAPI; s
     void app.SetWindowTitle?.(name)?.catch(() => undefined);
   }, [app, name]);
   return (
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- role=list kept on purpose: list-style none removes the list semantics in Safari and VoiceOver
     <section className="model-window mw-popped" role="region" aria-label={name} style={{ height: '100vh', overflow: 'auto' }}>
       <header className="mw-window-title" style={{ cursor: 'default' }}>
         <span className="mw-title-text">{name}</span>

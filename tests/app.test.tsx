@@ -33,6 +33,7 @@ async function boot(scenario: 'demo' | 'empty' = 'demo'): Promise<MockEngine> {
 describe('App smoke (mock mode)', () => {
   it('loads and renders a coloured line', async () => {
     await boot();
+    if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null)); // the dialog would make the page behind it inert
     await waitFor(() => expect(document.querySelectorAll('.row').length).toBeGreaterThan(0));
     // the grand atrium room is rendered with ANSI 14 bold ("cyan")
     const el = (await screen.findAllByText('The Grand Atrium'))[0];
@@ -44,6 +45,7 @@ describe('App smoke (mock mode)', () => {
 
   it('has landmarks: header/main/footer and a labelled input', async () => {
     await boot();
+    if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null)); // the dialog would make the page behind it inert
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByLabelText('Command input')).toBeInTheDocument();

@@ -79,6 +79,7 @@ describe('the desktop header', () => {
     expect(screen.getByRole('menu', { name: 'Help' })).toBeInTheDocument();
     await userEvent.keyboard('a'); // About
     expect(useUi.getState().dialog).toBe('about');
+    act(() => useUi.getState().openDialog(null)); // the dialog makes the page behind it inert
     await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu', { name: 'Application menu' })).toBeNull();

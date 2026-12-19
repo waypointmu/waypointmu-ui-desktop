@@ -20,7 +20,7 @@ export function place(anchor: { left: number; right: number; top: number; bottom
   return { left, top };
 }
 
-export function Popover({ label, button, children, buttonLabel, role, selected, className, tip }: { /** the hover tip, when it says more than the label */ tip?: string; label: string; button: ReactNode; buttonLabel?: string; children: ReactNode; /** the trigger's role: a tab among tabs */ role?: 'tab'; selected?: boolean; /** classes of the trigger */ className?: string }) {
+export function Popover({ label, button, children, buttonLabel, role, selected, className, tip, menu }: { /** the box is a menu of role=menuitem children: arrow keys move through it and the first item takes the focus */ menu?: boolean; /** the hover tip, when it says more than the label */ tip?: string; label: string; button: ReactNode; buttonLabel?: string; children: ReactNode; /** the trigger's role: a tab among tabs */ role?: 'tab'; selected?: boolean; /** classes of the trigger */ className?: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -45,13 +45,16 @@ export function Popover({ label, button, children, buttonLabel, role, selected, 
       window.removeEventListener('resize', close);
     };
   }, [open]);
+  useEffect(() => {
+    if (open && menu && pos) box.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+  }, [open, menu, pos]);
   const shut = (): void => {
     setOpen(false);
     trigger.current?.focus();
   };
   return (
     <>
-      <button ref={trigger} type="button" className={className} role={role} aria-selected={role === 'tab' ? !!selected : undefined} tabIndex={role === 'tab' && !selected ? -1 : undefined} aria-label={buttonLabel ?? label} title={tip ?? buttonLabel ?? label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={className} role={role} aria-selected={role === 'tab' ? !!selected : undefined} tabIndex={role === 'tab' && !selected ? -1 : undefined} aria-label={buttonLabel ?? label} title={tip ?? buttonLabel ?? label} aria-haspopup={menu ? 'menu' : 'true'} aria-expanded={open} onClick={() => setOpen(!open)}>
         {button}
       </button>
       {open &&
@@ -59,7 +62,7 @@ export function Popover({ label, button, children, buttonLabel, role, selected, 
           <div
             ref={box}
             className="wbt-pop-box"
-            role="group"
+            role={menu ? 'menu' : 'group'}
             aria-label={label}
             data-popover=""
             style={{ position: 'fixed', left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
@@ -68,6 +71,12 @@ export function Popover({ label, button, children, buttonLabel, role, selected, 
                 e.preventDefault();
                 e.stopPropagation();
                 shut();
+              } else if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+                const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+                const at = items.indexOf(document.activeElement as HTMLElement);
+                e.preventDefault();
+                const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                items[to]?.focus();
               }
             }}
             onClick={(e) => (e.target as HTMLElement).closest('button[data-close]') && setOpen(false)}

@@ -74,7 +74,7 @@ export function IncludePane() {
         </p>
       )}
       {/* the sentence is for screen readers and the tooltip; the chips are what is seen */}
-      <p className="wbi-sr" aria-label="Include counts">{t.files} files, {t.missing} missing, {t.ambiguous} ambiguous, {t.cycles} cycles, {t.off} switched off, {t.outside} outside</p>
+      <p role="group" className="wbi-sr" aria-label="Include counts">{t.files} files, {t.missing} missing, {t.ambiguous} ambiguous, {t.cycles} cycles, {t.off} switched off, {t.outside} outside</p>
       <div className="wbi-chips" aria-hidden="true" title={`${t.files} files, ${t.missing} missing, ${t.ambiguous} ambiguous, ${t.cycles} cycles, ${t.off} switched off, ${t.outside} outside`}>
         <span className="wbi-chip">{t.files} files</span>
         <span className={`wbi-chip${problems ? ' warn' : ''}`}>{problems} problems</span>
@@ -93,7 +93,7 @@ export function IncludePane() {
           {found.length === 0 && <li className="wpp-note">No file matches.</li>}
         </ul>
       ) : mode === 'folder' ? (
-        <div className="wbi-folders" aria-label="Files by folder">
+        <div role="group" className="wbi-folders" aria-label="Files by folder">
           {[...folders.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([d, list]) => (
             <details key={d} open className="wbi-folder">
               <summary title={d}>{shown(d === '.' ? 'project folder' : d)} <span className="wbi-n">{list.length}</span>{bl.status?.labeled && (d === bl.status.root || d.startsWith(bl.status.root + '/')) && <span className="wpg-pill">baseline of {shown(gameName(bl.status.game ?? '', w.binding.sessions))}</span>}</summary>

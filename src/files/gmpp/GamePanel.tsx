@@ -292,7 +292,7 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
 
   return (
     <div className="wpg-game">
-      <div className="wpg-next" aria-label="Where you are">
+      <div role="group" className="wpg-next" aria-label="Where you are">
         <ol className="wpg-steps">
           {STEPS.map((name, i) => (
             <li key={name} aria-current={step.current === i + 1 ? 'step' : undefined} className={step.done[i] ? 'done' : step.current === i + 1 ? 'now' : undefined}>

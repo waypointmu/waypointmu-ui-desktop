@@ -19,6 +19,8 @@ async function boot(scenario: 'demo' | 'empty'): Promise<MockEngine> {
   const engine = new MockEngine({ scenario });
   render(<App engine={engine} />);
   await waitFor(() => expect(useSettings.getState().loaded).toBe(true));
+  // a new profile opens the Worlds dialog; it makes the page behind it inert, and these tests are about the tabs
+  if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null));
   return engine;
 }
 

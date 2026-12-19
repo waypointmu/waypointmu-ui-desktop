@@ -60,6 +60,7 @@ export const VList = forwardRef<VListHandle, VListProps>(function VList({ count,
   const rows: ReactNode[] = [];
   for (let i = from; i <= to; i++) rows.push(render(i));
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- deliberate tab stop: a focusable separator (splitter pattern, arrow keys) or a scrollable region that must be reachable by keyboard
     <div ref={el} className={`wb-vlist ${className ?? ''}`} role="region" aria-label={ariaLabel} tabIndex={0} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
       <div style={{ height: count * rowHeight, position: 'relative' }}>
         <div style={{ position: 'absolute', top: from * rowHeight, left: 0, right: 0 }}>{rows}</div>

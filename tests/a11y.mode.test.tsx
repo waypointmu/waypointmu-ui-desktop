@@ -175,10 +175,26 @@ describe('world tabs', () => {
     await userEvent.keyboard('{ArrowRight}');
     expect(document.activeElement).toBe(sel); // the next tab, the world
   });
-  it('mode off: the tabs are as they were (a close button in each)', async () => {
+  it('mode off: the strip keeps its look (a close button in each tab) and is the tabs pattern: one tab stop, arrows, a tab panel', async () => {
     await boot(false);
-    expect(screen.getByRole('tablist', { name: 'Sessions' })).toBeInTheDocument();
-    expect(screen.queryByRole('tabpanel')).toBeNull();
+    const list = screen.getByRole('tablist', { name: 'Sessions' });
+    expect(screen.getByRole('tabpanel')).toBeInTheDocument();
+    const tabs = within(list).getAllByRole('tab');
+    expect(tabs.filter((t) => t.tabIndex === 0)).toHaveLength(1);
+    expect(tabs.find((t) => t.tabIndex === 0)).toBe(tabs.find((t) => t.getAttribute('aria-selected') === 'true'));
+    // the close buttons are a pointer shortcut: not in the tab order, not in the tree (the tab's menu has Close)
+    for (const x of list.querySelectorAll('.tabclose')) {
+      expect(x).toHaveAttribute('aria-hidden', 'true');
+      expect((x as HTMLElement).tabIndex).toBe(-1);
+    }
+    const first = tabs[0];
+    first.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(tabs[1]);
+    expect(tabs[1].tabIndex).toBe(0);
+    expect(tabs[0].tabIndex).toBe(-1);
+    // the name says the state, as in the mode's tabs
+    expect(tabs[1].getAttribute('aria-label')).toMatch(/connected|connecting|disconnected/);
   });
 });
 
@@ -237,6 +253,8 @@ describe('when the system reports a screen reader', () => {
     engine.screenReader = true;
     render(<App engine={engine} />);
     await waitFor(() => expect(useSettings.getState().loaded).toBe(true));
+    // a new profile also opens the Worlds dialog, which would make the question's dialog inert behind it: these tests are about the question
+    if (useUi.getState().dialog) act(() => useUi.getState().openDialog(null));
   };
   it('asks once, in a dialog whose first control has the focus; the answer is remembered', async () => {
     await boot2();

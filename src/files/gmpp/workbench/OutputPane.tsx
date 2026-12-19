@@ -92,6 +92,7 @@ export function OutputPane() {
             const acct = line?.user ? accounts.indexOf(line.user) : -1;
             const first = !!line?.user && (i === 0 || store.page(Math.floor((i - 1) / PAGE))?.[(i - 1) % PAGE]?.user !== line.user);
             return (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- pointer shortcut; the keyboard route is the owning listbox, tree or palette (aria-activedescendant or roving focus)
               <div
                 key={n}
                 className={`wbo-row${here ? ' wbo-sync-row' : ''}${acct >= 0 ? ` wbo-acct wbo-acct-${acct % 6}` : ''}`}

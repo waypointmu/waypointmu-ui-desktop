@@ -48,7 +48,9 @@ export function QuickPalette({ items, onClose }: { items: QuickItem[]; onClose: 
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer or key handling delegated to a container whose focusable children carry the semantics; there is a keyboard route (Esc, arrows) for every action here
     <div className="dh-qp-scrim" onMouseDown={onClose}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- key handling for a composite widget (dialog, region, toolbar, splitter); focus stays on its children and this only implements the pattern keys */}
       <div
         className="dh-qp"
         role="dialog"

@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// What the desktop shell adds to the shared file manager (see @common/files capabilities.ts):
+// a typed path bar with "~", recents and bookmarks, reveal in Finder / Explorer, copy path (the disk
+// path), trash, a watcher, the host's policy, and the desktop's extra context-menu items.
+// Deferred, because the host has no call for them yet: openWith, dragOutToSystem, zip transfer.
+import type { ShellCapabilities } from '@common/files';
+import type { DiskBridge, DiskCaps, DiskRoot } from './diskBridge';
+import { placesOf, setBookmark, visit } from './places';
+
+const trim = (p: string): string => (p.length > 1 ? p.replace(/\/+$/, '') : p);
+
+/** "a/./b/../c" for a root-relative path: null when it climbs out of the root. */
+function normalize(path: string): string | null {
+  const out: string[] = [];
+  for (const seg of path.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (!out.length) return null;
+      out.pop();
+    } else out.push(seg);
+  }
+  return out.join('/');
+}
+
+/** The disk path of a root-relative path. */
+export const diskPath = (root: DiskRoot, path: string): string => (path ? `${trim(root.path)}/${path}` : root.path);
+
+export interface DesktopCapsInput {
+  bridge: DiskBridge;
+  root: DiskRoot;
+  caps: DiskCaps;
+  /** for tests: where "Copy" puts text */
+  copy?: (text: string) => void | Promise<void>;
+}
+
+export function desktopCapabilities({ bridge, root, caps, copy }: DesktopCapsInput): ShellCapabilities {
+  const has = (c: string): boolean => caps.capabilities.includes(c);
+  const home = caps.home ? trim(caps.home) : null;
+  const base = trim(root.path);
+  const clip = copy ?? ((t: string) => navigator.clipboard?.writeText(t));
+
+  /** A path the user typed, as a root-relative path, or null when it is not under the root. */
+  const resolve = (typed: string, cwd: string): string | null => {
+    let t = typed.trim();
+    if (t === '' || t === '.') return cwd;
+    if (t === '~' || t.startsWith('~/')) {
+      // "~" is the player's home when the host says where it is, else the root itself
+      t = home ? home + t.slice(1) : t === '~' ? base : `${base}/${t.slice(2)}`;
+    }
+    if (t.startsWith('/') || /^[A-Za-z]:[\\/]/.test(t)) {
+      const abs = trim(t.replace(/\\/g, '/'));
+      if (abs === base) return '';
+      if (!abs.startsWith(base + '/')) return null;
+      return normalize(abs.slice(base.length + 1));
+    }
+    return normalize(cwd ? `${cwd}/${t}` : t);
+  };
+  const display = (path: string): string => {
+    const abs = diskPath(root, path);
+    return home && (abs === home || abs.startsWith(home + '/')) ? `~${abs.slice(home.length)}` : abs;
+  };
+
+  const reveal = has('revealFile');
+  // the system's trash is there on macOS (Windows' Recycle Bin is the host's to add); the virtual trash is the backend's own
+  const trashOk = (caps.policy?.trashOnRemove ?? /Mac/.test(navigator.platform)) || caps.policy?.trash === 'app' || caps.capabilities.includes('trashBin');
+  return {
+    rootLabel: root.name || 'Folder',
+    policy: caps.policy,
+    gotoPath: { resolve, display },
+    quickGoto: {
+      places: () => placesOf(root.id),
+      visited: (p) => visit(root.id, p),
+      setBookmark: (p, on) => setBookmark(root.id, p, on),
+    },
+    ...(reveal ? { reveal: (p: string) => bridge.reveal(root.id, p), revealName: /Mac/.test(navigator.platform) ? 'Finder' : 'the file manager' } : {}),
+    copyPath: (paths) => paths.map((p) => diskPath(root, p)).join('\n'),
+    trash: trashOk,
+    watch: true,
+    contextMenuItems: (sel) => {
+      const names = sel.paths.map((p) => p.slice(p.lastIndexOf('/') + 1));
+      const items = [];
+      if (sel.paths.length) {
+        items.push({ label: sel.paths.length > 1 ? 'Copy names' : 'Copy name', onSelect: () => void clip(names.join('\n')) });
+        items.push({ label: sel.paths.length > 1 ? 'Copy relative paths' : 'Copy relative path', onSelect: () => void clip(sel.paths.join('\n')) });
+      }
+      const dir = sel.entries.length === 1 && sel.entries[0].dir ? sel.entries[0].path : sel.where === 'space' ? sel.cwd : null;
+      if (dir !== null && dir !== '') {
+        const marked = placesOf(root.id).some((p) => p.kind === 'bookmark' && p.path === dir);
+        items.push({ label: marked ? 'Remove bookmark' : 'Bookmark this folder', onSelect: () => setBookmark(root.id, dir, !marked) });
+      }
+      return items;
+    },
+  };
+}

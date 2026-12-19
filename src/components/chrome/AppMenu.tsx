@@ -8,6 +8,7 @@ import { useMenuSections } from '@common/components/menu/menuSections';
 import { Items, useMenus } from '../menu/MenuBar';
 import type { MenuItem } from '../menu/MenuBar';
 import { useChromePrefs } from './prefs';
+import { useFilesFlag } from '../../files/filesFlag';
 
 /** Focus the first (or n-th) enabled button of a container. */
 function buttons(root: HTMLElement | null, sel: string): HTMLButtonElement[] {
@@ -63,6 +64,7 @@ export function MacPopover({ close }: { close(): void }) {
   const controller = useControllerRef();
   const engine = useUi((s) => s.engine);
   const [dev, setDev] = useState(false);
+  const filesOn = useFilesFlag((s) => s.enabled);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -105,6 +107,12 @@ export function MacPopover({ close }: { close(): void }) {
           <span className="dh-check" aria-hidden="true" />
           Widget Manager…
         </button>
+        {filesOn && (
+          <button type="button" role="menuitem" onClick={() => act('files')}>
+            <span className="dh-check" aria-hidden="true" />
+            File Manager…
+          </button>
+        )}
         <hr role="separator" />
       </div>
       <button type="button" role="menuitemcheckbox" aria-checked={dev} onClick={toggleDev}>

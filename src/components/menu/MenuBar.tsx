@@ -10,6 +10,7 @@ import type { EngineAPI as Engine, MenuEntry, MenuModel, WindowEntry } from '@co
 import { ownerOf, useMenuModel } from '@common/components/menu/worldMenus';
 import { host } from '@common/lib/host';
 import { useWindowList, windowTitles } from '@common/components/menu/windowList';
+import { useFilesFlag } from '../../files/filesFlag';
 
 export interface MenuItem {
   label: string;
@@ -115,6 +116,8 @@ export const MENUS: readonly Menu[] = [
       { label: 'Package Manager...', key: 'P', action: 'packages' },
       { label: 'Widget Manager...', key: 'W', action: 'widget-manager' },
       { label: 'Libraries...', key: 'L', action: 'libraries' },
+      // flag-gated (files/filesFlag.ts): useMenus drops it while the File Manager is off
+      { label: 'File Manager...', key: 'F', action: 'files' },
       'sep',
       { label: 'Report a Bug...', key: 'R', action: 'bugreport' },
     ],
@@ -393,19 +396,29 @@ function gateScriptLog(menus: Menu[], collected: boolean): Menu[] {
   return menus.map((m) => ({ ...m, items: m.items.filter((it) => it === 'sep' || it.action !== 'scriptlog') }));
 }
 
+/** The File Manager entry is there only while the flag is on. */
+export function gateFiles(menus: Menu[], on: boolean): Menu[] {
+  if (on) return menus;
+  return menus.map((m) => ({ ...m, items: m.items.filter((i) => i === 'sep' || i.action !== 'files') }));
+}
+
 export function useMenus(): Menu[] {
   const logged = useSettings((s) => collectsScriptErrors(s.settings));
   const engine = useUi((s) => s.engine);
   const editorOffered = useEditorOffered();
+  const filesOn = useFilesFlag((s) => s.enabled);
   const model = useMenuModel();
   const windows = useWindowList();
   return useMemo(
     () =>
-      gateScriptLog(
-        gateEditorItems(withWindowMenu(composeMenus(MENUS, model, engine), windows, engine), editorOffered),
-        logged,
+      gateFiles(
+        gateScriptLog(
+          gateEditorItems(withWindowMenu(composeMenus(MENUS, model, engine), windows, engine), editorOffered),
+          logged,
+        ),
+        filesOn,
       ),
-    [model, windows, engine, editorOffered, logged],
+    [model, windows, engine, editorOffered, logged, filesOn],
   );
 }
 

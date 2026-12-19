@@ -9,6 +9,8 @@ import { MudletFrame, MudletOverlay, isMudletWindow, useMudletInsetStyle } from 
 import { registerParts } from '@common/parts';
 import { RemoteControl } from './remote/RemoteControl';
 import { WidgetSpace } from './widgets/WidgetSpace';
+import { FileManagerScreen } from './files/FileManagerScreen';
+import { filesEnabled } from './files/filesFlag';
 
 registerParts({
   DesktopHeader,
@@ -23,4 +25,6 @@ registerParts({
   isMudletWindow,
   EditorPane,
   CodeEditor: LazyCodeEditor,
+  FileManager: FileManagerScreen,
+  filesEnabled,
 });

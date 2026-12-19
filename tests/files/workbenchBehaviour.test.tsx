@@ -343,3 +343,30 @@ describe('Go to Folder and the folder keys inside the workbench', () => {
     expect((screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('the highlighter reads a project file with its project', () => {
+  it('gmpp.highlight is asked with P and the file (relative to the project) once the file is part of a project, and again when the options change', async () => {
+    const { host } = workbenchHost();
+    await ready(host);
+    await waitFor(() => expect(host.callsOf('gmpp.highlight').some((c) => c.file === 'space.mush')).toBe(true), { timeout: 3000 });
+    const first = host.callsOf('gmpp.highlight').find((c) => c.file === 'space.mush')!;
+    expect(first).toMatchObject({ root: 'r', dir: 'proj', file: 'space.mush' });
+    expect(String(first.text)).toContain('#ifdef INSTALL');
+    const before = host.callsOf('gmpp.highlight').length;
+    await userEvent.click(await screen.findByRole('switch', { name: 'INSTALL' }));
+    await waitFor(() => expect(host.callsOf('gmpp.highlight').length).toBeGreaterThan(before), { timeout: 3000 });
+    const last = host.callsOf('gmpp.highlight').at(-1)!;
+    expect(last).toMatchObject({ root: 'r', dir: 'proj', file: 'space.mush' });
+  });
+
+  it('a file that is not part of any project is still read as pure text (no root, dir or file)', async () => {
+    const { host } = workbenchHost();
+    await openFile(host, 'other/loose.mush');
+    await waitFor(() => expect(document.querySelector('.cm-editor')).not.toBeNull());
+    await waitFor(() => expect(host.callsOf('gmpp.highlight').length).toBeGreaterThan(0), { timeout: 3000 });
+    const c = host.callsOf('gmpp.highlight')[0];
+    expect(c.file).toBeUndefined();
+    expect(c.root).toBeUndefined();
+    expect(c.dir).toBeUndefined();
+  });
+});

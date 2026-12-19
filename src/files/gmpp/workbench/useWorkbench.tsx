@@ -418,6 +418,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     findings,
     editor,
     toggleOutput: toggle,
+    // the project's options changed: the editor reads its highlighting again (project macros, off lines)
+    syntaxKey: `${state.options?.options.generation ?? 0}|${state.summary?.generation ?? 0}`,
     onKeyDown: (e) => {
       const mod = e.metaKey || e.ctrlKey;
       const code = (e as unknown as { code?: string }).code;

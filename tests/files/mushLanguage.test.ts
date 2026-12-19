@@ -79,3 +79,36 @@ describe("MUSH files in the File Manager", () => {
     v.destroy();
   });
 });
+
+
+describe("the overlay of a file of a project", () => {
+  const bridge = (calls: Record<string, unknown>[]) =>
+    ({
+      highlight: async (params: Record<string, unknown>): Promise<WireResult> => {
+        calls.push(params);
+        return { tokens: [], state: {}, fromLine: 1, toLine: 5 };
+      },
+    }) as unknown as GmppBridge;
+
+  it("passes P and the file when the project of the path is known, and nothing of it otherwise", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const lang = makeMushLanguage(gmppHighlightHost(bridge(calls)), async (p) =>
+      p.startsWith("proj/") ? { root: "r", dir: "proj", file: p.slice(5) } : null,
+    );
+    const mk = async (path: string): Promise<EditorView> => {
+      const parent = document.createElement("div");
+      document.body.appendChild(parent);
+      return new EditorView({ parent, state: EditorState.create({ doc: SRC, extensions: [await lang({ path })] }) });
+    };
+    const a = await mk("proj/main.mush");
+    await new Promise((r) => setTimeout(r, 250));
+    expect(calls[0]).toMatchObject({ root: "r", dir: "proj", file: "main.mush" });
+    calls.length = 0;
+    const b = await mk("elsewhere/x.mush");
+    await new Promise((r) => setTimeout(r, 250));
+    expect(calls[0].file).toBeUndefined();
+    expect(calls[0].root).toBeUndefined();
+    a.destroy();
+    b.destroy();
+  });
+});

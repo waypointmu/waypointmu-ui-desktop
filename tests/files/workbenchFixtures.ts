@@ -75,6 +75,8 @@ export function workbenchHost(model: MockWorkbenchModel = MODEL): { host: MockGm
     .reply('gmpp.files', ['space.mush', 'chips.mush'])
     .reply('gmpp.games.list', { games: [{ v: 1, id: 'test', name: 'Space test', role: 'test' }] })
     .reply('gmpp.updateFile', { update: { changed: [], fastPath: 0, recompiled: 0, parsed: 0, reused: 0, took: 0 }, diagnostics: [], generation: 1 })
+    .on('gmpp.highlight', ({ text }) => ({ tokens: [], state: {}, fromLine: 1, toLine: String(text ?? '').split('\n').length }))
+    .on('gmpp.highlight.lines', ({ fromLine, toLine }) => ({ tokens: [], state: {}, fromLine, toLine }))
     .reply('gmpp.lint', [])
     .on('gmpp.expand', ({ text }) => ({ text, messages: [] }))
     .on('gmpp.collapse', ({ text }) => ({ text, messages: [] }))

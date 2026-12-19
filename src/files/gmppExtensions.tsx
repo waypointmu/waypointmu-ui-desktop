@@ -13,7 +13,7 @@ import type { GmppProjectRef } from './gmppTypes';
 import { GmppWorkspace, type GmppWorkspaceInfo } from './gmpp/GmppWorkspace';
 import { gmppHighlightHost } from './gmppHighlight';
 import { makeMushLanguage } from './mushLanguage';
-import { findingsClaimed } from './gmpp/workbench/claims';
+import { claimedDirFor, findingsClaimed } from './gmpp/workbench/claims';
 import { workbenchExtension } from './gmpp/workbench/useWorkbench';
 
 /** The file type id of a detection kind (see fileTypes.ts), or null: no opinion. */
@@ -63,7 +63,13 @@ export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pic
   const Panel = (p: WorkspaceProps) => <GmppWorkspace {...p} bridge={bridge} root={root} />;
 
   return {
-    mushLanguage: makeMushLanguage(gmppHighlightHost(bridge)),
+    mushLanguage: makeMushLanguage(gmppHighlightHost(bridge), async (path) => {
+      const ref = await projectOf(path);
+      const dir = ref?.dir !== undefined && ref.role !== 'none' && ref.found ? ref.dir : claimedDirFor(root, path);
+      if (dir === null || dir === undefined) return null;
+      const file = dir === '.' || dir === '' ? path : path.startsWith(dir + '/') ? path.slice(dir.length + 1) : null;
+      return file === null ? null : { root, dir, file };
+    }),
     workbench: workbenchExtension({ bridge, root, avail }),
     detectType: async ({ path, head }) => {
       try {

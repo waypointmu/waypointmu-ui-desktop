@@ -16,3 +16,15 @@ export function claimFindings(root: string, dir: string): () => void {
   };
 }
 export const findingsClaimed = (root: string, dir: string): boolean => held.has(key(root, dir));
+
+/** The project folder an active workbench holds that contains `path` (the longest), or null. */
+export function claimedDirFor(root: string, path: string): string | null {
+  let best: string | null = null;
+  for (const k of held.keys()) {
+    if (!k.startsWith(`${root}|`)) continue;
+    const dir = k.slice(root.length + 1);
+    const inside = dir === '.' || path.startsWith(dir + '/');
+    if (inside && (best === null || dir.length > best.length)) best = dir;
+  }
+  return best;
+}

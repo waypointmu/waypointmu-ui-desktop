@@ -72,6 +72,9 @@ export function desktopCapabilities({ bridge, root, caps, homeRoot, copy, startP
     rootLabel: root.name || 'Folder',
     policy: caps.policy,
     gotoPath: { resolve, display },
+    // Finder-style: Go to Folder and the folder keys (the panel owns the key handling; the label is the shell's)
+    gotoShortcut: /Mac|iP(hone|ad)/.test(navigator.platform) ? '\u21e7\u2318G' : 'Ctrl+Shift+G',
+    navKeys: true,
     quickGoto: {
       places: () => placesOf(root.id),
       visited: (p) => visit(root.id, p),

@@ -74,6 +74,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     height,
     ariaLabel = 'Softcode editor',
     balanceMode = 'code',
+    syntax,
     className,
   } = props;
 
@@ -88,6 +89,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     numbers: new Compartment(),
     aria: new Compartment(),
     lint: new Compartment(),
+    syntax: new Compartment(),
   });
 
   const lintExt = useCallback(
@@ -160,7 +162,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         // only real brackets are auto-closed: no quotes (apostrophes are everywhere in MUSH text)
         closeBrackets(),
         EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{'] } }]),
-        mushHighlight,
+        c.syntax.of(mushHighlight(cb.current.syntax)),
         mushBracketMatch,
         lintGutter(),
         c.lint.of(lintExt(cb.current.balanceMode ?? 'code')),
@@ -220,6 +222,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   useEffect(() => {
     viewRef.current?.dispatch({ effects: ext.current.aria.reconfigure(contentAttrs(ariaLabel)) });
   }, [ariaLabel]);
+  // the syntax options (mode, defines, overlay host) are compared by value: a new object with the same content is no change
+  const syntaxKey = syntax ? JSON.stringify({ ...syntax, overlay: syntax.overlay ? { file: syntax.overlay.file, dev: syntax.overlay.dev, host: !!syntax.overlay.host } : undefined }) : '';
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    viewRef.current?.dispatch({ effects: ext.current.syntax.reconfigure(mushHighlight(cb.current.syntax)) });
+  }, [syntaxKey]);
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;

@@ -10,6 +10,8 @@ import type { FilesExtensions, Finding, FormatAction, WorkspaceProps } from '@co
 import { GmppError, type GmppAvailability, type GmppBridge } from './gmppBridge';
 import type { GmppProjectRef } from './gmppTypes';
 import { GmppWorkspace, type GmppWorkspaceInfo } from './gmpp/GmppWorkspace';
+import { gmppHighlightHost } from './gmppHighlight';
+import { makeMushLanguage } from './mushLanguage';
 
 /** The file type id of a detection kind (see fileTypes.ts), or null: no opinion. */
 export function typeOfKind(kind: string, confidence: number): string | null {
@@ -37,7 +39,7 @@ export interface GmppExtensionInput {
 }
 
 /** The pieces of FilesExtensions that gmpp supplies. */
-export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pick<FilesExtensions, 'detectType' | 'findings' | 'formats' | 'workspace'> {
+export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pick<FilesExtensions, 'detectType' | 'findings' | 'formats' | 'workspace' | 'mushLanguage'> {
   const refs = new Map<string, { at: number; ref: GmppProjectRef | null }>();
   /** the project that owns a file, for a few seconds */
   const projectOf = async (path: string): Promise<GmppProjectRef | null> => {
@@ -58,6 +60,7 @@ export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pic
   const Panel = (p: WorkspaceProps) => <GmppWorkspace {...p} bridge={bridge} root={root} />;
 
   return {
+    mushLanguage: makeMushLanguage(gmppHighlightHost(bridge)),
     detectType: async ({ path, head }) => {
       try {
         const d = await bridge.detect(path.slice(path.lastIndexOf('/') + 1), head);

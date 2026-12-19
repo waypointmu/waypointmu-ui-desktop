@@ -13,6 +13,7 @@
 // partial results. Progress arrives as the Wails event "gmpp:progress" (onProgress).
 //
 // Tolerance: lists the Go side may send as null come back as []; unknown fields are kept and ignored.
+import type { HighlightRequest, LinesRequest, WireResult } from '@common/lib/mushcode/gmpp';
 import type { DiskErrorCode } from './diskBridge';
 import type {
   GmppCanonicalOptions,
@@ -192,6 +193,9 @@ export interface GmppBridge {
   expand(text: string, o?: GmppExpandOptions): Promise<GmppTextResult>;
   collapse(text: string, o?: { noNormalize?: boolean }): Promise<GmppTextResult>;
   canonical(text: string, o?: GmppCanonicalOptions): Promise<GmppCanonicalResult>;
+  /** gmpp.highlight / gmpp.highlight.lines: syntax tokens as data (the editor's overlay; wire shape in common lib/mushcode/gmpp/overlay.ts) */
+  highlight(req: HighlightRequest): Promise<WireResult>;
+  highlightLines(req: LinesRequest): Promise<WireResult>;
   format(text: string, o?: GmppFormatOptions): Promise<GmppFormatResult>;
 
   // the live calls
@@ -276,6 +280,8 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
       const r = await ask<GmppTextResult>('gmpp.collapse', clean({ text, options }));
       return { ...r, messages: arr(r.messages) };
     },
+    highlight: (req) => ask<WireResult>('gmpp.highlight', clean({ ...req })),
+    highlightLines: (req) => ask<WireResult>('gmpp.highlight.lines', clean({ ...req })),
     canonical: async (text, options) => {
       const r = await ask<GmppCanonicalResult>('gmpp.canonical', clean({ text, options }));
       return { ...r, unsureLines: arr(r.unsureLines), rules: arr(r.rules) };

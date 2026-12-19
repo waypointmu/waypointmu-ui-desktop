@@ -1,42 +1,19 @@
-import { Decoration, EditorView, ViewPlugin } from '@codemirror/view';
-import type { DecorationSet, ViewUpdate } from '@codemirror/view';
-import { RangeSetBuilder } from '@codemirror/state';
-import { matchBracketAt, styledRanges, tokenize } from '@common/lib/mushcode';
+import { Decoration, ViewPlugin } from '@codemirror/view';
+import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view';
+import { mushSyntax, SYNTAX_LIMIT } from '@common/lib/mushcode/gmpp';
+import type { MushSyntaxOptions } from '@common/lib/mushcode/gmpp';
+import { matchBracketAt } from '@common/lib/mushcode';
 
 /** Above this many characters syntax highlighting is skipped (keeps typing responsive). */
-export const HIGHLIGHT_LIMIT = 300_000;
+export const HIGHLIGHT_LIMIT = SYNTAX_LIMIT;
 
-const markCache = new Map<string, Decoration>();
-const mark = (className: string): Decoration => {
-  let d = markCache.get(className);
-  if (!d) {
-    d = Decoration.mark({ class: className });
-    markCache.set(className, d);
-  }
-  return d;
-};
-
-/** Token-driven syntax highlighting (classes defined in styles/codeeditor.css). */
-export const mushHighlight = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-    constructor(view: EditorView) {
-      this.decorations = build(view);
-    }
-    update(u: ViewUpdate): void {
-      if (u.docChanged) this.decorations = build(u.view);
-    }
-  },
-  { decorations: (v) => v.decorations },
-);
-
-function build(view: EditorView): DecorationSet {
-  const doc = view.state.doc;
-  const b = new RangeSetBuilder<Decoration>();
-  if (doc.length > HIGHLIGHT_LIMIT) return b.finish();
-  for (const r of styledRanges(tokenize(doc.toString()))) b.add(r.from, r.to, mark(r.className));
-  return b.finish();
-}
+/**
+ * Syntax highlighting of MUSH softcode and umpp: gmpp's token classes (`gm-*`, styles/mushsyntax.css),
+ * painted at once by the local tokenizer and refined by gmpp's overlay when `overlay` has a host.
+ * The default mode is plain MUSH (a command window, an attribute value); `umpp` adds the preprocessor
+ * layer (comments, directives, macros) for source files.
+ */
+export const mushHighlight = (options: MushSyntaxOptions = { mode: 'mush' }) => mushSyntax(options);
 
 const matchMark = Decoration.mark({ class: 'mc-bracket-match' });
 

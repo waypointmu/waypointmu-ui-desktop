@@ -26,23 +26,44 @@ describe('CodeEditor', () => {
     expect(content().textContent).toBe('add(1,2)');
   });
 
-  it('highlights tokens with the mc-* classes', () => {
-    setup({ value: '&A me=$go *:@pemit %#=[add(1,#12)] [nosuchfn(1)]' });
+  it('highlights tokens with the gmpp token classes (gm-*)', () => {
+    setup({ value: '&A me=$go *:@pemit %#=[add(1,#12)] %0 [nosuchfn(1)]' });
     for (const cls of [
-      'mc-attrdef',
-      'mc-pattern',
-      'mc-command',
-      'mc-substitution',
-      'mc-bracket',
-      'mc-function',
-      'mc-number',
-      'mc-dbref',
-      'mc-function-unknown',
+      'gm-command',
+      'gm-attr-name',
+      'gm-trigger',
+      'gm-pattern',
+      'gm-wildcard',
+      'gm-sub-obj',
+      'gm-sub-arg',
+      'gm-bracket',
+      'gm-function',
+      'gm-number',
+      'gm-f-unknown',
     ]) {
       expect(content().querySelector(`.${cls}`), cls).not.toBeNull();
     }
-    expect(content().querySelector('.mc-function')?.textContent).toBe('add');
-    expect(content().querySelector('.mc-function-unknown')?.textContent).toBe('nosuchfn');
+    expect(content().querySelector('.gm-function')?.textContent).toBe('add');
+    expect(content().querySelector('.gm-function.gm-f-unknown')?.textContent).toBe('nosuchfn');
+  });
+
+  it('reads plain MUSH by default and umpp (comments, directives) when asked', () => {
+    const text = '# a comment\n#define X 1\nthink hi\n';
+    const { unmount } = setup({ value: text });
+    expect(content().querySelector('.gm-comment-hash')).toBeNull();
+    expect(content().querySelector('.gm-directive')).toBeNull();
+    unmount();
+    setup({ value: text, syntax: { mode: 'umpp' } });
+    expect(content().querySelector('.gm-comment-hash')).not.toBeNull();
+    expect(content().querySelector('.gm-directive')?.textContent).toBe('#define');
+  });
+
+  it('follows a change of the syntax options without remounting', () => {
+    const text = '#define X 1\n';
+    const { rerender } = render(<CodeEditor value={text} syntax={{ mode: 'mush' }} />);
+    expect(content().querySelector('.gm-directive')).toBeNull();
+    rerender(<CodeEditor value={text} syntax={{ mode: 'umpp' }} />);
+    expect(content().querySelector('.gm-directive')).not.toBeNull();
   });
 
   it('calls onChange for edits made through the handle', () => {

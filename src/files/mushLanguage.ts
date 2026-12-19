@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MUSH files in the File Manager: the app's own highlighter, bracket marks and bracket checker
-// (the same the command window editor uses). Formatting (Expand / Collapse) is left for the editor
-// libraries: TODO(gmpp / editor-common) register FilesExtensions.formats here.
+// MUSH / umpp files in the File Manager: the gmpp-class highlighter (umpp mode: comments, directives,
+// macros and the MUSH layer; common lib/mushcode/gmpp), bracket marks and bracket checker. With a host
+// (gmpp.highlight on the bridge) gmpp's own tokens refine the local ones. Formatting (Expand / Collapse)
+// is registered by gmppExtensions (FilesExtensions.formats).
 import { linter, lintGutter } from '@codemirror/lint';
 import type { Extension } from '@codemirror/state';
 import { checkBalance } from '@common/lib/mushcode';
+import type { HighlightHost } from '@common/lib/mushcode/gmpp';
 import { mushBracketMatch, mushHighlight } from '../components/codeeditor/extensions';
 
-export const mushLanguage = async (): Promise<Extension> => [
-  mushHighlight,
+export const makeMushLanguage = (host?: HighlightHost) => async (): Promise<Extension> => [
+  mushHighlight({ mode: 'umpp', overlay: host ? { host, dev: import.meta.env.DEV } : undefined }),
   mushBracketMatch,
   lintGutter(),
   linter(
@@ -25,3 +27,6 @@ export const mushLanguage = async (): Promise<Extension> => [
     { delay: 150 },
   ),
 ];
+
+/** Without a bridge: the local highlighter alone. */
+export const mushLanguage = makeMushLanguage();

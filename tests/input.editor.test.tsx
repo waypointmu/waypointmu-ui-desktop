@@ -127,9 +127,9 @@ describe('editor mode (CodeMirror)', () => {
     expect(content()).toHaveAttribute('aria-label', 'Command editor');
     expect(content()).toHaveAttribute('role', 'textbox');
     typeText('&A me=$go *:@pemit %#=[add(1,#12)]');
-    expect(content().querySelector('.mc-attrdef')).not.toBeNull();
-    expect(content().querySelector('.mc-function')?.textContent).toBe('add');
-    expect(content().querySelector('.mc-substitution')).not.toBeNull();
+    expect(content().querySelector('.gm-attr-name')).not.toBeNull();
+    expect(content().querySelector('.gm-function')?.textContent).toBe('add');
+    expect(content().querySelector('.gm-sub-obj')).not.toBeNull();
     expect(document.querySelector('.cm-lineNumbers')).not.toBeNull();
   });
 

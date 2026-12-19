@@ -30,13 +30,15 @@ export interface DesktopCapsInput {
   bridge: DiskBridge;
   root: DiskRoot;
   caps: DiskCaps;
+  /** the "home" root of os mode (the player's home folder): what "~" means. Absent: "~" is the root. */
+  homeRoot?: DiskRoot;
   /** for tests: where "Copy" puts text */
   copy?: (text: string) => void | Promise<void>;
 }
 
-export function desktopCapabilities({ bridge, root, caps, copy }: DesktopCapsInput): ShellCapabilities {
+export function desktopCapabilities({ bridge, root, caps, homeRoot, copy }: DesktopCapsInput): ShellCapabilities {
   const has = (c: string): boolean => caps.capabilities.includes(c);
-  const home = caps.home ? trim(caps.home) : null;
+  const home = homeRoot ? trim(homeRoot.path) : null;
   const base = trim(root.path);
   const clip = copy ?? ((t: string) => navigator.clipboard?.writeText(t));
 
@@ -45,7 +47,7 @@ export function desktopCapabilities({ bridge, root, caps, copy }: DesktopCapsInp
     let t = typed.trim();
     if (t === '' || t === '.') return cwd;
     if (t === '~' || t.startsWith('~/')) {
-      // "~" is the player's home when the host says where it is, else the root itself
+      // "~" is the "home" root when the host has one, else the root itself
       t = home ? home + t.slice(1) : t === '~' ? base : `${base}/${t.slice(2)}`;
     }
     if (t.startsWith('/') || /^[A-Za-z]:[\\/]/.test(t)) {
@@ -62,8 +64,8 @@ export function desktopCapabilities({ bridge, root, caps, copy }: DesktopCapsInp
   };
 
   const reveal = has('revealFile');
-  // the system's trash is there on macOS (Windows' Recycle Bin is the host's to add); the virtual trash is the backend's own
-  const trashOk = (caps.policy?.trashOnRemove ?? /Mac/.test(navigator.platform)) || caps.policy?.trash === 'app' || caps.capabilities.includes('trashBin');
+  // the host trashes on every system (the system's trash, or its own where that cannot); Delete uses it
+  const trashOk = true;
   return {
     rootLabel: root.name || 'Folder',
     policy: caps.policy,

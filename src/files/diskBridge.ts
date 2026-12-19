@@ -19,7 +19,7 @@
 // No call takes an absolute path from the page.
 //
 //   method        params                                              data
-//   caps          {}                                                  { capabilities: string[], policy?: DiskPolicy, home?: string }
+//   caps          {}                                                  { capabilities, policy, trash }   (DiskCaps)
 //   roots.list    {}                                                  DiskRoot[]
 //   roots.pick    {}                                                  { root: DiskRoot | null }   (cancelled: null)
 //   roots.remove  { root }                                            {}   forgets the grant; files stay on disk
@@ -30,23 +30,24 @@
 //   mkdir         { root, path, parents? }                            DiskEntry
 //   rename        { root, from, to }                                  DiskEntry   inside one root; never replaces (exists)
 //   remove        { root, path, recursive? }                          {}   permanent
-//   trash         { root, path }                                      {}   to the OS Trash (macOS); else unsupported
+//   trash         { root, path }                                      { where: 'system'|'app', id? }   Windows: no id; the system trash's items are not listed
 //   reveal        { root, path }                                      {}   shows it in Finder / Explorer
 //   watch         { root }                                            {}   starts "disk:change" events for the root
 //   unwatch       { root }                                            {}
-//   trash.list    {}                                                  TrashItem[]   the virtual trash (ANNOUNCED, not in contract.go yet)
-//   trash.restore { id, to?, rename? }                                {}   rename: restore under a new name when the original is taken
+//   trash.list    {}                                                  DiskTrashItem[]   the app trash's items this caller may see
+//   trash.restore { id, to?: {root,path}, rename? }                   DiskEntry   exists unless rename; an orphan needs `to`
 //   trash.purge   { id }                                              {}
-//   trash.empty   { olderThanDays? }                                  {}
+//   trash.empty   { olderThanDays? }                                  { removed: n }
 //
 // Changes arrive as the Wails event "disk:change" with a DiskChange payload, coalesced: one per quiet
 // moment, a bounded number of paths, then `overflow` (list the root again).
 //
-// Mirrors contract.go as of d3f98ee (Policy in caps; roots "home" and "fs" in os mode). Open points with
-// the Go side: caps has no `home` (this client reads it when it appears; "~" is otherwise the root); the
-// trash.* methods, Policy.trash ('auto'|'system'|'app') and the code 'trash-full' are announced but not in
-// contract.go yet, so their wire names here are the announced ones; the capability that says the virtual
-// trash is available is read as 'trashBin' or Policy.trash === 'app'.
+// Mirrors contract.go as of 00df49a. In os mode the roots are "home" and "fs" (plus granted folders); "~" is
+// the "home" root. The Trash view is shown only when caps.trash.methods is not empty.
+//
+// How params travel: app_disk.go's binding is DiskCall(method string, params json.RawMessage), so the page
+// passes the params as an OBJECT (Wails encodes it; Go gets the object's JSON). `paramsAs: 'string'` is the
+// variant for a binding that takes the JSON as a string (JSON.stringify), should that signature ever be used.
 
 export type DiskErrorCode =
   | 'not-granted'
@@ -63,7 +64,7 @@ export type DiskErrorCode =
   | 'permission' // the OS refused (contract.go d3f98ee)
   | 'read-only' // the policy forbids changes
   | 'denied' // the policy denies the path
-  | 'trash-full' // the virtual trash has no room (announced; not in contract.go yet)
+  | 'trash-full' // the app trash is at its size cap; nothing was deleted to make room
   | 'gmpp'
   | 'panic'
   | 'io';
@@ -143,17 +144,35 @@ export interface DiskWriteRequest {
 
 export type DiskOp = 'create' | 'modify' | 'remove';
 
-/** One item of the app's virtual trash (announced shape). */
+/** One item of the app trash. Items the system trash took are not listed. */
 export interface DiskTrashItem {
   id: string;
   name: string;
-  /** root-relative path it was deleted from ("" when unknown) */
-  from: string;
-  root?: string;
+  /** the root it was trashed from ("" for an orphan) */
+  originalRoot: string;
+  /** its ABSOLUTE path then ("" for an orphan) */
+  originalPath: string;
   /** Unix milliseconds */
   deletedAt: number;
   size: number;
-  dir?: boolean;
+  kind: 'file' | 'dir' | 'link';
+  caller?: string;
+  /** its record is lost: listed only in os mode, and restored only with an explicit `to` */
+  orphan?: boolean;
+}
+
+export interface DiskTrashResult {
+  where: 'system' | 'app';
+  /** absent for the system trash on Windows, and for items the system trash keeps */
+  id?: string;
+}
+
+/** What caps says about the trash. Show the Trash view only when `methods` is not empty. */
+export interface DiskTrashCaps {
+  mode: 'auto' | 'system' | 'app';
+  effective: 'system' | 'app';
+  methods: string[];
+  maxBytes?: number;
 }
 
 export interface DiskChange {
@@ -182,16 +201,17 @@ export interface DiskPolicy {
   /** remove moves to the Trash */
   trashOnRemove?: boolean;
   symlinks?: 'follow-inside' | 'refuse' | 'os';
-  /** which trash: the system's, the app's own virtual one, or whichever works (announced) */
+  /** which trash: the system's, the app's own, or whichever works (default 'auto') */
   trash?: 'auto' | 'system' | 'app';
+  trashMaxBytes?: number;
+  trashMaxAgeDays?: number;
 }
 
 export interface DiskCaps {
   /** 'diskFiles', 'projectFolder', 'revealFile' */
   capabilities: string[];
   policy?: DiskPolicy;
-  /** the player's home folder (absolute, for "~" in the path bar and for display); absent: "~" is the root */
-  home?: string;
+  trash?: DiskTrashCaps;
 }
 
 export interface DiskBridge {
@@ -207,14 +227,14 @@ export interface DiskBridge {
   mkdir(root: string, path: string, parents?: boolean): Promise<DiskEntry>;
   rename(root: string, from: string, to: string): Promise<DiskEntry>;
   remove(root: string, path: string, recursive?: boolean): Promise<void>;
-  trash(root: string, path: string): Promise<void>;
+  trash(root: string, path: string): Promise<DiskTrashResult>;
   reveal(root: string, path: string): Promise<void>;
   watch(root: string): Promise<void>;
   unwatch(root: string): Promise<void>;
   trashList(): Promise<DiskTrashItem[]>;
-  trashRestore(id: string, opts?: { to?: string; rename?: boolean }): Promise<void>;
+  trashRestore(id: string, opts?: { to?: { root: string; path: string }; rename?: boolean }): Promise<DiskEntry>;
   trashPurge(id: string): Promise<void>;
-  trashEmpty(olderThanDays?: number): Promise<void>;
+  trashEmpty(olderThanDays?: number): Promise<number>;
   /** The "disk:change" event. Returns what stops listening. */
   onChange(cb: (c: DiskChange) => void): () => void;
 }
@@ -222,7 +242,7 @@ export interface DiskBridge {
 // ---- the real client: the Wails binding
 
 /** The one binding. Params go as an object; the reply is the envelope above. */
-export type DiskCall = (method: string, params: Record<string, unknown>) => Promise<DiskReply<unknown>>;
+export type DiskCall = (method: string, params: unknown) => Promise<DiskReply<unknown>>;
 
 interface WailsWindow {
   go?: { main?: { App?: { DiskCall?: (method: string, params: unknown) => Promise<DiskReply<unknown>> } } };
@@ -252,16 +272,18 @@ const wailsCall: DiskCall = async (method, params) => {
 export function createDiskBridge(
   call: DiskCall = wailsCall,
   onSubscribe: (cb: (c: DiskChange) => void) => () => void = wailsChanges,
+  /** how the host's binding takes params: an object (app_disk.go today) or a JSON string */
+  paramsAs: 'object' | 'string' = 'object',
 ): DiskBridge {
   const ask = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
-    const r = await call(method, params);
+    const r = await call(method, paramsAs === 'string' ? JSON.stringify(params) : params);
     if (r.ok) return r.data as T;
     throw new DiskError(r.error ?? { code: 'io', message: 'the host sent no reply' });
   };
   return {
     caps: async () => {
       const r = await ask<Partial<DiskCaps>>('caps');
-      return { capabilities: r.capabilities ?? [], policy: r.policy, home: r.home };
+      return { capabilities: r.capabilities ?? [], policy: r.policy, trash: r.trash };
     },
     rootsList: async () => (await ask<DiskRoot[] | null>('roots.list')) ?? [],
     rootsPick: async () => (await ask<{ root: DiskRoot | null }>('roots.pick')).root ?? null,
@@ -273,14 +295,14 @@ export function createDiskBridge(
     mkdir: (root, path, parents) => ask('mkdir', { root, path, parents }),
     rename: (root, from, to) => ask('rename', { root, from, to }),
     remove: async (root, path, recursive) => void (await ask('remove', { root, path, recursive })),
-    trash: async (root, path) => void (await ask('trash', { root, path })),
+    trash: async (root, path) => (await ask<DiskTrashResult | null>('trash', { root, path })) ?? { where: 'system' },
     reveal: async (root, path) => void (await ask('reveal', { root, path })),
     watch: async (root) => void (await ask('watch', { root })),
     unwatch: async (root) => void (await ask('unwatch', { root })),
     trashList: async () => (await ask<DiskTrashItem[] | null>('trash.list')) ?? [],
-    trashRestore: async (id, opts) => void (await ask('trash.restore', { id, ...opts })),
+    trashRestore: (id, opts) => ask('trash.restore', { id, ...opts }),
     trashPurge: async (id) => void (await ask('trash.purge', { id })),
-    trashEmpty: async (olderThanDays) => void (await ask('trash.empty', { olderThanDays })),
+    trashEmpty: async (olderThanDays) => (await ask<{ removed?: number } | null>('trash.empty', { olderThanDays }))?.removed ?? 0,
     onChange: onSubscribe,
   };
 }

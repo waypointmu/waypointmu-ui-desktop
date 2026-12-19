@@ -12,7 +12,7 @@ import { placesOf } from '../../src/files/places';
 
 const files = { 'a.txt': 'hello', 'proj/main.mush': 'think hi', 'proj/sub/deep.txt': 'deep' };
 const make = (o: ConstructorParameters<typeof MockDiskBridge>[0] = {}) =>
-  new MockDiskBridge({ roots: { r: { path: '/Users/me/work', files } }, home: '/Users/me', ...o });
+  new MockDiskBridge({ roots: { r: { path: '/Users/me/work', files } }, ...o });
 
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
@@ -55,10 +55,11 @@ describe('the backend adapter', () => {
 
 describe('the desktop capabilities', () => {
   const root = { id: 'r', name: 'work', path: '/Users/me/work' };
-  const caps = async (m = make()) => desktopCapabilities({ bridge: m, root, caps: await m.caps() });
+  const home = { id: 'home', name: 'me', path: '/Users/me/work/proj' };
+  const caps = async (m = make(), homeRoot?: typeof home) => desktopCapabilities({ bridge: m, root, caps: await m.caps(), homeRoot });
 
   it('goto resolves ~, absolute and relative paths inside the root, and refuses the rest', async () => {
-    const c = (await caps(make({ home: '/Users/me/work/proj' }))).gotoPath!;
+    const c = (await caps(make(), home)).gotoPath!;
     expect(c.resolve('~', '')).toBe('proj');
     expect(c.resolve('~/sub', '')).toBe('proj/sub');
     expect(c.resolve('/Users/me/work/proj/sub/', '')).toBe('proj/sub');
@@ -70,9 +71,8 @@ describe('the desktop capabilities', () => {
     expect(c.display('')).toBe('~/..'.slice(0, 0) + '/Users/me/work');
   });
 
-  it('without a known home, ~ is the root', async () => {
-    const m = make({ home: undefined });
-    const c = (await caps(m)).gotoPath!;
+  it('without a "home" root, ~ is the root', async () => {
+    const c = (await caps(make())).gotoPath!;
     expect(c.resolve('~', 'proj')).toBe('');
     expect(c.resolve('~/proj', '')).toBe('proj');
   });
@@ -131,12 +131,12 @@ describe('the screen', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Save/ }));
     await waitFor(async () => expect((await m.read('r', 'a.txt')).content).toBe('hello!'));
     expect(m.calls.some((c) => c.startsWith('write a.txt'))).toBe(true);
-    // the path bar: ~ is the player's home, here outside the root
+    // the path bar: with no "home" root, ~ is this root
     await userEvent.click(screen.getByRole('button', { name: 'Type a path' }));
     const box = screen.getByLabelText('Go to folder');
     await userEvent.clear(box);
     await userEvent.type(box, '~/elsewhere{enter}');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/not available/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not available|no folder/i);
     await userEvent.clear(box);
     await userEvent.type(box, '/Users/me/work/proj{enter}');
     expect(await screen.findByText('main.mush')).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('the screen', () => {
 
 describe('the virtual trash', () => {
   it('is shown only when the host says it has one, and Delete moves there and can be restored', async () => {
-    const m = make({ policy: { mode: 'os', trash: 'app', trashOnRemove: true } });
+    const m = make({ policy: { mode: 'os', trash: 'app' } });
     render(<FileManagerScreen bridge={m} onClose={() => {}} />);
     await screen.findByText(/proj/);
     expect(screen.getByRole('button', { name: 'Trash' })).toBeInTheDocument();
@@ -204,26 +204,51 @@ describe('the virtual trash', () => {
     expect(m.calls).toEqual(expect.arrayContaining(['trash.list', 'trash.restore t1']));
   });
 
-  it('a host with no trash of its own gets no Trash entry', async () => {
-    render(<FileManagerScreen bridge={make({ policy: { mode: 'os' }, capabilities: ['diskFiles'] })} onClose={() => {}} />);
+  it('the system trash is not listed: no Trash view (caps.trash.methods is empty), and Delete just moves there', async () => {
+    const m = make({ policy: { mode: 'os', trash: 'system' } });
+    render(<FileManagerScreen bridge={m} onClose={() => {}} />);
     await screen.findByText(/proj/);
     expect(screen.queryByRole('button', { name: 'Trash' })).toBeNull();
+    await userEvent.pointer({ keys: '[MouseRight]', target: screen.getByText('a.txt') });
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Move to trash/ }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Move to trash' })).pop()!);
+    await waitFor(() => expect(m.trashed).toEqual(['a.txt']));
+    expect(await screen.findByText(/Moved to the Trash: a.txt/)).toBeInTheDocument();
+    expect(await m.trashList()).toEqual([]);
+  });
+
+  it('an orphan is listed in os mode and restored only to a place the user names', async () => {
+    const m = make({ policy: { mode: 'os', trash: 'app' } });
+    m.addOrphan('lost.txt', 'found');
+    render(<FileManagerScreen bridge={m} onClose={() => {}} />);
+    await screen.findByText(/proj/);
+    await userEvent.click(screen.getByRole('button', { name: 'Trash' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Restore to/ }));
+    const box = await screen.findByLabelText('Path');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'back/lost.txt');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Restore' })).pop()!);
+    await waitFor(async () => expect((await m.read('r', 'back/lost.txt')).content).toBe('found'));
   });
 });
 
 describe('the virtual trash in the mock follows the announced contract', () => {
   it('restore refuses a taken name unless rename; purge and empty; trash-full', async () => {
     const m = make({ policy: { mode: 'os', trash: 'app' } });
-    await m.trash('r', 'a.txt');
+    expect(await m.trash('r', 'a.txt')).toEqual({ where: 'app', id: 't1' });
     await m.write({ root: 'r', path: 'a.txt', content: 'new' });
     const [item] = await m.trashList();
+    expect(item).toMatchObject({ originalRoot: 'r', originalPath: '/Users/me/work/a.txt', kind: 'file' });
     await expect(m.trashRestore(item.id)).rejects.toMatchObject({ code: 'exists' });
     await m.trashRestore(item.id, { rename: true });
     expect((await m.read('r', 'a (restored).txt')).content).toBe('hello');
     await m.trash('r', 'proj');
     expect(await m.trashList()).toHaveLength(1);
-    await m.trashEmpty();
+    expect(await m.trashEmpty()).toBe(1);
     expect(await m.trashList()).toHaveLength(0);
+    await expect(m.trashRestore('nope')).rejects.toMatchObject({ code: 'not-found' });
+    const o = m.addOrphan('x', 'y');
+    await expect(m.trashRestore(o)).rejects.toMatchObject({ code: 'bad-request' });
     m.binLimit = 0;
     await expect(m.trash('r', 'a.txt')).rejects.toMatchObject({ code: 'trash-full' });
   });

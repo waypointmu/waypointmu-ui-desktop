@@ -56,6 +56,70 @@ describe('the real client', () => {
   });
 });
 
+describe('params on the wire', () => {
+  const stub = (impl: (method: string, params: unknown) => unknown) => {
+    const w = window as unknown as { go?: unknown };
+    w.go = { main: { App: { DiskCall: async (m: string, p: unknown) => impl(m, p) } } };
+    return () => void delete w.go;
+  };
+  it('sends the params as an object, as app_disk.go\'s json.RawMessage binding takes them', async () => {
+    const seen: unknown[] = [];
+    const off = stub((_m, p) => (seen.push(p), { ok: true, data: [] }));
+    try {
+      await createDiskBridge().list('home', 'x');
+      expect(seen).toEqual([{ root: 'home', path: 'x' }]);
+    } finally {
+      off();
+    }
+  });
+  it('can send a JSON string instead, for a binding that takes paramsJSON', async () => {
+    const seen: unknown[] = [];
+    const off = stub((_m, p) => (seen.push(p), { ok: true, data: [] }));
+    try {
+      await createDiskBridge(undefined, undefined, 'string').list('home', 'x');
+      expect(seen).toEqual(['{"root":"home","path":"x"}']);
+      // and the mock's wire form takes both
+      const m = new MockDiskBridge({ roots: { r: { path: '/p', files: { a: 'x' } } } });
+      const viaString = createDiskBridge(mockDiskCall(m), () => () => {}, 'string');
+      expect((await viaString.list('r', '')).map((e) => e.name)).toEqual(['a']);
+    } finally {
+      off();
+    }
+  });
+});
+
+describe('the trash methods', () => {
+  it('use the contract\'s names and shapes', async () => {
+    const sent: [string, unknown][] = [];
+    const b = createDiskBridge(async (m, p) => {
+      sent.push([m, p]);
+      if (m === 'trash') return { ok: true, data: { where: 'app', id: 't1' } };
+      if (m === 'trash.empty') return { ok: true, data: { removed: 3 } };
+      if (m === 'trash.list') return { ok: true, data: [{ id: 't1', name: 'a', originalRoot: 'home', originalPath: '/Users/me/a', deletedAt: 1, size: 2, kind: 'file' }] };
+      if (m === 'trash.restore') return { ok: true, data: { name: 'a', path: 'a', kind: 'file', size: 2, modTime: 1, mode: 420 } };
+      return { ok: true, data: {} };
+    }, () => () => {});
+    expect(await b.trash('home', 'a')).toEqual({ where: 'app', id: 't1' });
+    expect((await b.trashList())[0].originalPath).toBe('/Users/me/a');
+    await b.trashRestore('t1', { to: { root: 'home', path: 'b' }, rename: true });
+    await b.trashPurge('t1');
+    expect(await b.trashEmpty(30)).toBe(3);
+    expect(sent.map((s) => s[0])).toEqual(['trash', 'trash.list', 'trash.restore', 'trash.purge', 'trash.empty']);
+    expect(sent[2][1]).toEqual({ id: 't1', to: { root: 'home', path: 'b' }, rename: true });
+    expect(sent[4][1]).toEqual({ olderThanDays: 30 });
+  });
+  it('a system trash on Windows answers with no id', async () => {
+    const b = createDiskBridge(async () => ({ ok: true, data: { where: 'system' } }), () => () => {});
+    expect(await b.trash('home', 'a')).toEqual({ where: 'system' });
+  });
+  it('caps carries the trash methods', async () => {
+    const m = new MockDiskBridge({ policy: { mode: 'os', trash: 'system' } });
+    expect((await m.caps()).trash).toEqual({ mode: 'system', effective: 'system', methods: [] });
+    const a = new MockDiskBridge({ policy: { mode: 'os', trash: 'app' } });
+    expect((await a.caps()).trash?.methods).toContain('trash.list');
+  });
+});
+
 describe('the mock follows contract.go', () => {
   const make = () => new MockDiskBridge({ roots: { r: { path: '/Users/me/proj', files: { 'a.txt': 'hi', 'd/x.mush': 'think x' } } } });
   const code = async (p: Promise<unknown>): Promise<string> => (await p.then(() => 'ok', (e: DiskError) => e.code));
@@ -103,8 +167,8 @@ describe('the mock follows contract.go', () => {
 
   it('read only policy refuses every write', async () => {
     const b = new MockDiskBridge({ roots: { r: { path: '/p', files: { a: 'x' } } }, policy: { mode: 'os', readOnly: true } });
-    expect(await code(b.write({ root: 'r', path: 'a', content: 'y' }))).toBe('unsupported');
-    expect(await code(b.mkdir('r', 'd'))).toBe('unsupported');
+    expect(await code(b.write({ root: 'r', path: 'a', content: 'y' }))).toBe('read-only');
+    expect(await code(b.mkdir('r', 'd'))).toBe('read-only');
     expect(await code(b.read('r', 'a'))).toBe('ok');
   });
 });

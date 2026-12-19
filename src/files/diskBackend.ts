@@ -40,20 +40,30 @@ export interface DiskBackend extends FileBackend {
 }
 
 /** A FileBackend over `root`. Trash and watch exist because the bridge has them; the shell's capabilities decide whether they are used. */
-/** The host's virtual trash as the panel's TrashBin: only the items deleted from this root. */
-function trashBinOf(bridge: DiskBridge, root: string): TrashBin {
+/**
+ * The host's app trash as the panel's TrashBin: the items that were trashed from under this root (their
+ * original ABSOLUTE path is made root-relative), and the orphans. Items the system trash took are not
+ * listed by the host, so they are not here either.
+ */
+function trashBinOf(bridge: DiskBridge, root: string, rootPath: string): TrashBin {
+  const base = rootPath.replace(/\/+$/, '');
+  const within = (abs: string): string | null => (abs === base ? '' : abs.startsWith(base + '/') ? abs.slice(base.length + 1) : null);
   return {
     list: async () =>
-      (await bridge.trashList())
-        .filter((t) => !t.root || t.root === root)
-        .map((t) => ({ id: t.id, name: t.name, from: t.from, deletedAt: t.deletedAt, size: t.size, dir: t.dir })),
-    restore: (id, opts) => bridge.trashRestore(id, opts?.asCopy ? { rename: true } : undefined),
+      (await bridge.trashList()).flatMap((t) => {
+        const from = t.orphan ? '' : within(t.originalPath);
+        if (from === null) return [];
+        return [{ id: t.id, name: t.name, from, deletedAt: t.deletedAt, size: t.size, dir: t.kind === 'dir', ...(t.orphan ? { orphan: true } : {}) }];
+      }),
+    restore: async (id, opts) => {
+      await bridge.trashRestore(id, { ...(opts?.asCopy ? { rename: true } : {}), ...(opts?.to !== undefined ? { to: { root, path: opts.to } } : {}) });
+    },
     purge: (id) => bridge.trashPurge(id),
-    empty: (days) => bridge.trashEmpty(days),
+    empty: async (days) => void (await bridge.trashEmpty(days)),
   };
 }
 
-export function diskBackend(bridge: DiskBridge, root: string, o: { trashBin?: boolean } = {}): DiskBackend {
+export function diskBackend(bridge: DiskBridge, root: string, o: { trashBin?: boolean; rootPath?: string } = {}): DiskBackend {
   const listeners = new Set<(e: WatchEvent) => void>();
   let off: (() => void) | null = null;
   let watching = false;
@@ -69,7 +79,7 @@ export function diskBackend(bridge: DiskBridge, root: string, o: { trashBin?: bo
 
   return {
     root,
-    ...(o.trashBin ? { trashBin: trashBinOf(bridge, root) } : {}),
+    ...(o.trashBin ? { trashBin: trashBinOf(bridge, root, o.rootPath ?? '') } : {}),
     list: async (dir) => (await bridge.list(root, dir)).map(toEntry),
     async stat(path) {
       try {
@@ -99,6 +109,7 @@ export function diskBackend(bridge: DiskBridge, root: string, o: { trashBin?: bo
       await bridge.remove(root, path, true);
     },
     async trash(path) {
+      // where it went ('system' or 'app') only matters to the Trash view, which lists the app's own
       await bridge.trash(root, path);
     },
     watch(_dir, on) {

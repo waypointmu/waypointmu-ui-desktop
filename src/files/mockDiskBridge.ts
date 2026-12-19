@@ -13,6 +13,7 @@ import {
   type DiskPolicy,
   type DiskReadResult,
   type DiskTrashItem,
+  type DiskTrashResult,
   type DiskRoot,
   type DiskWriteRequest,
 } from './diskBridge';
@@ -31,7 +32,6 @@ export interface MockOptions {
   /** folders already granted: id -> { absolute path, files (text) } */
   roots?: Record<string, { path: string; files?: Record<string, string> }>;
   policy?: DiskPolicy;
-  home?: string;
   capabilities?: string[];
   /** the largest file read or written, in bytes */
   maxBytes?: number;
@@ -62,13 +62,11 @@ export class MockDiskBridge implements DiskBridge {
   private watching = new Set<string>();
   private clock = 1_700_000_000_000;
   policy: DiskPolicy | undefined;
-  home: string | undefined;
   capabilities: string[];
   private maxBytes: number;
 
   constructor(o: MockOptions = {}) {
     this.policy = o.policy;
-    this.home = o.home;
     this.capabilities = o.capabilities ?? ['diskFiles', 'projectFolder', 'revealFile'];
     this.maxBytes = o.maxBytes ?? 32 << 20;
     for (const [id, r] of Object.entries(o.roots ?? {})) this.grant({ id, name: baseOf(r.path), path: r.path }, r.files);
@@ -129,7 +127,7 @@ export class MockDiskBridge implements DiskBridge {
     return { name: baseOf(path), path, kind: n.dir ? 'dir' : 'file', size: n.dir ? 0 : n.data.length, modTime: n.mod, mode: n.dir ? 0o755 : 0o644 };
   }
   private writable(): void {
-    if (this.policy?.readOnly) fail('unsupported', 'this location is read only');
+    if (this.policy?.readOnly) fail('read-only', 'this location is read only');
   }
   private log(m: string, p = ''): void {
     this.calls.push(p ? `${m} ${p}` : m);
@@ -140,9 +138,18 @@ export class MockDiskBridge implements DiskBridge {
 
   // ---- the contract
 
+  /** where a trash goes: the app's own (listable) or the system's (not listed) */
+  private get appTrash(): boolean {
+    return this.policy?.trash === 'app' || this.trashEffective === 'app';
+  }
+  /** what 'auto' resolves to on this mock */
+  trashEffective: 'system' | 'app' = 'system';
   async caps(): Promise<DiskCaps> {
     this.log('caps');
-    return { capabilities: [...this.capabilities], policy: this.policy, home: this.home };
+    const mode = this.policy?.trash ?? 'auto';
+    const effective = this.appTrash ? 'app' : 'system';
+    const methods = mode === 'system' ? [] : ['trash.list', 'trash.restore', 'trash.purge', 'trash.empty'];
+    return { capabilities: [...this.capabilities], policy: this.policy, trash: { mode, effective, methods } };
   }
   async rootsList(): Promise<DiskRoot[]> {
     this.log('roots.list');
@@ -266,54 +273,83 @@ export class MockDiskBridge implements DiskBridge {
   }
   /** Paths moved to the trash by trash(), for tests. */
   readonly trashed: string[] = [];
-  async trash(root: string, path: string): Promise<void> {
+  async trash(root: string, path: string): Promise<DiskTrashResult> {
     this.log('trash', path);
     this.writable();
     const r = this.need(root);
     const p = this.norm(path);
-    if (this.policy?.trash === 'app' || this.capabilities.includes('trashBin')) {
-      const n = r.nodes.get(p);
-      if (!n) fail('not-found', 'no such file or folder', path);
+    if (p === '') fail('outside-root', 'the root itself cannot be trashed', path);
+    const n = r.nodes.get(p);
+    if (!n) fail('not-found', 'no such file or folder', path);
+    let id: string | undefined;
+    if (this.appTrash) {
       if (this.bin.size >= this.binLimit) fail('trash-full', 'the trash is full', path);
       const nodes = [...r.nodes].filter(([q]) => q === p || q.startsWith(p + '/'));
-      const id = `t${++this.binSeq}`;
-      this.bin.set(id, { item: { id, name: baseOf(p), from: p, root, deletedAt: this.tick(), size: n!.data.length, dir: n!.dir }, nodes });
+      id = `t${++this.binSeq}`;
+      this.bin.set(id, {
+        item: { id, name: baseOf(p), originalRoot: root, originalPath: `${r.path.replace(/\/+$/, '')}/${p}`, deletedAt: this.tick(), size: n!.data.length, kind: n!.dir ? 'dir' : 'file' },
+        nodes,
+      });
     }
     await this.remove(root, path, true);
     this.trashed.push(path);
+    return this.appTrash ? { where: 'app', id } : { where: 'system' };
   }
   private bin = new Map<string, { item: DiskTrashItem; nodes: [string, Node][] }>();
   private binSeq = 0;
-  /** how many items the virtual trash takes before 'trash-full' */
+  /** how many items the app trash takes before 'trash-full' */
   binLimit = 1000;
+  /** An item whose record was lost, for tests: listed with orphan:true. */
+  addOrphan(name: string, text: string): string {
+    const id = `o${++this.binSeq}`;
+    this.bin.set(id, {
+      item: { id, name, originalRoot: '', originalPath: '', deletedAt: this.tick(), size: text.length, kind: 'file', orphan: true },
+      nodes: [['', { dir: false, data: enc.encode(text), mod: this.tick() }]],
+    });
+    return id;
+  }
   async trashList(): Promise<DiskTrashItem[]> {
     this.log('trash.list');
-    return [...this.bin.values()].map((b) => b.item);
+    return [...this.bin.values()].map((b) => b.item).filter((i) => !i.orphan || this.policy?.mode !== 'roots');
   }
-  async trashRestore(id: string, opts: { to?: string; rename?: boolean } = {}): Promise<void> {
+  async trashRestore(id: string, opts: { to?: { root: string; path: string }; rename?: boolean } = {}): Promise<DiskEntry> {
     this.log('trash.restore', id);
     this.writable();
     const b = this.bin.get(id) ?? fail('not-found', 'not in the trash', id);
-    const r = this.need(b.item.root ?? '');
-    let to = opts.to ? this.norm(opts.to) : b.item.from;
+    const rootId = opts.to?.root ?? b.item.originalRoot;
+    if (b.item.orphan && !opts.to) fail('bad-request', 'an orphan needs an explicit "to"', id);
+    const r = this.need(rootId);
+    const base = b.item.orphan ? '' : this.rel(r, b.item.originalPath);
+    let to = opts.to ? this.norm(opts.to.path) : base;
     if (r.nodes.has(to)) {
       if (!opts.rename) fail('exists', 'the name is taken', to);
       const dot = to.lastIndexOf('.') > to.lastIndexOf('/') ? to.lastIndexOf('.') : to.length;
       to = `${to.slice(0, dot)} (restored)${to.slice(dot)}`;
     }
     if (parentOf(to)) this.makeDirs(r, parentOf(to));
-    for (const [p, n] of b.nodes) r.nodes.set(to + p.slice(b.item.from.length), n);
+    for (const [p, n] of b.nodes) r.nodes.set(to + p.slice(base.length), n);
     this.bin.delete(id);
-    this.note(b.item.root ?? '', to, 'create');
+    this.note(rootId, to, 'create');
+    return this.entry(to, r.nodes.get(to), r);
+  }
+  private rel(r: MockRoot, abs: string): string {
+    return abs.startsWith(r.path.replace(/\/+$/, '') + '/') ? abs.slice(r.path.replace(/\/+$/, '').length + 1) : abs;
   }
   async trashPurge(id: string): Promise<void> {
     this.log('trash.purge', id);
     if (!this.bin.delete(id)) fail('not-found', 'not in the trash', id);
   }
-  async trashEmpty(olderThanDays?: number): Promise<void> {
+  async trashEmpty(olderThanDays?: number): Promise<number> {
     this.log('trash.empty');
     const cutoff = olderThanDays === undefined ? Infinity : this.clock - olderThanDays * 86_400_000;
-    for (const [id, b] of [...this.bin]) if (b.item.deletedAt < cutoff) this.bin.delete(id);
+    let removed = 0;
+    for (const [id, b] of [...this.bin]) {
+      if (b.item.deletedAt < cutoff) {
+        this.bin.delete(id);
+        removed++;
+      }
+    }
+    return removed;
   }
   /** Paths revealed, for tests. */
   readonly revealed: string[] = [];
@@ -344,7 +380,9 @@ export class MockDiskBridge implements DiskBridge {
  * so that createDiskBridge(mockDiskCall(mock)) exercises the real client against the mock.
  */
 export function mockDiskCall(m: MockDiskBridge): import('./diskBridge').DiskCall {
-  return async (method, p) => {
+  return async (method, raw) => {
+    // a binding that takes the params as a JSON string gets the same treatment as one that takes an object
+    const p = (typeof raw === 'string' ? (raw ? JSON.parse(raw) : {}) : (raw ?? {})) as Record<string, unknown>;
     const s = (k: string): string => String(p[k] ?? '');
     try {
       let data: unknown;
@@ -360,14 +398,14 @@ export function mockDiskCall(m: MockDiskBridge): import('./diskBridge').DiskCall
         case 'mkdir': data = await m.mkdir(s('root'), s('path'), p.parents === true); break;
         case 'rename': data = await m.rename(s('root'), s('from'), s('to')); break;
         case 'remove': data = (await m.remove(s('root'), s('path'), p.recursive === true)) ?? {}; break;
-        case 'trash': data = (await m.trash(s('root'), s('path'))) ?? {}; break;
+        case 'trash': data = await m.trash(s('root'), s('path')); break;
         case 'reveal': data = (await m.reveal(s('root'), s('path'))) ?? {}; break;
         case 'watch': data = (await m.watch(s('root'))) ?? {}; break;
         case 'unwatch': data = (await m.unwatch(s('root'))) ?? {}; break;
         case 'trash.list': data = await m.trashList(); break;
-        case 'trash.restore': data = (await m.trashRestore(s('id'), { to: p.to as string | undefined, rename: p.rename === true })) ?? {}; break;
+        case 'trash.restore': data = (await m.trashRestore(s('id'), { to: p.to as { root: string; path: string } | undefined, rename: p.rename === true })) ?? {}; break;
         case 'trash.purge': data = (await m.trashPurge(s('id'))) ?? {}; break;
-        case 'trash.empty': data = (await m.trashEmpty(p.olderThanDays as number | undefined)) ?? {}; break;
+        case 'trash.empty': data = { removed: await m.trashEmpty(p.olderThanDays as number | undefined) }; break;
         default: return { ok: false, error: { code: 'bad-request', message: `unknown method ${method}` } };
       }
       return { ok: true, data };

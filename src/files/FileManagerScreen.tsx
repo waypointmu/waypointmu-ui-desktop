@@ -44,7 +44,8 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
         const [caps, roots] = await Promise.all([bridge.caps(), bridge.rootsList()]);
         if (!live) return;
         const last = window.localStorage.getItem(LAST_ROOT);
-        setState({ phase: 'ready', caps, roots, root: roots.find((r) => r.id === last) ?? roots[0] ?? null });
+        // os mode: the player's home first, else where they were last
+        setState({ phase: 'ready', caps, roots, root: roots.find((r) => r.id === last) ?? roots.find((r) => r.id === 'home') ?? roots[0] ?? null });
       } catch (e) {
         if (live) setState({ phase: 'error', message: say(e) });
       }
@@ -68,12 +69,16 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
 
   const ready = state.phase === 'ready' ? state : null;
   const root = ready?.root ?? null;
-  const virtualTrash = !!ready && (ready.caps.policy?.trash === 'app' || ready.caps.capabilities.includes('trashBin'));
-  const backend = useMemo(() => (root ? diskBackend(bridge, root.id, { trashBin: virtualTrash }) : null), [bridge, root?.id, virtualTrash]);
+  // the Trash view only when the host lists trash items (caps.trash.methods)
+  const virtualTrash = !!ready && (ready.caps.trash?.methods.length ?? 0) > 0;
+  const backend = useMemo(
+    () => (root ? diskBackend(bridge, root.id, { trashBin: virtualTrash, rootPath: root.path }) : null),
+    [bridge, root?.id, root?.path, virtualTrash],
+  );
   useEffect(() => () => backend?.close(), [backend]);
   const capabilities: ShellCapabilities | undefined = useMemo(
-    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, copy }) : undefined),
-    [bridge, root, ready?.caps, copy],
+    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy }) : undefined),
+    [bridge, root, ready?.caps, ready?.roots, copy],
   );
 
   if (!ready || !root || !backend) {
@@ -113,7 +118,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
         title="File Manager"
         blurb={`${root.path}${ready.roots.length > 1 ? ' (more folders in the list)' : ''}`}
       />
-      {ready.caps.policy?.mode !== 'os' && (
+      {(ready.roots.length > 1 || ready.caps.policy?.mode !== 'os') && (
         <div className="wpf-rootbar" role="group" aria-label="Folders" style={{ position: 'fixed', right: 12, bottom: 12, zIndex: 10000, display: 'flex', gap: 8 }}>
           {ready.roots.length > 1 && (
             <select aria-label="Folder" value={root.id} onChange={(e) => choose(ready.roots.find((r) => r.id === e.target.value) ?? null)}>
@@ -124,9 +129,11 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
               ))}
             </select>
           )}
-          <button type="button" onClick={pick}>
-            Add a folder...
-          </button>
+          {ready.caps.policy?.mode !== 'os' && (
+            <button type="button" onClick={pick}>
+              Add a folder...
+            </button>
+          )}
         </div>
       )}
     </div>

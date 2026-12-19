@@ -219,6 +219,62 @@ export interface GmppSessionList {
   current: string | null;
 }
 
+// ---- finding the project's objects, and the define set of a game
+
+/** gmpp.discover: where the project's own files name an object: created.minc, existing/ or changes/. */
+export type GmppFoundIn = 'created' | 'existing' | 'changes';
+
+export interface GmppDiscoveredObject {
+  /** "#N" */
+  object: string;
+  dbref: number;
+  /** the #define names that stand for it */
+  names?: string[] | null;
+  sources: GmppFoundIn[];
+  files?: string[] | null;
+  tracked: boolean;
+}
+
+export interface GmppDiscovery {
+  objects: GmppDiscoveredObject[];
+  tracked: number;
+  /** the objects not tracked yet */
+  new: number;
+  counts: Record<string, number>;
+  notes?: string[] | null;
+}
+
+/** One combination of the project's switches built against the game's texts. */
+export interface GmppDefineCandidate {
+  name: string;
+  flags: string[];
+  defines: string[];
+  units: number;
+  equal: number;
+  differ: number;
+  absent: number;
+  score: number;
+  chosen?: boolean;
+}
+
+/** gmpp.suggestDefines: read-only probes of a game, and the define set that matches it. */
+export interface GmppDefineSuggestion {
+  /** the whole list suggested */
+  defines: string[];
+  add: string[];
+  remove: string[];
+  same: boolean;
+  /** reference: the game holds the original; test: it holds our changes */
+  role?: string;
+  created: { checked: number; exist: number; missing?: string[] | null };
+  reasons: string[];
+  candidates: GmppDefineCandidate[];
+  fetched: string[];
+  problems?: GmppProblem[] | null;
+}
+
+export type GmppSuggestDefinesResult = GmppJob & { suggestion?: GmppDefineSuggestion };
+
 // ---- long calls
 
 export type GmppJobStatus = 'done' | 'cancelled' | 'connection-lost' | 'error';
@@ -509,6 +565,8 @@ export interface GmppGameProfile {
   anchor?: string;
   errorPatterns?: string[];
   created?: string;
+  /** the -D flags this game is built with (INSTALL, WITH_EXISTING, ...): the define set that belongs to it */
+  defines?: string[];
 }
 
 /** minc.Decl: NO json tags, so the names are Go's. */

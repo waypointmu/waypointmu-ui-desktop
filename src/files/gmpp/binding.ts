@@ -89,7 +89,11 @@ export function useGameBinding(bridge: GmppBridge, root: string, dir: string, li
     () => seen.get(key) ?? NONE,
   );
   const setList = (next: Seen | ((l: Seen) => Seen)): void => {
-    seen.set(key, typeof next === 'function' ? next(seen.get(key) ?? NONE) : next);
+    const was = seen.get(key) ?? NONE;
+    const now = typeof next === 'function' ? next(was) : next;
+    // the same answer again is no news: nothing re-renders for it (a poll every 5 s must not stir the screen)
+    if (JSON.stringify(was) === JSON.stringify(now)) return;
+    seen.set(key, now);
     emit();
   };
   const alive = useRef(true);

@@ -3,13 +3,13 @@
 // The Game tab of a project folder: the tracked objects (add / remove), the game connection in use, and
 // "Check for changes" (gmpp.standing, a dry run over the live connection) with its three-part view, and the
 // writes that follow from it (gmpp.sync with apply, after a preview and an explicit click).
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { joinPath, parentOf, shown, type FileBackend } from '@common/files';
-import type { GmppFetchSummary, GmppProblem, GmppProjectRef, GmppStandingResult, GmppStandingUnit, GmppSyncResult } from '../gmppTypes';
+import type { GmppDefineSuggestion, GmppDiscovery, GmppFetchSummary, GmppGameProfile, GmppProblem, GmppProjectRef, GmppStandingResult, GmppStandingUnit, GmppSyncResult } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, parseObjects, sayError, sortObjects, useGmppEnv, useRunner } from './shared';
 import { StandingView, unitsOf } from './StandingView';
 import { GameChip } from './GameChip';
-import { hostPort, useGameBinding, worldName } from './binding';
+import { hostPort, profileFor, useGameBinding, worldName } from './binding';
 
 export interface GamePanelProps {
   backend: FileBackend;
@@ -71,6 +71,14 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
   const [trackMsg, setTrackMsg] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const tracked = sortObjects(project.config?.objects ?? []);
+  // the guided step for a project that tracks nothing: what its own files name
+  const [found, setFound] = useState<GmppDiscovery | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [findMsg, setFindMsg] = useState<string | null>(null);
+  const [suggest, setSuggest] = useState<GmppDefineSuggestion | null>(null);
+  const [suggestMsg, setSuggestMsg] = useState<string | null>(null);
+  const [saved, setSaved] = useState<GmppGameProfile | null>(null);
+  const suggestRunner = useRunner(bridge);
 
   const check = async (): Promise<void> => {
     setNote(null);
@@ -87,6 +95,103 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
       setOutcome({ kind: 'result', r });
     } catch (e) {
       setOutcome({ kind: 'error', message: sayError(e), code: codeOf(e) });
+    }
+  };
+
+  // "Find the project's objects": read the project's own files (no game is asked), offer what they name
+  const find = async (explicit: boolean): Promise<void> => {
+    setFindMsg(null);
+    try {
+      const d = await bridge.discover(root, dir);
+      const fresh = d.objects.filter((o) => !o.tracked);
+      setFound(d);
+      setPicked(new Set(fresh.map((o) => o.object)));
+      if (explicit && fresh.length === 0) setFindMsg(d.objects.length ? 'Every object the files name is tracked already.' : 'The project\'s files name no object: no created.minc, and no existing/ or changes/ file sets an attribute of an object by number or by a #define.');
+    } catch (e) {
+      if (explicit) setFindMsg(sayError(e));
+    }
+  };
+  const triedFind = useRef(false);
+  useEffect(() => {
+    if (!live || readOnly || tracked.length > 0 || triedFind.current) return;
+    triedFind.current = true;
+    void find(false);
+  }, [live, readOnly, tracked.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** tracks what was picked, then (with a connected game bound) checks it in the same go */
+  const trackPicked = async (andCheck: boolean): Promise<void> => {
+    const objs = [...picked];
+    if (!objs.length) return;
+    setTrackMsg(null);
+    try {
+      await bridge.trackAdd(root, dir, objs);
+    } catch (e) {
+      setTrackMsg(sayError(e));
+      return;
+    }
+    setFound(null);
+    onFilesChanged();
+    if (andCheck) await check();
+  };
+
+  // the game profile this connection has in the project, with the defines saved for it
+  useEffect(() => {
+    if (!live || !session) {
+      setSaved(null);
+      return;
+    }
+    let late = false;
+    bridge
+      .gamesList(root, dir)
+      .then((gs) => !late && setSaved(gs.find((g) => g.id === profileFor(session, gs).profile.id) ?? null))
+      .catch(() => !late && setSaved(null));
+    return () => void (late = true);
+  }, [bridge, root, dir, live, session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const suggestFor = async (): Promise<void> => {
+    setSuggest(null);
+    setSuggestMsg(null);
+    const open = await binding.refresh();
+    const s = binding.boundId ? open.find((x) => x.id === binding.boundId && x.state === 'connected') : undefined;
+    if (!s) {
+      setSuggestMsg(unboundText(binding));
+      return;
+    }
+    try {
+      const r = await suggestRunner.run((id) => bridge.suggestDefines({ root, dir, id, session: s.id }));
+      if (r.suggestion) setSuggest(r.suggestion);
+      else setSuggestMsg(r.status === 'cancelled' ? 'Stopped.' : (r.error ?? 'The game could not be read.'));
+    } catch (e) {
+      setSuggestMsg(sayError(e));
+    }
+  };
+
+  /** puts the suggested defines in force for the project, and keeps them with the game */
+  const useDefines = async (sg: GmppDefineSuggestion, remember: boolean): Promise<void> => {
+    setSuggestMsg(null);
+    try {
+      await bridge.optionsSet(root, dir, { addDefines: sg.add, removeDefines: sg.remove });
+      let said = `Defines now: ${sg.defines.join(' ') || 'none'}.`;
+      if (remember && session) {
+        const games = await bridge.gamesList(root, dir).catch(() => [] as GmppGameProfile[]);
+        const { profile } = profileFor(session, games);
+        const g = await bridge.gamesSave(root, dir, { ...profile, role: sg.role === 'reference' ? 'reference' : profile.role, defines: sg.defines });
+        setSaved(g);
+        said += ` Kept with the game ${shown(g.name ?? g.id)}.`;
+      }
+      setSuggest(null);
+      setSuggestMsg(said);
+    } catch (e) {
+      setSuggestMsg(sayError(e));
+    }
+  };
+  const useSaved = async (g: GmppGameProfile): Promise<void> => {
+    setSuggestMsg(null);
+    try {
+      await bridge.optionsSet(root, dir, { defines: g.defines ?? [] });
+      setSuggestMsg(`Defines now: ${(g.defines ?? []).join(' ') || 'none'} (those kept with ${shown(g.name ?? g.id)}).`);
+    } catch (e) {
+      setSuggestMsg(sayError(e));
     }
   };
 
@@ -184,6 +289,54 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
           </form>
         )}
         {trackMsg && <p role="alert">{trackMsg}</p>}
+        {live && !readOnly && (
+          <div className="wpg-find">
+            <div className="wpg-row">
+              <button type="button" onClick={() => void find(true)} disabled={busy}>
+                Find the project&apos;s objects
+              </button>
+              <span className="wpg-dim">Reads the project&apos;s own files (created.minc, existing/, changes/). No game is asked.</span>
+            </div>
+            {findMsg && <p role="status">{findMsg}</p>}
+            {found && found.objects.some((o) => !o.tracked) && (
+              <div role="group" aria-label="Objects the project's files name">
+                <p>
+                  The files name {found.objects.length} objects{found.tracked ? `, ${found.tracked} tracked already` : ''}. Pick the ones to track.
+                </p>
+                <ul className="wpg-objects">
+                  {found.objects
+                    .filter((o) => !o.tracked)
+                    .map((o) => (
+                      <li key={o.object}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={picked.has(o.object)}
+                            onChange={(e) => setPicked((p) => (e.target.checked ? new Set(p).add(o.object) : new Set([...p].filter((x) => x !== o.object))))}
+                          />{' '}
+                          {shown(o.object)}
+                        </label>{' '}
+                        <span className="wpg-dim">
+                          {[...(o.names ?? []), o.sources.map((x) => (x === 'created' ? 'made by this project' : x === 'existing' ? 'in existing/' : 'rewritten in changes/')).join(', ')].filter(Boolean).map(shown).join(' - ')}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+                <div className="wpg-row">
+                  <button type="button" onClick={() => void trackPicked(false)} disabled={busy || picked.size === 0}>
+                    Track the {picked.size} picked
+                  </button>
+                  {session && (
+                    <button type="button" className="primary" onClick={() => void trackPicked(true)} disabled={busy || picked.size === 0}>
+                      Track the {picked.size} picked and check for changes
+                    </button>
+                  )}
+                </div>
+                {!session && <p className="wpg-dim">Pick an open game below to check them against it in the same step.</p>}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <section aria-label="The game">
@@ -226,6 +379,29 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
           )}
         </div>
         {live && session && tracked.length === 0 && <p className="wpg-dim">Track at least one object to check it against the game.</p>}
+        {live && session && (
+          <div className="wpg-defs">
+            <div className="wpg-row">
+              <button type="button" onClick={() => void suggestFor()} disabled={busy || suggestRunner.running}>
+                Suggest defines for this game
+              </button>
+              <span className="wpg-dim">Reads the game (nothing is changed) to see whether the project is installed there and whose texts it holds.</span>
+            </div>
+            {saved?.defines && saved.defines.length > 0 && (
+              <p className="wpg-row">
+                Defines kept with this game: <strong>{saved.defines.map(shown).join(' ')}</strong>
+                {!readOnly && (
+                  <button type="button" onClick={() => void useSaved(saved)}>
+                    Use them
+                  </button>
+                )}
+              </p>
+            )}
+            <ProgressBar runner={suggestRunner} what="the probes" />
+            {suggestMsg && <p role="status">{suggestMsg}</p>}
+            {suggest && <SuggestView sg={suggest} readOnly={readOnly} onUse={(remember) => void useDefines(suggest, remember)} onClose={() => setSuggest(null)} />}
+          </div>
+        )}
         <ProgressBar runner={runner} what="the check" />
         {note && <p role="status">{note}</p>}
       </section>
@@ -305,6 +481,73 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
         />
       )}
     </div>
+  );
+}
+
+/** What the probes found and the define set they suggest: the reasons, the switches to change, and every set tried. */
+export function SuggestView({ sg, readOnly, onUse, onClose }: { sg: GmppDefineSuggestion; readOnly: boolean; onUse(remember: boolean): void; onClose(): void }) {
+  return (
+    <section aria-label="Suggested defines" className="wpg-suggest">
+      <h4>Suggested defines</h4>
+      <ul>
+        {sg.reasons.map((r, i) => (
+          <li key={i}>{shown(r)}</li>
+        ))}
+      </ul>
+      <p>
+        {sg.same ? (
+          <strong>The project&apos;s defines already match this game: {sg.defines.join(' ') || 'none'}.</strong>
+        ) : (
+          <>
+            Turn on: <strong>{sg.add.join(' ') || 'nothing'}</strong>. Turn off: <strong>{sg.remove.join(' ') || 'nothing'}</strong>. Defines then: {sg.defines.join(' ') || 'none'}.
+          </>
+        )}
+        {sg.role ? ` This game looks like a ${sg.role === 'reference' ? 'reference game (the original)' : 'test game'}.` : ''}
+      </p>
+      <details>
+        <summary>{sg.candidates.length} define sets tried</summary>
+        <table aria-label="Define sets tried">
+          <thead>
+            <tr>
+              <th>Switches on</th>
+              <th>Attributes set</th>
+              <th>Equal to the game</th>
+              <th>Different</th>
+              <th>Not in the game</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sg.candidates.map((c) => (
+              <tr key={c.name} aria-current={c.chosen ? 'true' : undefined}>
+                <td>
+                  {shown(c.name)}
+                  {c.chosen ? ' (chosen)' : ''}
+                </td>
+                <td>{c.units}</td>
+                <td>{c.equal}</td>
+                <td>{c.differ}</td>
+                <td>{c.absent}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      <div className="wpg-row">
+        {!readOnly && !sg.same && (
+          <button type="button" className="primary" onClick={() => onUse(false)}>
+            Use these defines
+          </button>
+        )}
+        {!readOnly && (
+          <button type="button" onClick={() => onUse(true)}>
+            Use them and keep them with this game
+          </button>
+        )}
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </section>
   );
 }
 

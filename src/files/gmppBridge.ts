@@ -16,6 +16,9 @@
 import type { HighlightRequest, LinesRequest, WireResult } from '@common/lib/mushcode/gmpp';
 import type { DiskErrorCode } from './diskBridge';
 import type {
+  GmppDiscovery,
+  GmppLiveReq,
+  GmppSuggestDefinesResult,
   GmppCanonicalOptions,
   GmppCheckSummary,
   GmppConfigPlan,
@@ -226,6 +229,10 @@ export interface GmppBridge {
   sessionCurrent(): Promise<GmppSession | null>;
   /** The game connections the player has open and which one is in front. identify: ask each connected one who is logged in (3 commands against its quota). */
   sessionList(opts?: { identify?: boolean }): Promise<GmppSessionList>;
+  /** The objects the project's own files name (created.minc, existing/, changes/): offline, nothing is tracked by it. */
+  discover(root: string, dir: string): Promise<GmppDiscovery>;
+  /** Which define set matches the game on a connection: read-only probes of the game. Nothing is changed. */
+  suggestDefines(req: GmppLiveReq & { objects?: string[]; maxFlags?: number }): Promise<GmppSuggestDefinesResult>;
   fetch(req: GmppFetchReq): Promise<GmppFetchResult>;
   sync(req: GmppSyncReq): Promise<GmppSyncResult>;
   standing(req: GmppStandingReq): Promise<GmppStandingResult>;
@@ -351,6 +358,19 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
         const s = (await ask<{ session: GmppSession | null } | null>('gmpp.session.current'))?.session ?? null;
         return { sessions: s ? [s] : [], current: s?.id ?? null };
       }
+    },
+    discover: async (root, dir) => {
+      const r = await ask<{ discovery: GmppDiscovery }>('gmpp.discover', { root, dir });
+      const d = r.discovery;
+      return { ...d, objects: arr(d.objects).map((o) => ({ ...o, sources: arr(o.sources), names: arr(o.names), files: arr(o.files) })), counts: rec(d.counts), notes: arr(d.notes) };
+    },
+    suggestDefines: async (req) => {
+      const r = await job<GmppSuggestDefinesResult>('gmpp.suggestDefines', withId(req) as unknown as Record<string, unknown>);
+      const s = r.suggestion;
+      return {
+        ...r,
+        suggestion: s && { ...s, defines: arr(s.defines), add: arr(s.add), remove: arr(s.remove), reasons: arr(s.reasons), candidates: arr(s.candidates).map((c) => ({ ...c, flags: arr(c.flags), defines: arr(c.defines) })), fetched: arr(s.fetched), problems: arr(s.problems), created: { ...s.created, missing: arr(s.created?.missing) } },
+      };
     },
     fetch: async (req) => {
       const r = await job<GmppFetchResult>('gmpp.fetch', withId(req) as unknown as Record<string, unknown>);

@@ -32,7 +32,7 @@ const K = {
   syncBuild: keys<T.GmppSyncBuild>()({ n: 1, id: 1 }),
   sync: keys<T.GmppSyncReport>()({ scope: 1, dump: 1, tracked: 1, trackedInDump: 1, trackedMissingFromDump: 1, dumpSections: 1, build: 1, counts: 1, refused: 1, items: 1, notes: 1, apply: 1, timingsMicros: 1, attributesOfObjectsNotInDump: 1, baseSnapshot: 1, baseCoverage: 1, trackedNotInBase: 1, liveCoverage: 1, oursAttributes: 1, gameAttributes: 1 }),
   syncItem: keys<T.GmppSyncItem>()({ id: 1, dbref: 1, attr: 1, status: 1, file: 1, line: 1, game: 1, ours: 1, base: 1, action: 1, refusedCode: 1, refusedWhy: 1, applied: 1, detail: 1, commentsLost: 1 }),
-  game: keys<T.GmppGameProfile>()({ v: 1, id: 1, name: 1, role: 1, bindings: 1, baseRef: 1, lastBuild: 1, lastSnapshot: 1, tracked: 1, pace: 1, marker: 1, charset: 1, anchor: 1, errorPatterns: 1, created: 1 }),
+  game: keys<T.GmppGameProfile>()({ v: 1, id: 1, name: 1, role: 1, bindings: 1, baseRef: 1, lastBuild: 1, lastSnapshot: 1, tracked: 1, pace: 1, marker: 1, charset: 1, anchor: 1, errorPatterns: 1, created: 1, defines: 1 }),
   bindings: keys<T.GmppGameBindings>()({ path: 1, fingerprint: 1 }),
   plan: keys<T.GmppUploadPlan>()({ planId: 1, compiled: 1, schedule: 1 }),
   compiled: keys<T.GmppCompiledInfo>()({ commands: 1, creates: 1, diagnostics: 1, fatal: 1 }),

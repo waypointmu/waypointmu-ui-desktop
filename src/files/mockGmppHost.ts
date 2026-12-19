@@ -15,7 +15,7 @@ import { createGmppBridge, type GmppBridge, type GmppCall, type GmppReply } from
 import type { GmppProgress } from './gmppTypes';
 import { scriptWorkbench, type MockWorkbench, type MockWorkbenchModel } from './mockWorkbench';
 
-export const LONG_METHODS = ['gmpp.fetch', 'gmpp.sync', 'gmpp.standing', 'gmpp.upload.run', 'gmpp.upload.verify', 'gmpp.init'] as const;
+export const LONG_METHODS = ['gmpp.fetch', 'gmpp.sync', 'gmpp.standing', 'gmpp.upload.run', 'gmpp.upload.verify', 'gmpp.init', 'gmpp.suggestDefines'] as const;
 
 export interface MockJob {
   id: string;

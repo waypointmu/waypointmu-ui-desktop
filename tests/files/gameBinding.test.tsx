@@ -2,6 +2,7 @@
 // the Upload dialog all follow it.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useMemo } from 'react';
 import { describe, expect, it } from 'vitest';
 import { hostPort, useGameBinding, profileFor, profileIdOf, whyNot, worldName } from '../../src/files/gmpp/binding';
 import { openFile, useCleanState } from './workbenchHelpers';
@@ -143,7 +144,9 @@ describe('the Game tab follows the binding', () => {
 
 describe('the binding is kept for the session', () => {
   function Probe({ host }: { host: ReturnType<typeof workbenchHost>['host'] }) {
-    const b = useGameBinding(host.bridge(), 'r', 'proj', true);
+    // one bridge for the life of the component: a new one on every render would make the hook ask again on every render
+    const bridge = useMemo(() => host.bridge(), [host]);
+    const b = useGameBinding(bridge, 'r', 'proj', true);
     return (
       <div>
         <span data-testid="bound">{b.boundId ?? 'none'}</span>

@@ -15,6 +15,7 @@ import { gmppHighlightHost } from './gmppHighlight';
 import { makeMushLanguage } from './mushLanguage';
 import { claimedDirFor, findingsClaimed } from './gmpp/workbench/claims';
 import { workbenchExtension } from './gmpp/workbench/useWorkbench';
+import { baselineFinding } from './gmpp/baselineStore';
 
 /** The file type id of a detection kind (see fileTypes.ts), or null: no opinion. */
 export function typeOfKind(kind: string, confidence: number): string | null {
@@ -92,6 +93,8 @@ export function gmppExtensions({ bridge, root, avail, connect }: GmppExtensionIn
       try {
         const u = await bridge.updateFile(root, dir, name, text);
         const out: Finding[] = u.diagnostics.filter((d) => !d.file || d.file === name).map((d) => ({ severity: sev(d.severity), message: d.message, line: d.line }));
+        const held = baselineFinding(root, dir, name);
+        if (held) out.push(held);
         try {
           for (const f of await bridge.lint(root, dir, name)) {
             if (f.file && f.file !== name) continue;

@@ -10,6 +10,7 @@ import { Modal, ProgressBar, codeOf, parseObjects, sayError, sortObjects, useGmp
 import { StandingView, unitsOf } from './StandingView';
 import { GameChip } from './GameChip';
 import { MatchPanel } from './MatchPanel';
+import { BaselinePanel } from './BaselinePanel';
 import { hostPort, profileFor, useGameBinding, worldName } from './binding';
 
 export interface GamePanelProps {
@@ -402,6 +403,9 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
             {suggestMsg && <p role="status">{suggestMsg}</p>}
             {suggest && <SuggestView sg={suggest} readOnly={readOnly} onUse={(remember) => void useDefines(suggest, remember)} onClose={() => setSuggest(null)} />}
           </div>
+        )}
+        {live && (
+          <BaselinePanel session={session} sessions={binding.sessions} readOnly={readOnly} busy={busy || suggestRunner.running} onFilesChanged={onFilesChanged} />
         )}
         {live && session && tracked.length > 0 && (
           <MatchPanel

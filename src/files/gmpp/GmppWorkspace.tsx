@@ -9,6 +9,7 @@ import type { GmppProjectRef } from '../gmppTypes';
 import { GamePanel, dirPath } from './GamePanel';
 import { GmppEnvProvider, sayError, type GmppEnv } from './shared';
 import { UploadDialog } from './UploadDialog';
+import { BaselineNotice } from './BaselineNotice';
 
 /** What probe() hands the pane. */
 export interface GmppWorkspaceInfo {
@@ -87,6 +88,7 @@ export function GmppWorkspace(props: GmppWorkspaceProps) {
   return (
     <GmppEnvProvider value={env}>
       <div className="wpg-pane wpp-results">
+        <BaselineNotice live={live} readOnly={readOnly} onFilesChanged={onFilesChanged} />
         <div className="wpp-tabs" role="tablist" aria-label="Project" onKeyDown={onKey}>
           {TABS.map((t) => (
             <button

@@ -16,6 +16,10 @@
 import type { HighlightRequest, LinesRequest, WireResult } from '@common/lib/mushcode/gmpp';
 import type { DiskErrorCode } from './diskBridge';
 import type {
+  GmppBaselineStatusResult,
+  GmppBindBaselineResult,
+  GmppCreateBaselineJob,
+  GmppSnapshotDiff,
   GmppDiscovery,
   GmppLiveReq,
   GmppSuggestDefinesResult,
@@ -153,6 +157,8 @@ export function errorOf(e: { code?: string; message?: string; path?: string } | 
 }
 
 const arr = <T>(x: readonly T[] | null | undefined): T[] => (x ? [...x] : []);
+const normBind = (b: GmppBindBaselineResult): GmppBindBaselineResult => ({ ...b, edited: arr(b.edited), written: arr(b.written), removed: arr(b.removed), defines: arr(b.defines), notes: arr(b.notes) });
+const normDiff = (d: GmppSnapshotDiff): GmppSnapshotDiff => ({ ...d, added: arr(d.added), removed: arr(d.removed), changed: arr(d.changed) });
 const rec = <T>(x: Record<string, T> | null | undefined): Record<string, T> => x ?? {};
 
 // ---- normalizers: nil slices and maps become empty ones, and nothing else changes
@@ -239,6 +245,16 @@ export interface GmppBridge {
   match(req: GmppLiveReq & { objects?: string[]; names?: Record<string, string>; candidates?: string[]; noLookup?: boolean }): Promise<GmppMatchResult>;
   /** Records a confirmed mapping ("#project": "#game") as the base of the game and keeps it in the game's profile. */
   matchAdopt(req: GmppLiveReq & { game: string; map: Record<string, string>; source?: 'game' | 'existing'; name?: string }): Promise<GmppAdoptBaseResult>;
+  /** Which game the project's existing/ folder shows and whether a file of it was edited by hand; with game: what the store holds for that game. */
+  baselineStatus(root: string, dir: string, game?: string): Promise<GmppBaselineStatusResult>;
+  /** Makes existing/ show the baseline of the game the project is bound to (the folder's game is saved first). edited answers hand edits: 'keep' or 'discard'. */
+  baselineBind(root: string, dir: string, game: string, edited?: 'keep' | 'discard'): Promise<GmppBindBaselineResult>;
+  /** Reads the project's objects from the game (read-only) and makes them the game's baseline; existing/ then shows it. */
+  baselineCreate(req: GmppLiveReq & { game: string; objects?: string[]; edited?: 'keep' | 'discard' }): Promise<GmppCreateBaselineJob>;
+  /** Puts hand-edited or missing files of existing/ back (the named ones, else all). Returns the files restored. */
+  baselineRestore(root: string, dir: string, files?: string[]): Promise<string[]>;
+  /** What the last move of the game's baseline changed; null when it has not moved. */
+  baselineCompare(root: string, dir: string, game: string): Promise<GmppSnapshotDiff | null>;
   fetch(req: GmppFetchReq): Promise<GmppFetchResult>;
   sync(req: GmppSyncReq): Promise<GmppSyncResult>;
   standing(req: GmppStandingReq): Promise<GmppStandingResult>;
@@ -396,6 +412,24 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
     matchAdopt: async (req) => {
       const r = await job<GmppAdoptBaseResult>('gmpp.match.adopt', withId(req) as unknown as Record<string, unknown>);
       return r.adopted ? { ...r, adopted: { ...r.adopted, missing: arr(r.adopted.missing), problems: arr(r.adopted.problems) } } : r;
+    },
+    baselineStatus: async (root, dir, game) => {
+      const r = await ask<GmppBaselineStatusResult>('gmpp.baseline.status', { root, dir, ...(game ? { game } : {}) });
+      return { ...r, status: { ...r.status, edited: arr(r.status.edited), missing: arr(r.status.missing), extra: arr(r.status.extra) } };
+    },
+    baselineBind: async (root, dir, game, edited) => {
+      const r = await ask<{ bind: GmppBindBaselineResult }>('gmpp.baseline.bind', { root, dir, game, ...(edited ? { edited } : {}) });
+      return normBind(r.bind);
+    },
+    baselineCreate: async (req) => {
+      const r = await job<GmppCreateBaselineJob>('gmpp.baseline.create', withId(req) as unknown as Record<string, unknown>);
+      const c = r.created;
+      return { ...r, created: c && { ...c, problems: arr(c.problems), bind: c.bind && normBind(c.bind), diff: c.diff && normDiff(c.diff) } };
+    },
+    baselineRestore: async (root, dir, files) => arr((await ask<{ restored: string[] }>('gmpp.baseline.restore', { root, dir, ...(files?.length ? { files } : {}) })).restored),
+    baselineCompare: async (root, dir, game) => {
+      const r = await ask<{ diff: GmppSnapshotDiff | null }>('gmpp.baseline.compare', { root, dir, game });
+      return r.diff ? normDiff(r.diff) : null;
     },
     fetch: async (req) => {
       const r = await job<GmppFetchResult>('gmpp.fetch', withId(req) as unknown as Record<string, unknown>);

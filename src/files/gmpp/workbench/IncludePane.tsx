@@ -11,6 +11,7 @@ import type { GmppIncludeNode } from '../../gmppTypes';
 import { sayError } from '../shared';
 import { useWb } from './context';
 import { absOf } from './store';
+import { gameName, useBaseline } from '../baselineStore';
 import { words } from './words';
 
 export const STATE_MARK: Record<string, { mark: string; text: string }> = {
@@ -46,6 +47,7 @@ export function IncludePane() {
   const tree = w.state.tree;
   const [mode, setMode] = useState<'order' | 'folder'>('order');
   const [q, setQ] = useState('');
+  const bl = useBaseline(w.root, w.dir);
   if (w.state.error && !tree) return <p role="alert" className="wpp-note">{shown(words(w.state.error))}</p>;
   if (!tree) return <p role="status" className="wpp-note">Reading the includes...</p>;
   const t = tree;
@@ -65,6 +67,12 @@ export function IncludePane() {
         <strong className="wbi-proj" title={w.dir}>{shown(w.dir === '.' || w.dir === '' ? 'Project' : w.dir.slice(w.dir.lastIndexOf('/') + 1))}</strong>
         <span className="wbi-main" title={`Main file: ${t.node.name}`}>{shown(t.node.name)}</span>
       </div>
+      {bl.status?.labeled && (
+        <p className="wpp-note wbi-baseline" title="existing/ is generated from the store: binding the project to another game swaps it">
+          existing/<span className="wpg-pill">baseline of {shown(gameName(bl.status.game ?? '', w.binding.sessions))}</span>
+          {((bl.status.edited ?? []).length > 0) && <span className="wpg-pill" role="status">{(bl.status.edited ?? []).length} edited by hand</span>}
+        </p>
+      )}
       {/* the sentence is for screen readers and the tooltip; the chips are what is seen */}
       <p className="wbi-sr" aria-label="Include counts">{t.files} files, {t.missing} missing, {t.ambiguous} ambiguous, {t.cycles} cycles, {t.off} switched off, {t.outside} outside</p>
       <div className="wbi-chips" aria-hidden="true" title={`${t.files} files, ${t.missing} missing, ${t.ambiguous} ambiguous, ${t.cycles} cycles, ${t.off} switched off, ${t.outside} outside`}>
@@ -88,7 +96,7 @@ export function IncludePane() {
         <div className="wbi-folders" aria-label="Files by folder">
           {[...folders.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([d, list]) => (
             <details key={d} open className="wbi-folder">
-              <summary title={d}>{shown(d === '.' ? 'project folder' : d)} <span className="wbi-n">{list.length}</span></summary>
+              <summary title={d}>{shown(d === '.' ? 'project folder' : d)} <span className="wbi-n">{list.length}</span>{bl.status?.labeled && (d === bl.status.root || d.startsWith(bl.status.root + '/')) && <span className="wpg-pill">baseline of {shown(gameName(bl.status.game ?? '', w.binding.sessions))}</span>}</summary>
               <ul className="wpp-tree wbi-flat">
                 {list.map((f) => <FileRow key={f.node.path || f.node.name} f={f} base />)}
               </ul>
@@ -109,6 +117,8 @@ function FileRow({ f, base }: { f: { node: GmppIncludeNode; times: number }; bas
   const w = useWb();
   const { node: n, times } = f;
   const st = stateOf(n.state);
+  const bl = useBaseline(w.root, w.dir);
+  const edited = (bl.status?.edited ?? []).includes(n.path || n.name);
   const name = base ? (n.path || n.name).slice((n.path || n.name).lastIndexOf('/') + 1) : n.path || n.name;
   return (
     <li className={`wbi-node wbi-${n.state}`}>
@@ -124,6 +134,7 @@ function FileRow({ f, base }: { f: { node: GmppIncludeNode; times: number }; bas
         <span className="wpp-name">{shown(name)}</span>
         {n.state !== 'ok' && <span className="wpp-mark">{st.text}</span>}
         {times > 1 && <span className="wpp-mark">x{times}</span>}
+        {edited && <span className="wpp-mark">edited by hand</span>}
       </button>
     </li>
   );

@@ -15,6 +15,7 @@ import type { WorkspaceTabContext } from '../GmppWorkspace';
 import { UploadDialog } from '../UploadDialog';
 import { UploadGate, type Gate } from './UploadGate';
 import { useGameBinding } from '../binding';
+import { baselineFinding, useBaseline } from '../baselineStore';
 import { chipText } from '../GameChip';
 import { ConfigPlanDialog } from './ConfigPlanDialog';
 import { DefineManager } from './DefineManager';
@@ -335,6 +336,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     [symbolAt, bridge, root, dir, state.entry, openFile],
   );
 
+  const baseline = useBaseline(root, dir);
   const findings = useMemo<Finding[] | undefined>(() => {
     if (rel === null || store === idle) return undefined;
     const out: Finding[] = [];
@@ -356,8 +358,10 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
       const message = f.label ? `${f.label}: ${f.message}` : f.message;
       if (!out.some((o) => o.line === (f.line ?? 0) && o.message === message)) out.push({ severity: sev, message, line: f.line ?? 0 });
     }
+    const held = baselineFinding(root, dir, rel);
+    if (held) out.push(held);
     return out;
-  }, [rel, store, state.summary, state.lint, state.diag]);
+  }, [rel, store, state.summary, state.lint, state.diag, baseline]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const projectRef: GmppProjectRef = ref ?? { found: false, role: 'none', dir };
   const tabCtx: WorkspaceTabContext = {

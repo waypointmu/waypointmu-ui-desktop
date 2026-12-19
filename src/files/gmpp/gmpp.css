@@ -72,3 +72,10 @@
 .wpg-adv .wpg-fields { margin-top: 6px; display: grid; gap: 8px; }
 .wpg-adv label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
 .wpg-adv input { font: inherit; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; padding: 4px 8px; }
+
+/* the baseline: one calm line when existing/ changes under the player, and the Game tab's section */
+.wpg-baseline-notice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; margin: 0 0 4px; border-left: 3px solid var(--ui-border); font-size: 0.85rem; }
+.wpg-baseline-notice.wpg-bn-choice, .wpg-baseline-notice.wpg-bn-error { border-left-color: var(--ui-warn); }
+.wpg-baseline-notice .wpg-bn-x { margin-left: auto; }
+.wpg-baseline h4 { margin: 8px 0 2px; }
+.wpg-pill { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--ui-border); border-radius: 8px; font-size: 0.72rem; color: var(--ui-text-dim); }

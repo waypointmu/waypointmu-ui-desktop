@@ -1353,3 +1353,86 @@ export interface GmppMincWritten {
   names: { name: string; dbref: string }[];
   reason?: string;
 }
+
+// ---- the baseline: existing/ as the working view of one game's baseline
+
+/** What the existing/ folder shows and whether anything in it was edited by hand. */
+export interface GmppBaselineStatus {
+  /** the folder has a manifest: it says which game it shows */
+  labeled: boolean;
+  game?: string;
+  snapshot?: string;
+  created?: string;
+  root: string;
+  files: number;
+  /** files whose bytes no longer match what was written, files that were taken out, and files of the person's own */
+  edited?: string[] | null;
+  missing?: string[] | null;
+  extra?: string[] | null;
+  /** existing/ has files and no label yet */
+  hasFiles?: boolean;
+}
+
+/** What the store holds for one game. */
+export interface GmppBaselineGame {
+  id: string;
+  hasBaseline: boolean;
+  snapshot?: string;
+  objects: number;
+  created?: string;
+  moves: number;
+}
+
+export interface GmppBaselineStatusResult {
+  status: GmppBaselineStatus;
+  /** the project has a store */
+  store: boolean;
+  game?: GmppBaselineGame;
+}
+
+export type GmppBaselineOutcome = 'none' | 'unchanged' | 'switched' | 'no-baseline' | 'needs-choice' | 'created';
+
+export interface GmppBindBaselineResult {
+  outcome: GmppBaselineOutcome;
+  game?: string;
+  previous?: string;
+  shown?: string;
+  hasBaseline: boolean;
+  files: number;
+  snapshot?: string;
+  created?: string;
+  savedPrevious?: boolean;
+  keptSnapshot?: string;
+  edited?: string[] | null;
+  written?: string[] | null;
+  removed?: string[] | null;
+  profile?: GmppGameProfile | null;
+  defines?: string[] | null;
+  notes?: string[] | null;
+}
+
+/** The changes between two snapshots, by object. */
+export interface GmppSnapshotDiff {
+  a: string;
+  b: string;
+  added: { key: string }[];
+  removed: { key: string }[];
+  changed: { key: string }[];
+  unchanged: number;
+  attrs?: Record<string, { added?: string[]; removed?: string[]; changed?: string[] }>;
+}
+
+export interface GmppCreateBaselineResult {
+  outcome: GmppBaselineOutcome;
+  game: string;
+  refresh?: boolean;
+  snapshot?: string;
+  previous?: string;
+  objects: number;
+  fetched: number;
+  problems?: { object?: string; kind: string; message: string }[] | null;
+  diff?: GmppSnapshotDiff | null;
+  bind?: GmppBindBaselineResult;
+}
+
+export type GmppCreateBaselineJob = GmppJob & { created?: GmppCreateBaselineResult };

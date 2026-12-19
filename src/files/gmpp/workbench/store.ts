@@ -9,6 +9,7 @@ import { GmppError, type GmppBridge } from '../../gmppBridge';
 import type {
   GmppCheckSummary,
   GmppDefinesReport,
+  GmppDiagnostic,
   GmppDryRun,
   GmppIncludeTree,
   GmppLinesAt,
@@ -45,6 +46,8 @@ export interface WbState {
   /** switched-off ranges, by file relative to dir */
   off: Record<string, { from: number; to: number }[]>;
   lint: Record<string, GmppLintFinding[]>;
+  /** the diagnostics the project gave for a file's text the last time it was sent (gmpp.updateFile) */
+  diag: Record<string, GmppDiagnostic[]>;
   /** refreshes in flight */
   busy: number;
   /** the text changed and the output has not caught up */
@@ -117,6 +120,7 @@ export class WorkbenchStore {
       dry: null,
       off: {},
       lint: {},
+      diag: {},
       busy: 0,
       stale: false,
       error: null,
@@ -147,7 +151,8 @@ export class WorkbenchStore {
   watch(file: string | null): void {
     if (file === this.watched) return;
     this.watched = file;
-    if (file !== null) void this.refreshFile(file, this.gen);
+    // before the first build the build itself reads the file's reports; after it, ask for this file's
+    if (file !== null && this.state.summary) void this.refreshFile(file, this.gen);
   }
 
   // ---- reading
@@ -304,6 +309,16 @@ export class WorkbenchStore {
 
   // ---- text typed in the editor
 
+  /** The text of a file as it stands when it is first looked at: the project is told once (no build), for its diagnostics. */
+  async observe(file: string, text: string): Promise<void> {
+    try {
+      const u = await this.bridge.updateFile(this.root, this.dir, file, text);
+      this.set({ diag: { ...this.state.diag, [file]: u.diagnostics } });
+    } catch (e) {
+      if (!(e instanceof GmppError && e.code === 'unsupported')) this.set({ writeError: errorOf(e) });
+    }
+  }
+
   /** The editor's text of `file` changed: the project is told after a pause, then only what shows is read again. */
   textChanged(file: string, text: string): void {
     this.pending.set(file, text);
@@ -319,7 +334,10 @@ export class WorkbenchStore {
     this.pending.clear();
     if (!batch.length) return;
     try {
-      for (const [file, text] of batch) await this.bridge.updateFile(this.root, this.dir, file, text);
+      for (const [file, text] of batch) {
+        const u = await this.bridge.updateFile(this.root, this.dir, file, text);
+        this.set({ diag: { ...this.state.diag, [file]: u.diagnostics } });
+      }
     } catch (e) {
       this.set({ writeError: errorOf(e), stale: false });
       return;

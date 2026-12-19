@@ -13,6 +13,7 @@ import type { GmppProjectRef } from './gmppTypes';
 import { GmppWorkspace, type GmppWorkspaceInfo } from './gmpp/GmppWorkspace';
 import { gmppHighlightHost } from './gmppHighlight';
 import { makeMushLanguage } from './mushLanguage';
+import { findingsClaimed } from './gmpp/workbench/claims';
 import { workbenchExtension } from './gmpp/workbench/useWorkbench';
 
 /** The file type id of a detection kind (see fileTypes.ts), or null: no opinion. */
@@ -77,6 +78,8 @@ export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pic
       const ref = await projectOf(path);
       if (!ref?.dir || ref.rel === undefined || ref.role === 'none') return null;
       const dir = ref.dir;
+      // an active workbench of this project is the one source of findings (one updateFile, one lint per edit)
+      if (findingsClaimed(root, dir)) return null;
       const name = path.startsWith(dir + '/') ? path.slice(dir.length + 1) : (ref.rel ?? path);
       try {
         const u = await bridge.updateFile(root, dir, name, text);

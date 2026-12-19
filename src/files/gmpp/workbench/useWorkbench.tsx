@@ -20,6 +20,7 @@ import { IncludePane } from './IncludePane';
 import { OutputPane } from './OutputPane';
 import { Results } from './Results';
 import { StatusBar } from './StatusBar';
+import { claimFindings } from './claims';
 import { absOf, dirPrefix, offList, relTo, slash, WorkbenchStore, type WbState } from './store';
 import { mainKey, PREFS_KEY, read, recentKey, write } from './storage';
 import { Toolbar } from './Toolbar';
@@ -126,6 +127,8 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
   useEffect(() => {
     if (store !== idle) store.watch(rel);
   }, [store, rel]);
+  // while this project has a workbench it is the one source of the editor's findings
+  useEffect(() => (store === idle ? undefined : claimFindings(root, dir)), [store, root, dir]);
 
   // ---- the editor's text goes to the project (the open file and every other with unsaved changes)
   const sent = useRef(new Map<string, string>());
@@ -139,7 +142,9 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
       if (r === null) continue;
       const prev = sent.current.get(r);
       if (prev === undefined && path === openPath && !host.unsaved.has(path)) {
+        // the file as it was opened: the project reads it from disk; it is asked once for its diagnostics
         sent.current.set(r, text);
+        void store.observe(r, text);
         continue;
       }
       if (prev !== text) {
@@ -326,13 +331,18 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
         if (via) out.push({ severity: sev, message: `${p.message} (in ${p.file ?? ''}:${p.line ?? 0})`, line: via.line });
       }
     }
+    for (const d of state.diag[rel] ?? []) {
+      if (d.file && d.file !== rel) continue;
+      const sev = d.severity === 'error' || d.severity === 'warning' ? d.severity : 'info';
+      if (!out.some((o) => o.line === d.line && o.message === d.message)) out.push({ severity: sev, message: d.message, line: d.line });
+    }
     for (const f of state.lint[rel] ?? []) {
       const sev = f.severity === 'error' || f.severity === 'warning' ? f.severity : 'info';
       const message = f.label ? `${f.label}: ${f.message}` : f.message;
       if (!out.some((o) => o.line === (f.line ?? 0) && o.message === message)) out.push({ severity: sev, message, line: f.line ?? 0 });
     }
     return out;
-  }, [rel, store, state.summary, state.lint]);
+  }, [rel, store, state.summary, state.lint, state.diag]);
 
   const projectRef: GmppProjectRef = ref ?? { found: false, role: 'none', dir };
   const tabCtx: WorkspaceTabContext = {

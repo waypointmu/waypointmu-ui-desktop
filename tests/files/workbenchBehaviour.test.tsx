@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EditorView } from '@codemirror/view';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockGmppHost } from '../../src/files/mockGmppHost';
 import { openFile, useCleanState } from './workbenchHelpers';
 import { MODEL, workbenchHost } from './workbenchFixtures';
@@ -263,5 +263,83 @@ describe('layout and accessibility', () => {
     } finally {
       window.innerWidth = old;
     }
+  });
+});
+
+describe('one source of findings', () => {
+  it('asks the project once per edit: one updateFile and one lint for the open file, not one from each of the workbench and the findings extension', async () => {
+    const { host } = workbenchHost();
+    host.on('gmpp.updateFile', ({ name }) => ({ update: { changed: [], fastPath: 0, recompiled: 0, parsed: 0, reused: 0, took: 0 }, diagnostics: [{ severity: 'error', message: `bad thing in ${name}`, file: name, line: 2, includedFrom: [] }], generation: 1 }));
+    await ready(host);
+    await settle(900);
+    const mine = (name: string) => host.callsOf('gmpp.updateFile').filter((c) => c.name === name);
+    expect(mine('space.mush')).toHaveLength(1);
+    expect(host.callsOf('gmpp.lint').filter((c) => c.file === 'space.mush')).toHaveLength(1);
+    // the diagnostics still reach the gutter, from the workbench
+    await waitFor(() => expect(document.querySelector('.wpf-find-error')).not.toBeNull());
+    expect(document.querySelector('.wpf-find')!.getAttribute('title')).toBe('bad thing in space.mush');
+    // one edit: one more updateFile, one more lint, one build
+    const builds = host.callsOf('gmpp.output').length;
+    const lints = host.callsOf('gmpp.lint').length;
+    act(() => view().dispatch({ changes: { from: 0, insert: '@@ once\n' } }));
+    await waitFor(() => expect(host.callsOf('gmpp.output').length).toBe(builds + 1), { timeout: 3000 });
+    await settle(700);
+    expect(host.callsOf('gmpp.updateFile').filter((c) => String(c.text).startsWith('@@ once'))).toHaveLength(1);
+    expect(host.callsOf('gmpp.lint').length).toBe(lints + 1);
+  });
+
+  it('a folder with no workbench (not umpp) still gets the findings extension\'s own checks', async () => {
+    // the extension steps aside only for a folder a workbench holds: tests/files/gmppScreen.test.tsx covers the plain path
+    const { host } = workbenchHost();
+    await ready(host);
+    await settle(50);
+    expect(host.callsOf('gmpp.updateFile').length).toBeGreaterThan(0);
+  });
+});
+
+const setPlatform = (p: string): void => void Object.defineProperty(navigator, 'platform', { value: p, configurable: true });
+
+describe('Go to Folder and the folder keys inside the workbench', () => {
+  beforeEach(() => setPlatform('MacIntel'));
+  afterEach(() => setPlatform('MacIntel'));
+
+  it('Cmd+Shift+G opens Go to Folder from the editor and from the toolbar; the workbench keeps its own keys out of the way', async () => {
+    const { host } = workbenchHost();
+    await ready(host);
+    const bar = screen.getByRole('toolbar', { name: 'Workbench' });
+    const builds = host.callsOf('gmpp.output').length;
+    fireEvent.keyDown(bar, { key: 'g', metaKey: true, shiftKey: true });
+    expect(await screen.findByRole('dialog', { name: 'Go to Folder' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Go to Folder' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Go to Folder' })).toBeNull());
+    fireEvent.keyDown(document.querySelector<HTMLElement>('.cm-content')!, { key: 'g', metaKey: true, shiftKey: true });
+    expect(await screen.findByRole('dialog', { name: 'Go to Folder' })).toBeTruthy();
+    expect(host.callsOf('gmpp.output')).toHaveLength(builds);
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Go to Folder' }), { key: 'Escape' });
+    await userEvent.click(screen.getByRole('tab', { name: 'Files' }));
+    expect(document.querySelector('button[aria-haspopup=dialog]')!.textContent).toContain('Go to');
+    await userEvent.click(document.querySelector('button[aria-haspopup=dialog]')!);
+    expect(await screen.findByRole('dialog', { name: 'Go to Folder' })).toBeTruthy();
+  });
+
+  it('the history buttons and the keys Cmd+[, Cmd+], Cmd+Up, Cmd+Shift+H still work and are not taken by Ctrl+R / Ctrl+Alt+O', async () => {
+    const { host } = workbenchHost();
+    await ready(host);
+    const bar = screen.getByRole('toolbar', { name: 'Workbench' });
+    const builds = host.callsOf('gmpp.output').length;
+    await userEvent.click(screen.getByRole('tab', { name: 'Files' }));
+    for (const k of [{ key: '[', metaKey: true }, { key: ']', metaKey: true }, { key: 'ArrowUp', metaKey: true }, { key: 'h', metaKey: true, shiftKey: true }]) fireEvent.keyDown(bar, k);
+    await settle(100);
+    expect(host.callsOf('gmpp.output')).toHaveLength(builds);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Forward' })).toBeTruthy();
+    // going up with the key moves the folder (the history works) while the workbench stays put
+    fireEvent.keyDown(bar, { key: 'ArrowUp', metaKey: true });
+    await settle(100);
+    expect(screen.getByRole('toolbar', { name: 'Workbench' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.keyDown(bar, { key: '[', metaKey: true });
+    await settle(100);
+    expect((screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

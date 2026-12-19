@@ -5,6 +5,7 @@
 // shared FilesPanel. The panel itself knows nothing of the host.
 import { useEffect, useMemo, useState } from 'react';
 import { FilesPanel, registerFilesExtensions, type ShellCapabilities } from '@common/files';
+import { useUi } from '@common/state/stores';
 import { mushLanguage } from './mushLanguage';
 import { createGmppBridge, hasGmppBinding, probeGmpp, type GmppAvailability, type GmppBridge } from './gmppBridge';
 import { gmppExtensions } from './gmppExtensions';
@@ -93,7 +94,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
   const [initSession, setInitSession] = useState<GmppSession | null>(null);
   const [openFolder, setOpenFolder] = useState<{ path: string; n: number } | undefined>();
   useMemo(() => {
-    registerFilesExtensions(gmpp && root && avail.text ? { mushLanguage, ...gmppExtensions({ bridge: gmpp, root: root.id, avail }) } : { mushLanguage });
+    registerFilesExtensions(gmpp && root && avail.text ? { mushLanguage, ...gmppExtensions({ bridge: gmpp, root: root.id, avail, connect: () => useUi.getState().openDialog('worlds') }) } : { mushLanguage });
   }, [gmpp, root?.id, avail.text, avail.live]); // eslint-disable-line react-hooks/exhaustive-deps
   const startProject = useMemo(
     () =>
@@ -107,7 +108,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
     [gmpp, avail.text, avail.live],
   );
   const capabilities: ShellCapabilities | undefined = useMemo(
-    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy, startProject }) : undefined),
+    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy, startProject, roots: ready.roots, chooseRoot: choose }) : undefined),
     [bridge, root, ready?.caps, ready?.roots, copy, startProject],
   );
 

@@ -84,9 +84,10 @@ describe('error states', () => {
       await screen.findByRole('toolbar', { name: 'Workbench' });
       await waitFor(() => expect(screen.getAllByRole('alert').some((a) => words.test(a.textContent ?? ''))).toBe(true));
       expect(within(screen.getByRole('region', { name: 'Output' })).getByRole('alert').textContent).toMatch(words);
-      // the editor still works, and Upload is not offered on a project that does not build
+      // the editor still works, and Upload says why there is nothing to upload (it is never a silent no-op)
       expect(document.querySelector('.cm-editor')).not.toBeNull();
-      expect((screen.getByRole('button', { name: 'Upload...' }) as HTMLButtonElement).disabled).toBe(true);
+      await userEvent.click(screen.getByRole('button', { name: 'Upload...' }));
+      expect((await screen.findByRole('dialog', { name: 'Upload' })).textContent).toContain('does not build');
     });
   }
 
@@ -139,7 +140,7 @@ describe('keyboard', () => {
     expect(pane().classList.contains('wpa-open')).toBe(true);
     fireEvent.keyDown(bar, { key: 'o', code: 'KeyO', ctrlKey: true, altKey: true });
     await waitFor(() => expect(pane().classList.contains('wpa-open')).toBe(false));
-    expect(JSON.parse(window.localStorage.getItem('wpmu.files.layout')!).desktop.output).toBe(false);
+    expect(JSON.parse(window.localStorage.getItem('wpmu.files.layout.v2')!).desktop.output).toBe(false);
     fireEvent.keyDown(bar, { key: 'o', code: 'KeyO', metaKey: true, altKey: true });
     await waitFor(() => expect(pane().classList.contains('wpa-open')).toBe(true));
   });
@@ -208,7 +209,7 @@ describe('layout and accessibility', () => {
     const before = Number(out.getAttribute('aria-valuenow'));
     fireEvent.keyDown(out, { key: 'ArrowLeft' });
     expect(Number(out.getAttribute('aria-valuenow'))).toBe(before + 20);
-    expect(JSON.parse(window.localStorage.getItem('wpmu.files.layout')!).output).toBe(before + 20);
+    expect(JSON.parse(window.localStorage.getItem('wpmu.files.layout.v2')!).output).toBe(before + 20);
     const h = seps.find((s) => s.getAttribute('aria-label') === 'Resize the results pane')!;
     const hb = Number(h.getAttribute('aria-valuenow'));
     fireEvent.keyDown(h, { key: 'ArrowUp' });
@@ -248,7 +249,7 @@ describe('layout and accessibility', () => {
     await ready(host);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Sync scrolling' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move to a tab' }));
-    expect(JSON.parse(window.localStorage.getItem('wpmu.workbench.prefs')!)).toMatchObject({ sync: false, outputMode: 'tab' });
+    expect(JSON.parse(window.localStorage.getItem('wpmu.workbench.prefs.v2')!)).toMatchObject({ sync: false, outputMode: 'tab' });
   });
 
   it('on a narrow window the Output is one more view (Files | Edit | Output | Results)', async () => {
@@ -319,7 +320,7 @@ describe('Go to Folder and the folder keys inside the workbench', () => {
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Go to Folder' }), { key: 'Escape' });
     await userEvent.click(screen.getByRole('tab', { name: 'Files' }));
     // Go to Folder is an item of the file list's More menu
-    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Go to' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /^Go to Folder/ }));
     expect(await screen.findByRole('dialog', { name: 'Go to Folder' })).toBeTruthy();
   });

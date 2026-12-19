@@ -13,6 +13,7 @@ import type { GmppGameProfile, GmppProjectRef, GmppRootCandidate, GmppSession, G
 import { GmppEnvProvider, sayError } from '../shared';
 import type { WorkspaceTabContext } from '../GmppWorkspace';
 import { UploadDialog } from '../UploadDialog';
+import { UploadGate, type Gate } from './UploadGate';
 import { ConfigPlanDialog } from './ConfigPlanDialog';
 import { DefineManager } from './DefineManager';
 import { useWb, WbProvider, type Prefs, type SyncTarget, type WbContext } from './context';
@@ -31,13 +32,13 @@ const DEFAULT_PREFS: Prefs = { sync: true, outputMode: 'tab', overrides: false }
 
 const isMushPath = (p: string): boolean => /\.(mush|minc|umpp)$/i.test(p) || !/\.[^/]+$/.test(p.slice(p.lastIndexOf('/') + 1));
 
-export function workbenchExtension(input: { bridge: GmppBridge; root: string; avail: GmppAvailability }): WorkbenchExtension {
-  return { useController: (host) => useWorkbench(host, input.bridge, input.root, input.avail) };
+export function workbenchExtension(input: { bridge: GmppBridge; root: string; avail: GmppAvailability; /** opens the app's way to pick a game connection (the Worlds dialog) */ connect?: () => void }): WorkbenchExtension {
+  return { useController: (host) => useWorkbench(host, input.bridge, input.root, input.avail, input.connect) };
 }
 
 const idle = new WorkbenchStore({} as GmppBridge, '', '', { hasProjectFile: false });
 
-function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, avail: GmppAvailability): WorkbenchParts | null {
+function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, avail: GmppAvailability, connect?: () => void): WorkbenchParts | null {
   const { openPath, openTypeId } = host;
   const enabled = openPath !== null && openTypeId === 'mush' && isMushPath(openPath);
 
@@ -224,13 +225,22 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
   );
 
   const argv = useMemo(() => [...(state.options?.options.defines ?? []).map((d) => `-D${d}`), ...(state.options?.options.include ?? []).flatMap((i) => ['-I', i])], [state.options]);
+  const [gate, setGate] = useState<Gate | null>(null);
   const upload = useCallback(() => {
-    if (session !== 'none' && session) return setUploading(session);
+    // every outcome of pressing Upload is shown: a gate says what is missing, or the dialog opens with the plan
+    if (!avail.live) return setGate({ kind: 'no-live' });
+    if (state.error) return setGate({ kind: 'build' });
+    setGate({ kind: 'checking' });
     bridge
       .sessionCurrent()
-      .then((s) => (s ? setUploading(s) : setNote('No game is connected. Connect to a game, then upload.')))
-      .catch((e: unknown) => setNote(sayError(e)));
-  }, [bridge, session]);
+      .then((s) => {
+        if (!s) return setGate({ kind: 'none' });
+        if (s.state !== 'connected') return setGate({ kind: 'not-connected', name: s.name, state: s.state });
+        setGate(null);
+        setUploading(s);
+      })
+      .catch((e: unknown) => setGate({ kind: 'error', message: sayError(e) }));
+  }, [bridge, avail.live, state.error]);
 
   const readOnly = host.readOnly;
   const ctx: WbContext = {
@@ -248,7 +258,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
     cursor,
     showTab: setTab,
     upload,
-    canUpload: avail.live,
+    canUpload: true,
     saveProject: () => void openPlan(!hasProjectFile),
     openHelp: () => setHelp(true),
     openDefines: () => setDefs(true),
@@ -392,6 +402,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
         )}
         {help && <Help onClose={() => setHelp(false)} />}
         {defs && wrap(<DefineManager onClose={() => setDefs(false)} />)}
+        {gate && <UploadGate gate={gate} onClose={() => setGate(null)} connect={connect} showProblems={() => (setTab('problems'), setPanelN((n) => n + 1))} />}
         {plan && (
           <ConfigPlanDialog
             plan={plan.plan}
@@ -409,7 +420,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
         )}
         {uploading && (
           <GmppEnvProvider value={{ bridge, root, dir }}>
-            <UploadDialog project={projectRef} session={uploading} argv={argv} entry={state.entry} initialGame={gameId || undefined} onRunId={setLastUpload} onClose={() => setUploading(null)} />
+            <UploadDialog project={projectRef} session={uploading} build={{ accounts: [...new Set((state.summary?.chunks ?? []).map((c) => c.user).filter(Boolean) as string[])], commands: state.summary?.counts.commands ?? 0, bytes: state.summary?.total ?? 0 }} argv={argv} entry={state.entry} initialGame={gameId || undefined} onRunId={setLastUpload} onClose={() => setUploading(null)} />
           </GmppEnvProvider>
         )}
       </>
@@ -430,7 +441,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
       ).map(([id, name]) => ({ label: `Show ${name}`, run: () => (setTab(id), setPanelN((n) => n + 1)) })),
       { label: 'Define Manager...', keys: 'Ctrl+Shift+D', run: () => setDefs(true) },
       { label: 'Build again', keys: 'Ctrl+R', run: () => void store.refresh() },
-      ...(avail.live && !state.error ? [{ label: 'Upload to the game...', run: upload }] : []),
+      { label: 'Upload to the game...', run: upload },
       ...(!readOnly && hasProjectFile ? [{ label: 'Save defines to the project file...', run: () => void openPlan(false) }] : []),
       { label: 'Workbench help and shortcuts', run: () => setHelp(true) },
     ],

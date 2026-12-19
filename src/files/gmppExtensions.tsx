@@ -36,13 +36,15 @@ const sev = (s: string): Finding['severity'] => (s === 'error' || s === 'warning
 const slash = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 
 export interface GmppExtensionInput {
+  /** the app's way to pick a game connection (opens the Worlds dialog) */
+  connect?: () => void;
   bridge: GmppBridge;
   root: string;
   avail: GmppAvailability;
 }
 
 /** The pieces of FilesExtensions that gmpp supplies. */
-export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pick<FilesExtensions, 'detectType' | 'findings' | 'formats' | 'workspace' | 'mushLanguage' | 'workbench'> {
+export function gmppExtensions({ bridge, root, avail, connect }: GmppExtensionInput): Pick<FilesExtensions, 'detectType' | 'findings' | 'formats' | 'workspace' | 'mushLanguage' | 'workbench'> {
   const refs = new Map<string, { at: number; ref: GmppProjectRef | null }>();
   /** the project that owns a file, for a few seconds */
   const projectOf = async (path: string): Promise<GmppProjectRef | null> => {
@@ -70,7 +72,7 @@ export function gmppExtensions({ bridge, root, avail }: GmppExtensionInput): Pic
       const file = dir === '.' || dir === '' ? path : path.startsWith(dir + '/') ? path.slice(dir.length + 1) : null;
       return file === null ? null : { root, dir, file };
     }),
-    workbench: workbenchExtension({ bridge, root, avail }),
+    workbench: workbenchExtension({ bridge, root, avail, connect }),
     detectType: async ({ path, head }) => {
       try {
         const d = await bridge.detect(path.slice(path.lastIndexOf('/') + 1), head);

@@ -36,9 +36,12 @@ export interface DesktopCapsInput {
   copy?: (text: string) => void | Promise<void>;
   /** Start a project from a game in this folder: given when the host has gmpp; the menu item is there only then. */
   startProject?(dir: string): void;
+  /** every folder the host has granted, and a way to switch to one: the Places menu lists them as folders and drives */
+  roots?: DiskRoot[];
+  chooseRoot?(root: DiskRoot): void;
 }
 
-export function desktopCapabilities({ bridge, root, caps, homeRoot, copy, startProject }: DesktopCapsInput): ShellCapabilities {
+export function desktopCapabilities({ bridge, root, caps, homeRoot, copy, startProject, roots, chooseRoot }: DesktopCapsInput): ShellCapabilities {
   const has = (c: string): boolean => caps.capabilities.includes(c);
   const home = homeRoot ? trim(homeRoot.path) : null;
   const base = trim(root.path);
@@ -75,6 +78,9 @@ export function desktopCapabilities({ bridge, root, caps, homeRoot, copy, startP
     // Finder-style: Go to Folder and the folder keys (the panel owns the key handling; the label is the shell's)
     gotoShortcut: /Mac|iP(hone|ad)/.test(navigator.platform) ? '\u21e7\u2318G' : 'Ctrl+Shift+G',
     navKeys: true,
+    ...(roots && roots.length > 1 && chooseRoot
+      ? { drives: () => roots.map((r) => ({ label: r.name || r.path, current: r.id === root.id, go: () => chooseRoot(r) })) }
+      : {}),
     quickGoto: {
       places: () => placesOf(root.id),
       visited: (p) => visit(root.id, p),

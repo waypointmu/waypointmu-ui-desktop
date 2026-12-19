@@ -14,8 +14,8 @@ export function useCleanState(): void {
     window.localStorage.clear();
     window.sessionStorage.clear();
     // the app starts with the Workbench panel closed and its Output in a tab; these tests look at the parts side by side
-    window.localStorage.setItem('wpmu.files.layout', JSON.stringify({ desktop: { files: true, results: true, output: true } }));
-    window.localStorage.setItem('wpmu.workbench.prefs', JSON.stringify({ outputMode: 'side' }));
+    window.localStorage.setItem('wpmu.files.layout.v2', JSON.stringify({ desktop: { files: true, results: true, output: true } }));
+    window.localStorage.setItem('wpmu.workbench.prefs.v2', JSON.stringify({ outputMode: 'side' }));
   });
   afterEach(() => {
     cleanup();

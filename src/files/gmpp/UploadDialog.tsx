@@ -33,6 +33,8 @@ export interface UploadDialogProps {
   initialGame?: string;
   /** a run finished (or stopped) under this job id: its replies can be read again by gmpp.extractMinc */
   onRunId?(id: string): void;
+  /** what the build holds (for the summary the player confirms): the accounts that send, the commands and the bytes */
+  build?: { accounts: string[]; commands: number; bytes: number };
 }
 
 const GAME_ID = /^[A-Za-z0-9._-]+$/;
@@ -62,7 +64,7 @@ export function summarize(s: GmppUploadSchedule): ScheduleSummary {
 
 const blankGame = (): GmppGameProfile => ({ v: 1, id: '', name: '', role: 'test' });
 
-export function UploadDialog({ project, session, onClose, onBuildRecord, argv, entry, initialGame, onRunId }: UploadDialogProps) {
+export function UploadDialog({ project, session, onClose, onBuildRecord, argv, entry, initialGame, onRunId, build }: UploadDialogProps) {
   const { bridge, root, dir } = useGmppEnv();
   const runner = useRunner(bridge);
   const [games, setGames] = useState<GmppGameProfile[] | null>(null);
@@ -281,6 +283,26 @@ export function UploadDialog({ project, session, onClose, onBuildRecord, argv, e
       {plan && (
         <section aria-label="The plan">
           <h4>The plan</h4>
+          <dl className="wpg-confirm" aria-label="Upload summary">
+            <dt>Target game</dt>
+            <dd>{shown(session.name)} ({session.state})</dd>
+            {build && (
+              <>
+                <dt>Accounts</dt>
+                <dd>{build.accounts.length ? build.accounts.map(shown).join(', ') : 'the one in use'}</dd>
+                <dt>Commands</dt>
+                <dd>{build.commands.toLocaleString()}</dd>
+                <dt>Size</dt>
+                <dd>{build.bytes.toLocaleString()} bytes</dd>
+              </>
+            )}
+            {sched && (
+              <>
+                <dt>Objects to create</dt>
+                <dd>{(sched.creates ?? []).filter((c) => c.Action === 'create' || c.Action === 'recreate').length}</dd>
+              </>
+            )}
+          </dl>
           {plan.compiled.diagnostics && <pre className="wpg-value" aria-label="Compile messages">{shown(plan.compiled.diagnostics)}</pre>}
           {fatal && <p role="alert">The build did not compile, so there is nothing to upload.</p>}
           {sched && (

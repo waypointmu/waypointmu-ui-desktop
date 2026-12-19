@@ -23,6 +23,12 @@ const files: Record<string, string> = {
   'pics/logo.png': 'x',
   'data.json': '{}\n',
 };
+// a copy of a real project, put in by the screenshot script (window.__scratch: path -> text, under proj/); never committed
+const scratch = (window as unknown as { __scratch?: Record<string, string> }).__scratch;
+if (scratch) for (const k of Object.keys(files)) if (k.startsWith('proj/')) delete files[k];
+if (scratch) Object.assign(files, scratch);
 const bridge = new MockDiskBridge({ roots: { home: { path: '/Users/me/work', files } }, policy: { mode: 'os', ...(q.get('trash') ? { trash: 'app' } : {}) } as never });
 const { host } = workbenchHost();
+host.on('gmpp.upload.plan', () => ({ planId: 'p1', compiled: { commands: 7, creates: 0 }, schedule: { stage: 'full', steps: [], problems: [], creates: [{ Decl: { Name: 'SHIP_OBJ', ObjName: 'Ship Registry', Type: 'thing' }, Action: 'create' }], decls: [], commands: 7, captures: 2 } }));
+if (q.get('nogame')) host.reply('gmpp.session.current', { session: null });
 createRoot(document.getElementById('root')!).render(<FileManagerScreen bridge={bridge} gmpp={q.get('gmpp') === '0' ? null : host.bridge()} onClose={() => {}} />);

@@ -47,3 +47,6 @@
 .wpg-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 .wpg-table th, .wpg-table td { border-bottom: 1px solid var(--ui-border); text-align: left; padding: 2px 6px; }
 .wpg-decide { border: 2px solid var(--ui-warn); border-radius: 8px; padding: 6px 10px; }
+.wpg-confirm { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 6px 0 10px; padding: 8px 12px; background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 8px; }
+.wpg-confirm dt { color: var(--ui-text-dim); }
+.wpg-confirm dd { margin: 0; font-weight: 600; }

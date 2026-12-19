@@ -375,8 +375,13 @@ describe('Upload', () => {
     host.reply('gmpp.session.current', { session: null });
     await ready(host);
     await userEvent.click(screen.getByRole('button', { name: 'Upload...' }));
-    expect(await screen.findByText(/No game is connected/)).toBeTruthy();
+    // never a silent no-op: a dialog says so, with a way to pick a game
+    const gate = await screen.findByRole('dialog', { name: 'Upload' });
+    expect(within(gate).getByRole('alert').textContent).toContain('No game is connected');
+    expect(within(gate).getByRole('button', { name: 'Choose a game...' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Upload to a game' })).toBeNull();
+    fireEvent.keyDown(gate, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Upload' })).toBeNull());
   });
 });
 

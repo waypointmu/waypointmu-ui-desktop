@@ -3,9 +3,10 @@
 // The workbench toolbar: the main file, the defines in effect as switches (and a box to add a -D), presets,
 // the game profile, Refresh, Dry run, Upload, Save to project, and what the last build cost. A switch writes
 // the project's options (gmpp.options.set) and the build is read again; nothing is reopened.
-import { useEffect, useRef, useState } from 'react';
+
 import { shown } from '@common/files';
 import { useWb } from './context';
+import { Popover } from './Popover';
 import { words } from './words';
 import { defineName, defineValue } from './store';
 
@@ -18,32 +19,6 @@ export function flagNames(tested: { name: string; guard: boolean }[], inEffect: 
 }
 
 const MAX_CHIPS = 4;
-
-/** A small popover: a button and the box under it; Escape or a click elsewhere closes it. */
-function Pop({ label, children }: { label: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event): void => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away, true);
-    return () => document.removeEventListener('pointerdown', away, true);
-  }, [open]);
-  return (
-    <span className="wbt-pop" ref={box} onKeyDown={(e) => e.key === 'Escape' && open && (e.stopPropagation(), setOpen(false))}>
-      <button type="button" aria-label={label} title={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">{'\u22ef'}</span>
-      </button>
-      {open && (
-        <div className="wbt-pop-box" role="group" aria-label={label} onClick={(e) => (e.target as HTMLElement).closest('button[data-close]') && setOpen(false)}>
-          {children}
-        </div>
-      )}
-    </span>
-  );
-}
 
 /**
  * The Workbench's build bar, the top of its panel (the panel is closed until it is asked for): the main file, the
@@ -103,8 +78,8 @@ export function Toolbar() {
           {busy ? <><span className="wbt-spin" aria-hidden="true" />Building...</> : state.stale ? 'Output is stale' : state.tookMs !== null ? `Built in ${state.tookMs} ms${state.summary?.cached ? ' (cached)' : ''}` : ''}
         </span>
         <button type="button" onClick={() => void store.refresh()} aria-keyshortcuts="Control+R Meta+R">Refresh</button>
-        <button type="button" className="wbt-primary" onClick={w.upload} disabled={!w.canUpload || !!state.error}>Upload...</button>
-        <Pop label="More Workbench actions">
+        <button type="button" className="wbt-primary" onClick={w.upload} title="Send this project to the game you are connected to. It shows the plan first; nothing is sent until you confirm.">Upload...</button>
+        <Popover label="More Workbench actions" button={<span aria-hidden="true">{'\u22ef'}</span>}>
           {w.games.length > 0 && (
             <label className="wbt-field">
               Game
@@ -123,7 +98,7 @@ export function Toolbar() {
             !w.readOnly && state.hasProjectFile && <button type="button" data-close onClick={w.saveProject}>Save to project</button>
           )}
           <button type="button" data-close aria-label="Help and shortcuts" onClick={w.openHelp}>Help and shortcuts</button>
-        </Pop>
+        </Popover>
       </span>
       {(state.writeError || state.error) && <p className="wbt-err" role="alert">{shown(words((state.writeError ?? state.error)!))}</p>}
     </div>

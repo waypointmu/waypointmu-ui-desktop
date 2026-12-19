@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the workbench remembers in the app's storage: the main file chosen for a folder, the recent main files, the
 // pane choices. Names and switches only; nothing secret ever goes here.
-export const PREFS_KEY = 'wpmu.workbench.prefs';
+export const PREFS_KEY = 'wpmu.workbench.prefs.v2';
 export const mainKey = (root: string, dir: string): string => `wpmu.workbench.main:${root}:${dir}`;
 export const recentKey = (root: string): string => `wpmu.workbench.recents:${root}`;
 

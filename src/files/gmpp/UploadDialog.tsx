@@ -18,6 +18,8 @@ import type {
 } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, sayError, useGmppEnv, useRunner } from './shared';
 import { hostPort, profileFor, useGameBinding, whyNot, worldName } from './binding';
+import { recordUpload, recordVerify, useSync, wouldOverwrite } from './syncStore';
+import { ago } from './GamePanel';
 
 export interface UploadDialogProps {
   project: GmppProjectRef;
@@ -78,6 +80,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [kind, setKind] = useState<'plan' | 'run' | 'verify'>('plan');
+  const sync = useSync(root, dir);
 
   // who is logged in on each open connection: asked once, when the dialog opens
   const asked = useRef(false);
@@ -165,6 +168,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
         }),
       );
       setRun(r);
+      recordUpload(root, dir, session.id, !!r.result?.done && r.status === 'done');
       if (r.id) onRunId?.(r.id);
       setDeciding(needsDecision(r));
     } catch (e) {
@@ -179,7 +183,9 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
     setVerifyError(null);
     setVerify(null);
     try {
-      setVerify(await runner.run((id) => bridge.uploadVerify({ root, dir, id, game: g, session: session?.id, build: run?.result?.build?.id })));
+      const v = await runner.run((id) => bridge.uploadVerify({ root, dir, id, game: g, session: session?.id, build: run?.result?.build?.id }));
+      setVerify(v);
+      if (v.report) recordVerify(root, dir, v.report.ok ? 'ok' : 'differs');
     } catch (e) {
       setVerifyError(sayError(e));
     }
@@ -300,6 +306,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
               </>
             )}
           </dl>
+          {!result && <BeforeYouSend checked={sync.check && sync.check.session === session?.id ? sync.check : null} game={session ? shown(worldName(session)) : 'the game'} />}
           {plan.compiled.diagnostics && <pre className="wpg-value" aria-label="Compile messages">{shown(plan.compiled.diagnostics)}</pre>}
           {fatal && <p role="alert">The build did not compile, so there is nothing to upload.</p>}
           {sched && (
@@ -401,11 +408,12 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
         <section aria-label="The result">
           <h4>The result</h4>
           {finished ? (
-            <p role="status">The upload is done: {result.commands} commands in {result.captures} captures.</p>
+            <p role="status">The upload is done: {result.commands} commands in {result.captures} captures. {verify ? '' : 'It is not verified yet: Verify reads the game back and checks that it holds what was sent.'}</p>
           ) : (
             <p role="alert">
               {run.status === 'cancelled' ? 'Stopped.' : run.status === 'connection-lost' ? 'The connection to the game was lost.' : 'The upload did not finish.'}{' '}
               {result.stopped ? shown(result.stopped) : ''}
+              <span className="wpg-dim"> Whatever was sent before it stopped stays on the game; there is no automatic undo. Steps that finished are not sent again: Resume continues from here, or fix the cause and plan again.</span>
             </p>
           )}
           {result.profileCreated && <p role="status">The game profile of {shown(result.game ?? gameId)} was created.</p>}
@@ -480,7 +488,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
           )}
           {finished && (result.game || gameId) && (
             <div className="wpg-row">
-              <button type="button" onClick={() => void doVerify()} disabled={locked}>
+              <button type="button" className={verify ? undefined : 'primary'} onClick={() => void doVerify()} disabled={locked}>
                 Verify what the game holds
               </button>
             </div>
@@ -495,6 +503,36 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
   );
 }
 
+/** What the last check found, put in front of the person right where they confirm: an upload replaces the game's text with the project's. */
+export function BeforeYouSend({ checked, game }: { checked: { at: number; outcome: { kind: string; r?: { report?: { objects: { units: { remoteChange: string }[] }[] } } } } | null; game: string }) {
+  if (!checked || checked.outcome.kind !== 'result' || !checked.outcome.r?.report)
+    return (
+      <p role="status" className="wpg-dim" aria-label="Before you send">
+        {game} has not been checked for changes since the app started. An upload replaces what is on the game with the project&apos;s text, including anything the game changed on its own. You can close this, run Check for changes in the Game tab, and come back.
+      </p>
+    );
+  const n = wouldOverwrite(checked.outcome.r.report);
+  return n > 0 ? (
+    <p role="status" className="wpg-warn" aria-label="Before you send">
+      The last check ({ago(checked.at)}) found {n} {n === 1 ? 'attribute' : 'attributes'} the game changed or deleted. Uploading replaces {n === 1 ? 'it' : 'them'} with the project&apos;s text. Review {n === 1 ? 'it' : 'them'} in the Game tab first if that is not what you want.
+    </p>
+  ) : (
+    <p role="status" className="wpg-dim" aria-label="Before you send">
+      The last check ({ago(checked.at)}) found nothing on {game} that this upload would replace.
+    </p>
+  );
+}
+
+const VERIFY_WORDS: Record<string, string> = {
+  equal: 'as sent',
+  converged: 'same on both sides',
+  transformed: 'changed by the game itself',
+  differs: 'different from what was sent',
+  gone: 'missing on the game',
+  volatile: 'changes by itself, not compared',
+  unverified: 'could not be read',
+};
+
 export function VerifyView({ v }: { v: GmppVerifyResult }) {
   const r: GmppVerifyReport | undefined = v.report;
   if (!r) return <p role="alert">{v.status === 'done' ? 'The verify returned nothing.' : `The verify ended early (${v.status}). ${v.error ?? ''}`}</p>;
@@ -507,8 +545,8 @@ export function VerifyView({ v }: { v: GmppVerifyResult }) {
       <p role="status">{r.ok ? 'The game holds what was sent.' : 'The game differs from what was sent.'}</p>
       <ul className="wpg-counts" aria-label="Verify counts">
         {keys.map((k) => (
-          <li key={k}>
-            {k} <strong>{r.counts[k]}</strong>
+          <li key={k} title={`Class: ${k}`}>
+            {VERIFY_WORDS[k] ?? k} <strong>{r.counts[k]}</strong>
           </li>
         ))}
       </ul>

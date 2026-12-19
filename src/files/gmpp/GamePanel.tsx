@@ -5,13 +5,15 @@
 // writes that follow from it (gmpp.sync with apply, after a preview and an explicit click).
 import { useEffect, useRef, useState } from 'react';
 import { joinPath, parentOf, shown, type FileBackend } from '@common/files';
-import type { GmppDefineSuggestion, GmppDiscovery, GmppFetchSummary, GmppGameProfile, GmppProblem, GmppProjectRef, GmppStandingResult, GmppStandingUnit, GmppSyncResult } from '../gmppTypes';
+import type { GmppDefineSuggestion, GmppDiscovery, GmppFetchSummary, GmppGameProfile, GmppProblem, GmppProjectRef, GmppStandingUnit, GmppSyncResult } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, parseObjects, sayError, sortObjects, useGmppEnv, useRunner } from './shared';
 import { StandingView, unitsOf } from './StandingView';
 import { GameChip } from './GameChip';
 import { MatchPanel } from './MatchPanel';
 import { BaselinePanel } from './BaselinePanel';
 import { hostPort, profileFor, useGameBinding, worldName } from './binding';
+import { useBaseline } from './baselineStore';
+import { STEPS, nextStep, recordCheck, useSync, type CheckOutcome } from './syncStore';
 
 export interface GamePanelProps {
   backend: FileBackend;
@@ -24,9 +26,15 @@ export interface GamePanelProps {
   onUpload(): void;
 }
 
-type Outcome = { kind: 'result'; r: GmppStandingResult } | { kind: 'error'; message: string; code: string };
 
 const enc = new TextEncoder();
+/** "just now", "3 min ago": when something was last read */
+export function ago(at: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 45) return 'just now';
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+  return `${Math.round(s / 3600)} h ago`;
+}
 /** the project folder as a backend path ("." is the root) */
 export const dirPath = (dir: string | undefined): string => (!dir || dir === '.' ? '' : dir);
 
@@ -66,7 +74,11 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
   const binding = useGameBinding(bridge, root, dir, live, project.config?.game);
   // the connection this project is bound to; every game action here goes to it
   const session = binding.status === 'bound' ? binding.session : null;
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // the last check lives in the sync store: it is still here after the drawer shows another tab, and the status bar reads it
+  const sync = useSync(root, dir);
+  const outcome: CheckOutcome | null = sync.check && sync.check.session === (binding.boundId ?? '') ? sync.check.outcome : null;
+  const setOutcome = (o: CheckOutcome | null): void => recordCheck(root, dir, binding.boundId ?? '', o);
+  const baseline = useBaseline(root, dir);
   const [applying, setApplying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
@@ -84,7 +96,6 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
 
   const check = async (): Promise<void> => {
     setNote(null);
-    setOutcome(null);
     const open = await binding.refresh();
     const s = binding.boundId ? open.find((x) => x.id === binding.boundId && x.state === 'connected') : undefined;
     if (!s) {
@@ -94,9 +105,9 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
     try {
       // a dry run: nothing is written. verifyWrites makes "apply" a write that was planned and checked.
       const r = await runner.run((id) => bridge.standing({ root, dir, id, session: s.id, verifyWrites: true, ...(saved?.map || saved?.baseRef ? { game: saved.id } : {}) }));
-      setOutcome({ kind: 'result', r });
+      recordCheck(root, dir, s.id, { kind: 'result', r });
     } catch (e) {
-      setOutcome({ kind: 'error', message: sayError(e), code: codeOf(e) });
+      recordCheck(root, dir, s.id, { kind: 'error', message: sayError(e), code: codeOf(e) });
     }
   };
 
@@ -213,6 +224,14 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
     }
   };
   const parsed = parseObjects(typed);
+  const step = nextStep({ binding, hasBaseline: !!baseline.game?.hasBaseline || !!saved?.baseRef, definesKept: !!saved?.defines?.length, tracked: tracked.length, sync });
+  const jump = (n: number): void => {
+    const el = document.querySelector<HTMLElement>(`.wpg-game [data-step="${n}"]`);
+    el?.scrollIntoView?.({ block: 'start' });
+    el?.querySelector<HTMLElement>('button, input, summary')?.focus();
+  };
+  const up = sync.upload && sync.upload.session === binding.boundId ? sync.upload : null;
+  const lastUpload = up ? `Last upload ${ago(up.at)}: ${up.ok ? (up.verify === 'ok' ? 'verified' : up.verify === 'differs' ? 'the game differs from what was sent' : 'not verified yet') : 'stopped before the end'}.` : '';
 
   const copyProtected = async (u: GmppStandingUnit): Promise<void> => {
     const body = changesFileText(u);
@@ -244,105 +263,23 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
 
   return (
     <div className="wpg-game">
-      <section aria-label="Tracked objects">
-        <h4>Tracked objects ({tracked.length})</h4>
-        {tracked.length === 0 ? (
-          <p className="wpg-dim">No objects are tracked yet. Add the objects whose code this project keeps.</p>
-        ) : (
-          <ul className="wpg-objects">
-            {tracked.map((o) => (
-              <li key={o}>
-                <span>{shown(o)}</span>
-                {!readOnly &&
-                  (confirmRemove === o ? (
-                    <span role="group" aria-label={`Remove ${o}?`}>
-                      <button type="button" onClick={() => void track(false, [o])}>
-                        Remove {o}
-                      </button>
-                      <button type="button" onClick={() => setConfirmRemove(null)}>
-                        Keep
-                      </button>
-                    </span>
-                  ) : (
-                    <button type="button" aria-label={`Stop tracking ${o}`} onClick={() => setConfirmRemove(o)}>
-                      Remove
-                    </button>
-                  ))}
-              </li>
-            ))}
-          </ul>
-        )}
-        {!readOnly && (
-          <form
-            className="wpg-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (parsed.ok.length && !parsed.bad.length) void track(true, parsed.ok);
-            }}
-          >
-            <label>
-              Objects to track
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="#123 #456" />
-            </label>
-            <button type="submit" disabled={!parsed.ok.length || parsed.bad.length > 0}>
-              Add
-            </button>
-            {parsed.bad.length > 0 && <span role="alert">Not an object number: {parsed.bad.join(', ')}</span>}
-          </form>
-        )}
-        {trackMsg && <p role="alert">{trackMsg}</p>}
-        {live && !readOnly && (
-          <div className="wpg-find">
-            <div className="wpg-row">
-              <button type="button" onClick={() => void find(true)} disabled={busy}>
-                Find the project&apos;s objects
+      <div className="wpg-next" aria-label="Where you are">
+        <ol className="wpg-steps">
+          {STEPS.map((name, i) => (
+            <li key={name} aria-current={step.current === i + 1 ? 'step' : undefined} className={step.done[i] ? 'done' : step.current === i + 1 ? 'now' : undefined}>
+              <button type="button" onClick={() => jump(i + 1)} aria-label={`${i + 1} ${name}${step.done[i] ? ', done' : step.current === i + 1 ? ', next' : ''}`}>
+                <span aria-hidden="true">{step.done[i] ? '\u2713' : i + 1}</span> {name}
               </button>
-              <span className="wpg-dim">Reads the project&apos;s own files (created.minc, existing/, changes/). No game is asked.</span>
-            </div>
-            {findMsg && <p role="status">{findMsg}</p>}
-            {found && found.objects.some((o) => !o.tracked) && (
-              <div role="group" aria-label="Objects the project's files name">
-                <p>
-                  The files name {found.objects.length} objects{found.tracked ? `, ${found.tracked} tracked already` : ''}. Pick the ones to track.
-                </p>
-                <ul className="wpg-objects">
-                  {found.objects
-                    .filter((o) => !o.tracked)
-                    .map((o) => (
-                      <li key={o.object}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={picked.has(o.object)}
-                            onChange={(e) => setPicked((p) => (e.target.checked ? new Set(p).add(o.object) : new Set([...p].filter((x) => x !== o.object))))}
-                          />{' '}
-                          {shown(o.object)}
-                        </label>{' '}
-                        <span className="wpg-dim">
-                          {[...(o.names ?? []), o.sources.map((x) => (x === 'created' ? 'made by this project' : x === 'existing' ? 'in existing/' : 'rewritten in changes/')).join(', ')].filter(Boolean).map(shown).join(' - ')}
-                        </span>
-                      </li>
-                    ))}
-                </ul>
-                <div className="wpg-row">
-                  <button type="button" onClick={() => void trackPicked(false)} disabled={busy || picked.size === 0}>
-                    Track the {picked.size} picked
-                  </button>
-                  {session && (
-                    <button type="button" className="primary" onClick={() => void trackPicked(true)} disabled={busy || picked.size === 0}>
-                      Track the {picked.size} picked and check for changes
-                    </button>
-                  )}
-                </div>
-                {!session && <p className="wpg-dim">Pick an open game below to check them against it in the same step.</p>}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
+            </li>
+          ))}
+        </ol>
+        <p className="wpg-nexttext">
+          <strong>Next:</strong> {step.text}
+        </p>
+      </div>
 
-      <section aria-label="The game">
-        <h4>The game</h4>
+      <section aria-label="The game" data-step="1">
+        <h4>1. The game</h4>
         {!live ? (
           <p className="wpg-dim">This build cannot read from a game yet.</p>
         ) : (
@@ -368,55 +305,152 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
             )}
           </>
         )}
+      </section>
+
+      {live && (
+        <div data-step="2" className="wpg-step">
+          <BaselinePanel session={session} sessions={binding.sessions} readOnly={readOnly} busy={busy || suggestRunner.running} onFilesChanged={onFilesChanged} />
+          {session && tracked.length > 0 && (
+            <MatchPanel session={session} readOnly={readOnly} busy={busy || suggestRunner.running} onAdopted={(g) => setSaved(g)} />
+          )}
+        </div>
+      )}
+
+      {live && session && (
+        <section aria-label="Defines for this game" className="wpg-defs" data-step="3">
+          <h4>3. Defines</h4>
+          <div className="wpg-row">
+            <button type="button" onClick={() => void suggestFor()} disabled={busy || suggestRunner.running}>
+              Suggest defines for this game
+            </button>
+            <span className="wpg-dim">Reads the game (nothing is changed) to see whether the project is installed there and whose texts it holds.</span>
+          </div>
+          {saved?.defines && saved.defines.length > 0 && (
+            <p className="wpg-row">
+              Defines kept with this game: <strong>{saved.defines.map(shown).join(' ')}</strong>
+              {!readOnly && (
+                <button type="button" onClick={() => void useSaved(saved)}>
+                  Use them
+                </button>
+              )}
+            </p>
+          )}
+          <ProgressBar runner={suggestRunner} what="the probes" />
+          {suggestMsg && <p role="status">{suggestMsg}</p>}
+          {suggest && <SuggestView sg={suggest} readOnly={readOnly} onUse={(remember) => void useDefines(suggest, remember)} onClose={() => setSuggest(null)} />}
+        </section>
+      )}
+
+      <section aria-label="Check for changes" data-step="4">
+        <h4>4. Check</h4>
         <div className="wpg-row">
           {live && session && (
             <button type="button" className="primary" onClick={() => void check()} disabled={busy || tracked.length === 0}>
               Check for changes
             </button>
           )}
-          {live && !readOnly && (
-            <button type="button" onClick={() => onUpload()} disabled={busy}>
-              Upload to a game...
-            </button>
-          )}
+          {live && session && sync.check && sync.check.session === binding.boundId && <span className="wpg-dim">Last checked {ago(sync.check.at)}.</span>}
         </div>
         {live && session && tracked.length === 0 && <p className="wpg-dim">Track at least one object to check it against the game.</p>}
-        {live && session && (
-          <div className="wpg-defs">
-            <div className="wpg-row">
-              <button type="button" onClick={() => void suggestFor()} disabled={busy || suggestRunner.running}>
-                Suggest defines for this game
-              </button>
-              <span className="wpg-dim">Reads the game (nothing is changed) to see whether the project is installed there and whose texts it holds.</span>
-            </div>
-            {saved?.defines && saved.defines.length > 0 && (
-              <p className="wpg-row">
-                Defines kept with this game: <strong>{saved.defines.map(shown).join(' ')}</strong>
-                {!readOnly && (
-                  <button type="button" onClick={() => void useSaved(saved)}>
-                    Use them
-                  </button>
-                )}
-              </p>
-            )}
-            <ProgressBar runner={suggestRunner} what="the probes" />
-            {suggestMsg && <p role="status">{suggestMsg}</p>}
-            {suggest && <SuggestView sg={suggest} readOnly={readOnly} onUse={(remember) => void useDefines(suggest, remember)} onClose={() => setSuggest(null)} />}
-          </div>
-        )}
-        {live && (
-          <BaselinePanel session={session} sessions={binding.sessions} readOnly={readOnly} busy={busy || suggestRunner.running} onFilesChanged={onFilesChanged} />
-        )}
-        {live && session && tracked.length > 0 && (
-          <MatchPanel
-            session={session}
-            readOnly={readOnly}
-            busy={busy || suggestRunner.running}
-            onAdopted={(g) => setSaved(g)}
-          />
-        )}
         <ProgressBar runner={runner} what="the check" />
         {note && <p role="status">{note}</p>}
+        <details className="wpg-tracked" aria-label="Tracked objects" open={tracked.length === 0 || undefined}>
+          <summary>Tracked objects ({tracked.length})</summary>
+          {tracked.length === 0 ? (
+            <p className="wpg-dim">No objects are tracked yet. Add the objects whose code this project keeps.</p>
+          ) : (
+            <ul className="wpg-objects">
+              {tracked.map((o) => (
+                <li key={o}>
+                  <span>{shown(o)}</span>
+                  {!readOnly &&
+                    (confirmRemove === o ? (
+                      <span role="group" aria-label={`Remove ${o}?`}>
+                        <button type="button" onClick={() => void track(false, [o])}>
+                          Remove {o}
+                        </button>
+                        <button type="button" onClick={() => setConfirmRemove(null)}>
+                          Keep
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" aria-label={`Stop tracking ${o}`} onClick={() => setConfirmRemove(o)}>
+                        Remove
+                      </button>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!readOnly && (
+            <form
+              className="wpg-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (parsed.ok.length && !parsed.bad.length) void track(true, parsed.ok);
+              }}
+            >
+              <label>
+                Objects to track
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="#123 #456" />
+              </label>
+              <button type="submit" disabled={!parsed.ok.length || parsed.bad.length > 0}>
+                Add
+              </button>
+              {parsed.bad.length > 0 && <span role="alert">Not an object number: {parsed.bad.join(', ')}</span>}
+            </form>
+          )}
+          {trackMsg && <p role="alert">{trackMsg}</p>}
+          {live && !readOnly && (
+            <div className="wpg-find">
+              <div className="wpg-row">
+                <button type="button" onClick={() => void find(true)} disabled={busy}>
+                  Find the project&apos;s objects
+                </button>
+                <span className="wpg-dim">Reads the project&apos;s own files (created.minc, existing/, changes/). No game is asked.</span>
+              </div>
+              {findMsg && <p role="status">{findMsg}</p>}
+              {found && found.objects.some((o) => !o.tracked) && (
+                <div role="group" aria-label="Objects the project's files name">
+                  <p>
+                    The files name {found.objects.length} objects{found.tracked ? `, ${found.tracked} tracked already` : ''}. Pick the ones to track.
+                  </p>
+                  <ul className="wpg-objects">
+                    {found.objects
+                      .filter((o) => !o.tracked)
+                      .map((o) => (
+                        <li key={o.object}>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={picked.has(o.object)}
+                              onChange={(e) => setPicked((p) => (e.target.checked ? new Set(p).add(o.object) : new Set([...p].filter((x) => x !== o.object))))}
+                            />{' '}
+                            {shown(o.object)}
+                          </label>{' '}
+                          <span className="wpg-dim">
+                            {[...(o.names ?? []), o.sources.map((x) => (x === 'created' ? 'made by this project' : x === 'existing' ? 'in existing/' : 'rewritten in changes/')).join(', ')].filter(Boolean).map(shown).join(' - ')}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                  <div className="wpg-row">
+                    <button type="button" onClick={() => void trackPicked(false)} disabled={busy || picked.size === 0}>
+                      Track the {picked.size} picked
+                    </button>
+                    {session && (
+                      <button type="button" className="primary" onClick={() => void trackPicked(true)} disabled={busy || picked.size === 0}>
+                        Track the {picked.size} picked and check for changes
+                      </button>
+                    )}
+                  </div>
+                  {!session && <p className="wpg-dim">Pick an open game below to check them against it in the same step.</p>}
+                </div>
+              )}
+            </div>
+          )}
+        </details>
+
       </section>
 
       {outcome?.kind === 'error' && (
@@ -478,6 +512,18 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
           ) : (
             outcome.r.status === 'done' && <p role="status">The game sent nothing for the tracked objects.</p>
           )}
+        </section>
+      )}
+
+      {live && !readOnly && (
+        <section aria-label="Upload" data-step="5">
+          <h4>5. Upload</h4>
+          <div className="wpg-row">
+            <button type="button" className={step.current === 5 ? 'primary' : undefined} onClick={() => onUpload()} disabled={busy}>
+              Upload to a game...
+            </button>
+            <span className="wpg-dim">{lastUpload}</span>
+          </div>
         </section>
       )}
 

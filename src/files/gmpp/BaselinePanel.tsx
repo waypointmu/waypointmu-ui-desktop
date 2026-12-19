@@ -55,7 +55,8 @@ export function BaselinePanel({ session, sessions, readOnly, busy, onFilesChange
 
   return (
     <section aria-label="Baseline" className="wpg-baseline">
-      <h4>Baseline</h4>
+      <h4>2. Baseline</h4>
+      <p className="wpg-dim">A baseline is a copy of the game&apos;s code as it was. A check compares the game and your files with it, to tell who changed what.</p>
       <p>
         {st?.labeled
           ? `existing/ shows the baseline of ${shown(gameName(st.game ?? '', sessions))}: ${plural(st.files, 'file')}, snapshot taken ${when(st.created)}.`

@@ -447,6 +447,7 @@ function useWorkbench(host: WorkbenchHost, bridge: GmppBridge, root: string, ava
       ).map(([id, name]) => ({ label: `Show ${name}`, run: () => (setTab(id), setPanelN((n) => n + 1)) })),
       { label: 'Define Manager...', keys: 'Ctrl+Shift+D', run: () => setDefs(true) },
       { label: 'Build again', keys: 'Ctrl+R', run: () => void store.refresh() },
+      { label: 'Show the Game tab (sync with the game)', run: () => (setTab('game'), setPanelN((n) => n + 1)) },
       { label: 'Upload to the game...', run: upload },
       ...(!readOnly && hasProjectFile ? [{ label: 'Save defines to the project file...', run: () => void openPlan(false) }] : []),
       { label: 'Workbench help and shortcuts', run: () => setHelp(true) },

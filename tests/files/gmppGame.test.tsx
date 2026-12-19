@@ -142,7 +142,7 @@ describe('Check for changes', () => {
     expect(host.callsOf('gmpp.cancel')).toHaveLength(1);
     expect(host.callsOf('gmpp.cancel')[0].id).toBe(host.callsOf('gmpp.standing')[0].id);
     expect(screen.getByText(/could not read #11: never asked/)).toBeTruthy();
-    expect(screen.getByRole('article', { name: '#10/CONF, conflict' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: '#10/CONF, both changed it' })).toBeTruthy();
     expect(document.querySelector('progress')).toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe('Check for changes', () => {
     const { user } = setup(host);
     await screen.findByRole('button', { name: 'Check for changes' });
     await check(user);
-    await screen.findByText(/Nothing changed: all 0 units are as they were./);
+    await screen.findByText(/Nothing changed: all 0 attributes are as they were./);
   });
 
   it('says what it got when the game sent nothing for the tracked objects', async () => {
@@ -241,67 +241,68 @@ describe('the three-part view', () => {
 
   it('puts the counts per class first, then the classes that need a person, then the rest', async () => {
     await run();
-    const counts = screen.getByRole('list', { name: 'Units per class' });
-    expect(within(counts).getByText('conflict').parentElement?.textContent).toContain('1');
-    expect(within(counts).getByText('remote-only').parentElement?.textContent).toContain('4');
+    const counts = screen.getByRole('list', { name: 'Counts by kind' });
+    expect(within(counts).getByText('both changed it').parentElement?.textContent).toContain('1');
+    expect(within(counts).getByText('changed on the game').parentElement?.textContent).toContain('4');
     const body = document.querySelector('.wpg-standing')!;
-    const order = [...body.querySelectorAll('ul[aria-label="Units per class"], section[aria-label="Needs a person"], section[aria-label="The rest"]')].map((e) => e.getAttribute('aria-label'));
-    expect(order).toEqual(['Units per class', 'Needs a person', 'The rest']);
-    const person = [...screen.getByRole('region', { name: 'Needs a person' }).querySelectorAll('summary')].map((s) => s.textContent!.split(' ')[0]);
-    expect(person).toEqual(['conflict', 'target-removed', 'calls-changed']);
-    const rest = [...screen.getByRole('region', { name: 'The rest' }).querySelectorAll('summary')].map((s) => s.textContent!.split(' ')[0]);
-    expect(rest).toEqual(['remote-only', 'still-applies', 'converged', 'not-in-live']);
-    // units of classes that need a person are open, the rest are folded
-    expect(screen.getByRole('region', { name: 'Needs a person' }).querySelectorAll('details[open]')).toHaveLength(3);
-    expect(screen.getByRole('region', { name: 'The rest' }).querySelectorAll('details[open]')).toHaveLength(0);
-    expect(text()).toContain('12 units. 4 need a person, 3 can take the game');
+    const order = [...body.querySelectorAll('ul[aria-label="Counts by kind"], section[aria-label="Needs your attention"], section[aria-label="Safe to take from the game"], section[aria-label="Nothing to decide"]')].map((e) => e.getAttribute('aria-label'));
+    expect(order).toEqual(['Counts by kind', 'Needs your attention', 'Safe to take from the game', 'Nothing to decide']);
+    const kinds = (label: string) => [...screen.getByRole('region', { name: label }).querySelectorAll('summary')].map((s) => s.getAttribute('title'));
+    // grouped by what to do: what needs the person, what is safe to take, what needs nothing
+    expect(kinds('Needs your attention')).toEqual(['Both sides changed it differently', 'We changed it and the game deleted it', 'Ours is untouched by the game, but it calls something the game changed', 'The game changed it and we did not']);
+    expect(kinds('Safe to take from the game')).toEqual(['The game changed it and we did not']);
+    expect(kinds('Nothing to decide')).toEqual(['We changed it and the game did not', 'Both made the same change', 'The game data did not cover this object']);
+    // what needs the person and what is safe to take is open, the rest is folded
+    expect(screen.getByRole('region', { name: 'Needs your attention' }).querySelectorAll('details[open]')).toHaveLength(4);
+    expect(screen.getByRole('region', { name: 'Safe to take from the game' }).querySelectorAll('details[open]')).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Nothing to decide' }).querySelectorAll('details[open]')).toHaveLength(0);
+    expect(text()).toContain('12 attributes checked: 4 need you, 3 can be taken from the game, 2 of yours are not on the game yet.');
   });
 
   it('shows per unit what existed, what the game did (changed lines marked) and what we did with its standing', async () => {
     await run();
-    const card = screen.getByRole('article', { name: '#10/CONF, conflict' });
-    expect(within(card).getByRole('region', { name: 'Existing' }).textContent).toContain('base conf');
-    const diff = within(card).getByRole('region', { name: 'Diff from existing' });
-    expect(diff.textContent).toContain('the game changed (+1 -1)');
+    const card = screen.getByRole('article', { name: '#10/CONF, both changed it' });
+    expect(within(card).getByRole('region', { name: 'As it was' }).textContent).toContain('base conf');
+    const diff = within(card).getByRole('region', { name: 'What the game changed' });
+    expect(diff.textContent).toContain('What the game changed: changed (+1 -1)');
     expect(within(diff).getByLabelText('removed line').textContent).toBe('-base conf');
     expect(within(diff).getByLabelText('added line').textContent).toBe('+remote conf');
-    const ours = within(card).getByRole('region', { name: 'Our change' });
-    expect(ours.textContent).toContain('Our change: edited');
+    const ours = within(card).getByRole('region', { name: 'Your change' });
+    expect(ours.textContent).toContain('Your change: edited');
     expect(ours.textContent).toContain('ours conf');
-    expect(ours.textContent).toContain('Standing: conflict');
+    expect(ours.textContent).toContain('Where it stands: both changed it');
     expect(ours.textContent).toContain('both sides changed the same place');
-    expect(within(card).getByText(/Needs a person\./)).toBeTruthy();
+    expect(within(card).getByText(/Needs your decision\./)).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'main.mush:3' })).toBeTruthy();
   });
 
   it('lists the calls "what the remote changed" for a unit whose code calls it', async () => {
     await run();
-    const card = screen.getByRole('article', { name: '#10/CALLER, calls-changed' });
-    const ours = within(card).getByRole('region', { name: 'Our change' });
+    const card = screen.getByRole('article', { name: '#10/CALLER, yours calls something the game changed' });
+    const ours = within(card).getByRole('region', { name: 'Your change' });
     expect(ours.textContent).toContain('Calls what the remote changed:');
     expect(ours.textContent).toContain('#10/FNX (the game changed it)');
-    expect(within(card).getByRole('region', { name: 'Diff from existing' }).textContent).toContain('The game did not touch it.');
+    expect(within(card).getByRole('region', { name: 'What the game changed' }).textContent).toContain('The game did not touch it.');
   });
 
   it('gives a deletion its own words and the reason the host gives for not writing it', async () => {
     await run();
-    await userEvent.setup().click(group('remote-only'));
-    const card = screen.getByRole('article', { name: '#10/REMDEL, remote-only' });
-    expect(within(card).getByRole('region', { name: 'Diff from existing' }).textContent).toContain('the game deleted');
-    expect(card.textContent).toContain('Needs a person.');
+    const card = screen.getByRole('article', { name: '#10/REMDEL, changed on the game' });
+    expect(within(card).getByRole('region', { name: 'What the game changed' }).textContent).toContain('What the game changed: deleted');
+    expect(card.textContent).toContain('Needs your decision.');
     expect(card.textContent).toContain('sync does not write a deletion into the recipes');
   });
 
   it('opens the unit\'s file at its line, in the project folder', async () => {
     const { user, onOpen } = await run();
-    await user.click(within(screen.getByRole('article', { name: '#10/CONF, conflict' })).getByRole('button', { name: 'main.mush:3' }));
+    await user.click(within(screen.getByRole('article', { name: '#10/CONF, both changed it' })).getByRole('button', { name: 'main.mush:3' }));
     expect(onOpen).toHaveBeenCalledWith('proj/main.mush', 3);
   });
 
   it('says keep-ours for what only we changed', async () => {
     const { user } = await run();
-    await user.click(group('still-applies'));
-    const card = screen.getByRole('article', { name: '#10/STILL, still-applies' });
+    await user.click(group('yours, not on the game yet'));
+    const card = screen.getByRole('article', { name: '#10/STILL, yours, not on the game yet' });
     expect(within(card).getByText('Keeping ours: the game did not change it.')).toBeTruthy();
   });
 
@@ -311,7 +312,7 @@ describe('the three-part view', () => {
     const { user } = setup(host);
     await screen.findByRole('button', { name: 'Check for changes' });
     await check(user);
-    const card = await screen.findByRole('article', { name: '#10/MERGE, merges-cleanly' });
+    const card = await screen.findByRole('article', { name: '#10/MERGE, both changed it, merges cleanly' });
     expect(within(card).getByLabelText('Merged value of #10/MERGE').textContent).toBe('merged value');
     expect(within(card).queryByRole('button', { name: /Apply/ })).toBeNull();
   });
@@ -326,13 +327,12 @@ describe('applying what the game changed', () => {
     await screen.findByRole('button', { name: 'Check for changes' });
     await check(s.user);
     await screen.findByRole('region', { name: 'Changes' });
-    await s.user.click(group('remote-only'));
     return s;
   }
 
   it('previews first: nothing is written until Apply is clicked, and the box lists every unit it will write', async () => {
     const { user, host } = await runWith(() => ({ applied: true, report: { ...F.sync, apply: { files: ['main.mush'], patched: 3, added: 0, verified: true } } }));
-    const card = screen.getByRole('article', { name: '#10/REMOTE, remote-only' });
+    const card = screen.getByRole('article', { name: '#10/REMOTE, changed on the game' });
     expect(within(card).queryByLabelText("The game's value of #10/REMOTE")).toBeNull();
     await user.click(within(card).getByRole('button', { name: "Preview the game's value" }));
     expect(within(card).getByLabelText("The game's value of #10/REMOTE").textContent).toBe('remote changed\nsecond line');
@@ -348,7 +348,7 @@ describe('applying what the game changed', () => {
 
   it('offers to take the attributes the game added, off unless asked', async () => {
     const { user, host } = await runWith(() => ({ applied: true, report: { ...F.sync, apply: { patched: 2, added: 1, verified: true } } }));
-    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, remote-only' })).getByRole('button', { name: "Preview the game's value" }));
+    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, changed on the game' })).getByRole('button', { name: "Preview the game's value" }));
     await user.click(screen.getByRole('button', { name: /^Apply\.\.\./ }));
     const box = await screen.findByRole('dialog');
     const adopt = within(box).getByRole('checkbox', { name: /Also take the 1 attributes the game added/ }) as HTMLInputElement;
@@ -365,7 +365,7 @@ describe('applying what the game changed', () => {
       status: 'done',
       report: { ...F.sync, apply: { patched: 0, added: 0, verified: false, error: 'does not compile', rolledBack: true }, items: [{ id: '#10/FNX', dbref: 10, attr: 'FNX', status: 'game-changed', action: 'refused', refusedCode: 'comments', refusedWhy: 'a comment inside the changed part' }] },
     }));
-    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, remote-only' })).getByRole('button', { name: "Preview the game's value" }));
+    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, changed on the game' })).getByRole('button', { name: "Preview the game's value" }));
     await user.click(screen.getByRole('button', { name: /^Apply\.\.\./ }));
     const box = await screen.findByRole('dialog');
     await user.click(within(box).getByRole('button', { name: 'Apply 3 changes' }));
@@ -380,7 +380,7 @@ describe('applying what the game changed', () => {
     const { user } = await runWith(() => {
       throw new MockGmppFailure('busy', 'the store is in use');
     });
-    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, remote-only' })).getByRole('button', { name: "Preview the game's value" }));
+    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, changed on the game' })).getByRole('button', { name: "Preview the game's value" }));
     await user.click(screen.getByRole('button', { name: /^Apply\.\.\./ }));
     const box = await screen.findByRole('dialog');
     await user.click(within(box).getByRole('button', { name: 'Apply 3 changes' }));
@@ -390,7 +390,7 @@ describe('applying what the game changed', () => {
 
   it('is closed by Escape when idle', async () => {
     const { user } = await runWith(() => ({}));
-    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, remote-only' })).getByRole('button', { name: "Preview the game's value" }));
+    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, changed on the game' })).getByRole('button', { name: "Preview the game's value" }));
     await user.click(screen.getByRole('button', { name: /^Apply\.\.\./ }));
     await screen.findByRole('dialog');
     await user.keyboard('{Escape}');
@@ -402,9 +402,8 @@ describe('applying what the game changed', () => {
     const { user } = setup(host, { readOnly: true });
     await screen.findByRole('button', { name: 'Check for changes' });
     await check(user);
-    await waitFor(() => expect(group('remote-only')).toBeTruthy());
-    await user.click(group('remote-only'));
-    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, remote-only' })).getByRole('button', { name: "Preview the game's value" }));
+    await waitFor(() => expect(group('changed on the game')).toBeTruthy());
+    await user.click(within(screen.getByRole('article', { name: '#10/REMOTE, changed on the game' })).getByRole('button', { name: "Preview the game's value" }));
     expect((screen.getByRole('button', { name: /^Apply\.\.\./ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /Upload to a game/ })).toBeNull();
   });
@@ -416,14 +415,13 @@ describe('a refusal because the file is protected', () => {
     const s = setup(host);
     await screen.findByRole('button', { name: 'Check for changes' });
     await check(s.user);
-    await waitFor(() => expect(group('remote-only')).toBeTruthy());
-    await s.user.click(group('remote-only'));
+    await waitFor(() => expect(group('changed on the game')).toBeTruthy());
     return s;
   }
 
   it('shows the game\'s value and offers to copy it into changes/', async () => {
     await runProtected();
-    const card = await screen.findByRole('article', { name: '#10/PROT, remote-only' });
+    const card = await screen.findByRole('article', { name: '#10/PROT, changed on the game' });
     expect(card.textContent).toContain('protected');
     expect(within(card).getByRole('button', { name: "Copy the game's value into changes/..." })).toBeTruthy();
     expect(within(card).queryByRole('button', { name: /^Apply/ })).toBeNull();
@@ -454,8 +452,7 @@ describe('a refusal because the file is protected', () => {
     const { user, backend } = setup(host);
     await screen.findByRole('button', { name: 'Check for changes' });
     await check(user);
-    await waitFor(() => expect(group('remote-only')).toBeTruthy());
-    await user.click(group('remote-only'));
+    await waitFor(() => expect(group('changed on the game')).toBeTruthy());
     await user.click(await screen.findByRole('button', { name: "Copy the game's value into changes/..." }));
     await screen.findByText(/The game has no value for #10\/PROT to copy/);
     expect(await backend.stat('proj/changes')).toBeNull();

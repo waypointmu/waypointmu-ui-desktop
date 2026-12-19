@@ -79,3 +79,17 @@
 .wpg-baseline-notice .wpg-bn-x { margin-left: auto; }
 .wpg-baseline h4 { margin: 8px 0 2px; }
 .wpg-pill { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--ui-border); border-radius: 8px; font-size: 0.72rem; color: var(--ui-text-dim); }
+
+/* The guided line and the five steps of the Game tab (additive: the sections below are the same ones, in this order) */
+.wpg-next { position: sticky; top: 0; z-index: 1; background: var(--ui-panel); border-bottom: 1px solid var(--ui-border); padding: 4px 0 6px; }
+.wpg-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 4px; padding: 0; }
+.wpg-steps button { min-height: 26px !important; padding: 0 10px !important; border-radius: 13px !important; font-size: 0.85rem; }
+.wpg-steps li.done button { color: var(--ui-text-dim); }
+.wpg-steps li[aria-current='step'] button { border-color: var(--ui-accent); font-weight: 700; }
+.wpg-nexttext { margin: 0; font-size: 0.9rem; }
+.wpg-tracked { margin-top: 6px; }
+.wpg-tracked > summary { cursor: pointer; padding: 2px 0; }
+.wpg-game section[data-step], .wpg-game div[data-step] { scroll-margin-top: 4.5rem; }
+.wsc-warn { color: var(--ui-warn); }
+.wsc-bad { color: var(--ui-danger); }
+.wsc-ok { color: var(--ui-text); }

@@ -27,6 +27,32 @@ const MEANING: Record<string, string> = {
   unchanged: 'Neither side changed it',
 };
 
+/** The class in plain words (the class itself stays in the tooltip and in the report). */
+export const PLAIN: Record<string, string> = {
+  conflict: 'both changed it',
+  'target-removed': 'you changed it, the game deleted it',
+  'calls-changed': 'yours calls something the game changed',
+  'no-base': 'no earlier copy to compare with',
+  'merges-cleanly': 'both changed it, merges cleanly',
+  'remote-only': 'changed on the game',
+  'still-applies': 'yours, not on the game yet',
+  converged: 'both made the same change',
+  'not-in-live': 'not read from the game',
+  unchanged: 'unchanged',
+};
+export const plainOf = (c: string): string => PLAIN[c] ?? c;
+
+/** What the three questions a person has about a report come to: what needs them, what is safe to take, what is theirs to upload. */
+export function summarizeReport(r: GmppStandingReport): { attention: number; safe: number; mine: number; units: number } {
+  const all = r.objects.flatMap((o) => o.units);
+  return {
+    attention: all.filter((u) => u.action === 'needs-person').length,
+    safe: all.filter((u) => u.action === 'apply-remote').length,
+    mine: all.filter((u) => u.standing === 'still-applies').length,
+    units: all.length,
+  };
+}
+
 export const classesOf = (r: GmppStandingReport): string[] => {
   const known: string[] = [...PERSON_CLASSES, ...OTHER_CLASSES];
   const extra = Object.keys(r.counts).filter((c) => !known.includes(c));
@@ -106,9 +132,9 @@ export function UnitCard({ u, act }: { u: GmppStandingUnit; act: UnitActions }) 
   const refs = u.calls ?? [];
   const by = u.calledBy ?? [];
   return (
-    <article className="wpg-unit" aria-label={`${u.id}, ${u.standing}`}>
+    <article className="wpg-unit" aria-label={`${u.id}, ${plainOf(u.standing)}`}>
       <h4>
-        <span className="wpg-id">{shown(u.id)}</span> <span className={`wpg-badge wpg-c-${u.standing}`}>{u.standing}</span>
+        <span className="wpg-id">{shown(u.id)}</span> <span className={`wpg-badge wpg-c-${u.standing}`} title={`Class: ${u.standing}`}>{plainOf(u.standing)}</span>
         {u.file && (
           <button type="button" className="wpg-link" onClick={() => act.onOpen(u.file!, u.line)}>
             {shown(u.file)}
@@ -117,22 +143,22 @@ export function UnitCard({ u, act }: { u: GmppStandingUnit; act: UnitActions }) 
         )}
       </h4>
       <div className="wpg-three">
-        <section aria-label="Existing">
-          <h5>Existing</h5>
+        <section aria-label="As it was">
+          <h5>As it was (baseline)</h5>
           <Value label={`Existing value of ${u.id}`} t={u.existing} none="The base has no such attribute." />
         </section>
-        <section aria-label="Diff from existing">
+        <section aria-label="What the game changed">
           <h5>
-            Diff from existing: the game {u.remoteChange}
+            What the game changed: {u.remoteChange}
             {u.diff ? ` (+${u.diff.linesAdded} -${u.diff.linesRemoved})` : ''}
           </h5>
           <DiffLines unit={u} />
         </section>
-        <section aria-label="Our change">
-          <h5>Our change: {u.ourChange}</h5>
+        <section aria-label="Your change">
+          <h5>Your change: {u.ourChange}</h5>
           {u.ourChange !== 'none' && <Value label={`Our value of ${u.id}`} t={u.ours} none="We have no value for it (we deleted it)." />}
           <p>
-            Standing: <strong>{u.standing}</strong>
+            Where it stands: <strong>{plainOf(u.standing)}</strong>
             {u.reasons.length > 0 && <>. {u.reasons.map(shown).join(' ')}</>}
           </p>
           {refs.length > 0 && (
@@ -188,7 +214,7 @@ export function UnitCard({ u, act }: { u: GmppStandingUnit; act: UnitActions }) 
         {u.action === 'needs-person' && (
           <div className="wpg-person">
             <p>
-              <strong>Needs a person.</strong> {u.refusedWhy ? shown(u.refusedWhy) : u.reasons.length ? u.reasons.map(shown).join(' ') : MEANING[u.standing] ?? ''}
+              <strong>Needs your decision.</strong> {u.refusedWhy ? shown(u.refusedWhy) : u.reasons.length ? u.reasons.map(shown).join(' ') : MEANING[u.standing] ?? ''}
             </p>
             {u.merged !== undefined && (
               <>
@@ -209,6 +235,14 @@ export function UnitCard({ u, act }: { u: GmppStandingUnit; act: UnitActions }) 
                 </button>
               </div>
             )}
+            <p className="wpg-dim">
+              Nothing is written until you decide. If you upload now, your version replaces the game&apos;s.
+            </p>
+            {u.file && (
+              <button type="button" onClick={() => act.onOpen(u.file!, u.line)}>
+                Open in editor
+              </button>
+            )}
             {u.refusedCode && u.refusedCode !== 'protected' && <p className="wpg-dim">Refused: {u.refusedCode}.</p>}
           </div>
         )}
@@ -224,9 +258,8 @@ function Group({ cls, units, act, open }: { cls: string; units: GmppStandingUnit
   const [shownN, setShownN] = useState(PAGE);
   return (
     <details className="wpg-group" open={open}>
-      <summary>
-        <span className={`wpg-badge wpg-c-${cls}`}>{cls}</span> {units.length}
-        <span className="wpg-dim"> {MEANING[cls] ?? ''}</span>
+      <summary title={MEANING[cls]}>
+        <span className={`wpg-badge wpg-c-${cls}`} title={`Class: ${cls}`}>{plainOf(cls)}</span> {units.length}
       </summary>
       {units.slice(0, shownN).map((u) => (
         <UnitCard key={u.id} u={u} act={act} />
@@ -247,50 +280,58 @@ export interface StandingViewProps {
 
 export function StandingView({ report, act }: StandingViewProps) {
   const all = useMemo(() => unitsOf(report), [report]);
-  const byClass = useMemo(() => {
-    const m = new Map<string, GmppStandingUnit[]>();
-    for (const u of all) m.set(u.standing, [...(m.get(u.standing) ?? []), u]);
-    return m;
+  const sum = summarizeReport(report);
+  // grouped by what the person has to DO, then by kind inside the group
+  const groups = useMemo(() => {
+    const by = (pick: (u: GmppStandingUnit) => boolean): [string, GmppStandingUnit[]][] => {
+      const m = new Map<string, GmppStandingUnit[]>();
+      for (const u of all.filter(pick)) m.set(u.standing, [...(m.get(u.standing) ?? []), u]);
+      const known: string[] = [...PERSON_CLASSES, ...OTHER_CLASSES];
+      return [...m].sort((a, b) => (known.indexOf(a[0]) + 1 || 99) - (known.indexOf(b[0]) + 1 || 99));
+    };
+    return {
+      attention: by((u) => u.action === 'needs-person'),
+      safe: by((u) => u.action === 'apply-remote'),
+      rest: by((u) => u.action !== 'needs-person' && u.action !== 'apply-remote' && u.standing !== 'unchanged'),
+    };
   }, [all]);
   const classes = classesOf(report);
+  const byClass = new Map<string, number>();
+  for (const u of all) byClass.set(u.standing, (byClass.get(u.standing) ?? 0) + 1);
   const counts = classes.filter((c) => (report.counts[c] ?? 0) > 0 || byClass.has(c));
-  const person = classes.filter((c) => (PERSON_CLASSES as readonly string[]).includes(c) && byClass.has(c));
-  const rest = classes.filter((c) => !(PERSON_CLASSES as readonly string[]).includes(c) && c !== 'unchanged' && byClass.has(c));
   const changed = all.filter((u) => u.standing !== 'unchanged').length;
-  const s = report.summary;
+  const section = (label: string, hint: string, list: [string, GmppStandingUnit[]][], open: boolean) =>
+    list.length > 0 && (
+      <section aria-label={label}>
+        <h4>
+          {label} ({list.reduce((n, [, us]) => n + us.length, 0)})
+        </h4>
+        <p className="wpg-dim">{hint}</p>
+        {list.map(([c, us]) => (
+          <Group key={c} cls={c} units={us} act={act} open={open} />
+        ))}
+      </section>
+    );
   return (
     <div className="wpg-standing">
       <p className="wpg-sub">
-        {report.role === 'test' ? 'Comparing with the last upload' : 'Comparing with the original game'}
+        {report.role === 'test' ? 'Compared with the last upload' : 'Compared with the original game'}
         {report.build ? ` (build ${report.build.n})` : ''}. {report.trackedInNewData} of {report.tracked.length} tracked objects were read.
       </p>
-      <ul className="wpg-counts" aria-label="Units per class">
+      <p>
+        {sum.units} attributes checked: <strong>{sum.attention}</strong> need you, <strong>{sum.safe}</strong> can be taken from the game, <strong>{sum.mine}</strong> of yours are not on the game yet.
+      </p>
+      <ul className="wpg-counts" aria-label="Counts by kind">
         {counts.map((c) => (
           <li key={c}>
-            <span className={`wpg-badge wpg-c-${c}`}>{c}</span> <strong>{report.counts[c] ?? 0}</strong>
+            <span className={`wpg-badge wpg-c-${c}`} title={`Class: ${c}`}>{plainOf(c)}</span> <strong>{report.counts[c] ?? 0}</strong>
           </li>
         ))}
       </ul>
-      <p>
-        {s.units} units. {s.needsPerson} need a person, {s.applyRemote} can take the game&apos;s change.
-      </p>
-      {changed === 0 && report.trackedInNewData > 0 && <p role="status">Nothing changed: all {s.units} units are as they were.</p>}
-      {person.length > 0 && (
-        <section aria-label="Needs a person">
-          <h4>Needs a person</h4>
-          {person.map((c) => (
-            <Group key={c} cls={c} units={byClass.get(c)!} act={act} open />
-          ))}
-        </section>
-      )}
-      {rest.length > 0 && (
-        <section aria-label="The rest">
-          <h4>The rest</h4>
-          {rest.map((c) => (
-            <Group key={c} cls={c} units={byClass.get(c)!} act={act} open={false} />
-          ))}
-        </section>
-      )}
+      {changed === 0 && report.trackedInNewData > 0 && <p role="status">Nothing changed: all {sum.units} attributes are as they were.</p>}
+      {section('Needs your attention', 'Both sides changed these, or one side deleted them. Nothing is written until you decide.', groups.attention, true)}
+      {section('Safe to take from the game', 'The game changed these and you did not. Taking them writes the game\'s text into your files, after a preview.', groups.safe, true)}
+      {section('Nothing to decide', 'Yours that are not on the game yet (an upload sends them), or the same on both sides.', groups.rest, false)}
       {(report.notes ?? []).map((n) => (
         <p key={n} className="wpg-dim">
           {shown(n)}

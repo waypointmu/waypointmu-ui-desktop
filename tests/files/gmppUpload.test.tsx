@@ -266,7 +266,7 @@ describe('the Upload dialog: Run', () => {
     await user.click(screen.getByRole('button', { name: 'Run upload' }));
     await user.click(await screen.findByRole('button', { name: 'Verify what the game holds' }));
     await screen.findByText('The game differs from what was sent.');
-    expect(screen.getByRole('list', { name: 'Verify counts' }).textContent).toMatch(/equal 7.*transformed 1.*differs 1/);
+    expect(screen.getByRole('list', { name: 'Verify counts' }).textContent).toMatch(/as sent 7.*changed by the game itself 1.*different from what was sent 1/);
     expect(screen.getByText(/Changed in a way the game is known to change \(1\)/)).toBeTruthy();
     expect(screen.getByText('The game has').nextElementSibling!.textContent).toBe('two');
     expect(host.callsOf('gmpp.upload.verify')[0]).toMatchObject({ game: 'tg', session: 's1', build: F.uploadResult.build!.id });

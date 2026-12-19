@@ -5,6 +5,7 @@ import { shown } from '@common/files';
 import { useWb } from './context';
 import { GameChip } from '../GameChip';
 import { defineName } from './store';
+import { summarizeSync, useSync } from '../syncStore';
 
 /** The foot of the Workbench drawer: what is not in the status bar (commands and bytes, accounts, the game, the cost). The error and warning counts and the defines are in the status bar only. */
 export function DetailLine({ connection }: { connection: string }) {
@@ -18,6 +19,24 @@ export function DetailLine({ connection }: { connection: string }) {
       <span>{connection}</span>
       <span>{state.busy > 0 ? 'Building...' : state.stale ? 'Output is stale' : s ? `Built ${state.tookMs ?? 0} ms${s.cached ? ', from the cache' : ''}` : ''}</span>
     </div>
+  );
+}
+
+/** One quiet chip: is the code in sync with the game it is bound to? It shows only while a game is bound, and opens the Game tab. */
+export function SyncChip() {
+  const { binding, root, dir, showTab, openPanel } = useWb();
+  const sum = summarizeSync(useSync(root, dir), binding);
+  if (sum.text === null) return null;
+  return (
+    <button
+      type="button"
+      className={`wpa-sbtn wsc wsc-${sum.tone}`}
+      aria-label={`Sync: ${sum.text}`}
+      title={`${sum.title} (opens the Game tab)`}
+      onClick={() => (showTab('game'), openPanel())}
+    >
+      <span aria-hidden="true">{sum.tone === 'ok' ? '\u2713' : sum.tone === 'bad' ? '\u2715' : sum.tone === 'warn' ? '!' : '\u2022'}</span> {sum.text}
+    </button>
   );
 }
 
@@ -45,6 +64,7 @@ export function StatusBar({ connection }: { connection: string }) {
         {defines.length} defines on
       </button>
       <GameChip binding={binding} connect={connect} />
+      <SyncChip />
     </>
   );
 }

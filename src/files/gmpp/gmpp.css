@@ -93,3 +93,20 @@
 .wsc-warn { color: var(--ui-warn); }
 .wsc-bad { color: var(--ui-danger); }
 .wsc-ok { color: var(--ui-text); }
+
+/* ---- the Game tab never scrolls sideways; its content is selectable, its chrome is not (see files.css in the common UI) ---- */
+.wpg-pane, .wpg-game, .wpg-files { min-width: 0; max-width: 100%; }
+.wpg-game > *, .wpg-files > *, .wpg-three > *, .wpg-row > * { min-width: 0; max-width: 100%; }
+.wpg-nexttext, .wpg-dim, .wpg-recog p, .wpg-target { overflow-wrap: anywhere; }
+.wpg-game table, .wpg-modal table, .wpg-files table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.wpg-game pre, .wpg-modal pre { max-width: 100%; }
+.wpg-game :is(.wpg-nexttext, .wpg-nexttext *, .wpg-dim, .wpg-value, .wpg-line, .wpg-recog p, .wpg-recog li, .wpg-why li, .wpg-target, li span.wpg-dim), .wpg-modal :is(.wpg-value, .wpg-line, .wpg-dim) { -webkit-user-select: text; user-select: text; }
+.wpg-game :is(.wpg-steps, .wpg-steps *, h4, h5, .wpg-card, .wpg-badge, .wgc, .wgc *), .wpa-statusbar, .wpa-statusbar *, .wpa-sbtn, .wbt-bar, .wbt-bar * { -webkit-user-select: none; user-select: none; }
+.wpg-recog { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-left: 3px solid var(--ui-border); background: var(--ui-panel-alt); border-radius: 0 8px 8px 0; }
+.wpg-recog[data-class='original'] { border-left-color: var(--ui-ok, var(--ui-accent)); }
+.wpg-recog[data-class='close'], .wpg-recog[data-class='other'], .wpg-recog[data-class='error'] { border-left-color: var(--ui-warn); }
+.wpg-recog p { margin: 0; }
+.wpg-recog-diff { max-height: 12em; overflow: auto; margin: 2px 0; padding-left: 18px; font-family: var(--font, monospace); font-size: 0.82rem; }
+.wpg-target { margin: 4px 0; padding: 6px 10px; border-left: 3px solid var(--ui-border); font-size: 0.88rem; }
+.wpg-target-good { border-left-color: var(--ui-ok, var(--ui-accent)); }
+.wpg-target-warn, .wpg-target-bad { border-left-color: var(--ui-warn); }

@@ -10,6 +10,7 @@ import { needsDecision } from '../gmppBridge';
 import type {
   GmppGameProfile,
   GmppProjectRef,
+  GmppSession,
   GmppUploadPlan,
   GmppUploadRunResult,
   GmppUploadSchedule,
@@ -17,6 +18,7 @@ import type {
   GmppVerifyResult,
 } from '../gmppTypes';
 import { Modal, ProgressBar, codeOf, sayError, useGmppEnv, useRunner } from './shared';
+import { recogFor, recogWords, useRecognition } from './recogniseStore';
 import { hostPort, profileFor, useGameBinding, whyNot, worldName } from './binding';
 import { STALE_HOURS, ago, recordUpload, recordVerify, recordVerifyResult, stalenessOf, useSync, wouldOverwrite, type CheckRecord } from './syncStore';
 
@@ -239,6 +241,7 @@ export function UploadDialog({ project, onClose, onBuildRecord, argv, entry, onR
 
         {chosen && (
           <>
+            <UploadTarget root={root} dir={dir} session={chosen} />
             <fieldset className="wpg-seg" disabled={locked || !!result || !!existing}>
               <legend>This game is a</legend>
               {(['test', 'reference'] as const).map((r) => (
@@ -591,5 +594,17 @@ export function VerifyView({ v }: { v: GmppVerifyResult }) {
         </details>
       )}
     </section>
+  );
+}
+
+/** Under "Send to": whether the chosen game is a good one to upload to, from the look at it (a game that matches existing/ is the original). */
+export function UploadTarget({ root, dir, session }: { root: string; dir: string; session: GmppSession }) {
+  const rec = recogFor(useRecognition(root, dir), session);
+  const w = rec && rec.status === 'done' ? recogWords(rec) : null;
+  if (!w || !w.uploadHead) return null;
+  return (
+    <p className={`wpg-target wpg-target-${w.target}`} role={w.target === 'good' ? 'status' : 'note'} aria-label="Upload target">
+      <strong>{w.target === 'good' ? 'Good upload target.' : 'Careful.'}</strong> {w.uploadHead}.
+    </p>
   );
 }

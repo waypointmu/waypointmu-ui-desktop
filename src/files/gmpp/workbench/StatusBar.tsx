@@ -41,7 +41,7 @@ export function SyncChip() {
 }
 
 export function StatusBar({ connection }: { connection: string }) {
-  const { state, showTab, openDefines, openPanel, binding, connect } = useWb();
+  const { state, showTab, openDefines, openPanel, binding, connect, root, dir } = useWb();
   const s = state.summary;
   const defines = (state.options?.options.defines ?? []).map(defineName);
   return (
@@ -63,7 +63,7 @@ export function StatusBar({ connection }: { connection: string }) {
       <button type="button" className="wpa-sbtn" aria-label={`${defines.length} defines on`} title={`Defines on: ${defines.join(' ') || 'none'}. Open the Define Manager`} onClick={openDefines}>
         {defines.length} defines on
       </button>
-      <GameChip binding={binding} connect={connect} />
+      <GameChip binding={binding} connect={connect} root={root} dir={dir} />
       <SyncChip />
     </>
   );

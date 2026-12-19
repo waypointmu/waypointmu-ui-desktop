@@ -6,6 +6,8 @@
 import { shown } from '@common/files';
 import { Popover } from './workbench/Popover';
 import { hostPort, whyNot, worldName, type GameBinding } from './binding';
+import { nameGameHandler } from './nameGame';
+import { recogFor, recogWords, useRecognition } from './recogniseStore';
 
 const dotClass: Record<GameBinding['status'], string> = { bound: 'on', connecting: 'wait', gone: 'off', none: 'off' };
 
@@ -16,12 +18,16 @@ export function chipText(b: Pick<GameBinding, 'status' | 'session'>): string {
   return b.status === 'connecting' ? `Game: ${n} (connecting)` : `Game: ${n}`;
 }
 
-export function GameChip({ binding, connect, variant = 'chip' }: { binding: GameBinding; connect?: () => void; variant?: 'chip' | 'field' }) {
+/** where the project is, for the tooltip's word on whether the game matches existing/ (without it the tooltip is the label) */
+export function GameChip({ binding, connect, variant = 'chip', root = '', dir = '' }: { binding: GameBinding; connect?: () => void; variant?: 'chip' | 'field'; root?: string; dir?: string }) {
+  const rec = recogFor(useRecognition(root, dir), binding.status === 'bound' ? binding.session : null);
+  const said = rec ? recogWords(rec) : null;
   const label = binding.status === 'gone' && binding.boundId ? 'Game: disconnected' : chipText(binding);
   return (
     <Popover
       label="Game connection"
       buttonLabel={label}
+      tip={said ? `${label}. ${said.tip}` : undefined}
       className={`wgc wgc-${variant}`}
       button={
         <>
@@ -48,6 +54,11 @@ export function GameChip({ binding, connect, variant = 'chip' }: { binding: Game
       <button type="button" data-close disabled={binding.boundId === null} onClick={() => binding.bind(null)}>
         None
       </button>
+      {nameGameHandler() && binding.session && !binding.session.worldId && (
+        <button type="button" data-close onClick={() => nameGameHandler()?.(binding.session!.id)}>
+          Name this game...
+        </button>
+      )}
       {connect && (
         <button type="button" data-close onClick={connect}>
           Open a world...

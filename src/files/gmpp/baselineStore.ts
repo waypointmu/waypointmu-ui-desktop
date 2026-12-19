@@ -54,6 +54,8 @@ export function useBaseline(root: string, dir: string): BaselineState {
   );
 }
 
+/** Shows a notice (a bar above the Game tab). */
+export const setNotice = (root: string, dir: string, notice: BaselineNotice | null): void => put(root, dir, { notice });
 export const dismissNotice = (root: string, dir: string): void => put(root, dir, { notice: null });
 
 /** The name to show for a game id of the store. */

@@ -14,7 +14,7 @@ export interface PreviewGameState {
 
 const fetchSummary = (n: string[]) => ({ requested: n, fetched: n, complete: true, problems: [], captures: 1, commands: 4, waitedMs: 0, dumpBytes: 100 });
 
-export function scriptGame(host: MockGmppHost, opts: { upload?: 'ok' | 'fail'; tracked?: boolean } = {}): PreviewGameState {
+export function scriptGame(host: MockGmppHost, opts: { upload?: 'ok' | 'fail'; tracked?: boolean; recog?: 'original' | 'close' | 'other' } = {}): PreviewGameState {
   const st: PreviewGameState = { tracked: opts.tracked ? ['#101', '#102'] : [], baselines: {}, labeled: null, games: {}, uploads: 0 };
   host.cache();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -52,6 +52,20 @@ export function scriptGame(host: MockGmppHost, opts: { upload?: 'ok' | 'fail'; t
     st.baselines[g] = { objects: 2, created: new Date().toISOString(), moves: (was?.moves ?? 0) + 1 };
     st.labeled = g;
     return { status: 'done', created: { outcome: 'created', game: g, objects: 2, fetched: 2, refresh: !!was, problems: [], bind: { outcome: 'switched', game: g, hasBaseline: true, files: 3, written: [], removed: [], defines: [] } } };
+  });
+  // is this game the one existing/ came from? (?recog=original|close|other, default original)
+  host.on('gmpp.recognise', async (_p, job) => {
+    const c = opts.recog ?? 'original';
+    job.progress('fetch', 1, 2, '#101'); await sleep(500); job.progress('fetch', 2, 2, '#102');
+    return { status: 'done', recognition: { class: c, identical: c === 'original' ? 298 : c === 'close' ? 281 : 3, similar: c === 'close' ? 2 : 0, total: 298, sampled: 20, found: c === 'other' ? 4 : 20, candidates: 128,
+      differing: c === 'close' ? [{ object: '#6332', attr: 'MASS', kind: 'changed', sim: 0.5 }, { object: '#1686', attr: 'COL.DMG-AWAY', kind: 'missing' }] : [], differingTotal: c === 'close' ? 17 : 0, objects: ['#101', '#102'], summary: '' } };
+  });
+  host.on('gmpp.baseline.adoptExisting', ({ game, name, role }) => {
+    const g = game as string;
+    st.baselines[g] = { objects: 2, created: new Date().toISOString(), moves: 1 };
+    st.labeled = g;
+    st.games[g] = { v: 1, id: g, name: name as string, role: (role as string) ?? 'test', baseRef: `games/${g}/base` };
+    return { adopted: { game: g, ref: `games/${g}/base`, files: 3, profileCreated: true } };
   });
   host.on('gmpp.baseline.compare', () => ({ diff: { changed: [{ key: '#101' }], added: [], removed: [], unchanged: 1, attrs: { '#101': { changed: ['FN_NAME'], added: [] } } } }));
   host.on('gmpp.baseline.restore', () => ({ restored: [] }));

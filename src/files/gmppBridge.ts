@@ -25,6 +25,8 @@ import type {
   GmppSuggestDefinesResult,
   GmppMatchResult,
   GmppAdoptBaseResult,
+  GmppRecogniseResult,
+  GmppAdoptFolderResult,
   GmppCanonicalOptions,
   GmppCheckSummary,
   GmppConfigPlan,
@@ -245,6 +247,10 @@ export interface GmppBridge {
   match(req: GmppLiveReq & { objects?: string[]; names?: Record<string, string>; candidates?: string[]; noLookup?: boolean }): Promise<GmppMatchResult>;
   /** Records a confirmed mapping ("#project": "#game") as the base of the game and keeps it in the game's profile. */
   matchAdopt(req: GmppLiveReq & { game: string; map: Record<string, string>; source?: 'game' | 'existing'; name?: string }): Promise<GmppAdoptBaseResult>;
+  /** Is the game the one existing/ came from? Reads a bounded sample of its objects (paced, cancellable) and compares each attribute with existing/. Nothing is changed. */
+  recognise(req: GmppLiveReq & { maxObjects?: number }): Promise<GmppRecogniseResult>;
+  /** The files of existing/ exactly as they are become the baseline of the game (nothing is rewritten, no game is read). */
+  baselineAdoptExisting(root: string, dir: string, game: string, o?: { name?: string; role?: string }): Promise<GmppAdoptFolderResult>;
   /** Which game the project's existing/ folder shows and whether a file of it was edited by hand; with game: what the store holds for that game. */
   baselineStatus(root: string, dir: string, game?: string): Promise<GmppBaselineStatusResult>;
   /** Makes existing/ show the baseline of the game the project is bound to (the folder's game is saved first). edited answers hand edits: 'keep' or 'discard'. */
@@ -419,6 +425,15 @@ export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (
     matchAdopt: async (req) => {
       const r = await job<GmppAdoptBaseResult>('gmpp.match.adopt', withId(req) as unknown as Record<string, unknown>);
       return r.adopted ? { ...r, adopted: { ...r.adopted, missing: arr(r.adopted.missing), problems: arr(r.adopted.problems) } } : r;
+    },
+    recognise: async (req) => {
+      const r = await job<GmppRecogniseResult>('gmpp.recognise', withId(req) as unknown as Record<string, unknown>);
+      const c = r.recognition;
+      return c ? { ...r, recognition: { ...c, differing: arr(c.differing), objects: arr(c.objects), problems: arr(c.problems) } } : r;
+    },
+    baselineAdoptExisting: async (root, dir, game, o) => {
+      const r = await ask<{ adopted: GmppAdoptFolderResult }>('gmpp.baseline.adoptExisting', { root, dir, game, ...(o?.name ? { name: o.name } : {}), ...(o?.role ? { role: o.role } : {}) });
+      return { ...r.adopted, notes: arr(r.adopted.notes) };
     },
     baselineStatus: async (root, dir, game) => {
       const r = await ask<GmppBaselineStatusResult>('gmpp.baseline.status', { root, dir, ...(game ? { game } : {}) });

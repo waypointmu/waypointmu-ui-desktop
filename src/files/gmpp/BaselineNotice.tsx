@@ -9,6 +9,7 @@ import { shown } from '@common/files';
 import { useGameBinding, profileIdOf } from './binding';
 import { bindBaseline, createBaseline, dismissNotice, refreshBaseline, useBaseline, type BindEnv } from './baselineStore';
 import { useGmppEnv } from './shared';
+import { useRecogniser } from './recogniseStore';
 
 /** Follows the binding of the project: a bound (connected) game binds the folder to its baseline. Renders the notice. */
 export function BaselineNotice({ live, readOnly, onFilesChanged }: { live: boolean; readOnly: boolean; onFilesChanged(): void }) {
@@ -30,6 +31,9 @@ export function BaselineNotice({ live, readOnly, onFilesChanged }: { live: boole
     if (!live || readOnly || !game || b.lastBound === game || b.busy) return;
     void bindBaseline(env(), game);
   }, [live, readOnly, game, b.lastBound]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a game with no baseline: is it the one existing/ came from? A quiet read-only look, once per bind
+  useRecogniser(bridge, root, dir, live, binding, !!b.game?.hasBaseline, !!game && b.lastBound === game && !b.busy && b.status !== null);
 
   const n = b.notice;
   if (!n) return null;

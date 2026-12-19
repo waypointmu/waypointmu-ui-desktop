@@ -161,3 +161,9 @@
 .wpp-side .wpp-row .wpp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 .wpp-side .wpp-tree ul { margin-left: 8px; border-left: 1px solid var(--ui-border); }
 .wpp-side .wpp-row[aria-current='true'] { background: color-mix(in srgb, var(--ui-accent) 18%, transparent); }
+
+/* the drawer: its text (command output, problems, diffs, the report) can be selected and copied; its tabs, buttons and titles cannot */
+.wbres-body { -webkit-user-select: text; user-select: text; overflow-x: hidden; overscroll-behavior: contain; }
+.wbres-body .wpg-game, .wbres-body .wpg-files { -webkit-user-select: none; user-select: none; }
+.wbres-body :is(button, summary, label, select, [role='tab'], h3, h4, h5) { -webkit-user-select: none; user-select: none; }
+.wb-vlist { overscroll-behavior: contain; }

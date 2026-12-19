@@ -16,6 +16,7 @@ import { useBaseline } from './baselineStore';
 import { STALE_HOURS, STEPS, ago, checkLine, clearVerifyAsk, nextStep, recordCheck, recordVerify, recordVerifyResult, stalenessOf, useSync, whyNoVerify, type CheckOutcome } from './syncStore';
 import { fingerprintOf, saveCheck, useRestoredCheck } from './checkCache';
 import { VerifyView } from './UploadDialog';
+import { recogFor, recogNextText, useRecognition } from './recogniseStore';
 
 export interface GamePanelProps {
   backend: FileBackend;
@@ -225,7 +226,8 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
     }
   };
   const parsed = parseObjects(typed);
-  const step = nextStep({ binding, hasBaseline: !!baseline.game?.hasBaseline || !!saved?.baseRef, definesKept: !!saved?.defines?.length, tracked: tracked.length, sync });
+  const recog = recogNextText(recogFor(useRecognition(root, dir), session));
+  const step = nextStep({ binding, hasBaseline: !!baseline.game?.hasBaseline || !!saved?.baseRef, definesKept: !!saved?.defines?.length, tracked: tracked.length, sync, recog });
   const jump = (n: number): void => {
     const el = document.querySelector<HTMLElement>(`.wpg-game [data-step="${n}"]`);
     el?.scrollIntoView?.({ block: 'start' });
@@ -312,7 +314,7 @@ export function GamePanel({ backend, project, live, readOnly, onOpen, onFilesCha
         ) : (
           <>
             <div className="wpg-row">
-              <GameChip binding={binding} connect={connect} variant="field" />
+              <GameChip binding={binding} connect={connect} variant="field" root={root} dir={dir} />
               {session && (
                 <span className="wpg-dim">
                   {[hostPort(session), session.account ? `logged in as ${session.account}` : ''].filter(Boolean).map(shown).join(' - ')}

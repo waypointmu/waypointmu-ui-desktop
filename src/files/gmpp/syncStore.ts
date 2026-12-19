@@ -189,6 +189,8 @@ export function nextStep(i: {
   definesKept: boolean;
   tracked: number;
   sync: SyncState;
+  /** what the probe of the game said, in a sentence (recogniseStore): it replaces the usual words of step 2 */
+  recog?: string | null;
 }): StepInfo {
   const sum = summarizeSync(i.sync, i.binding);
   const bound = i.binding.status === 'bound';
@@ -199,6 +201,7 @@ export function nextStep(i: {
   let current: StepInfo['current'] = (done.findIndex((d) => !d) + 1 || 5) as StepInfo['current'];
   let text: string;
   if (current === 1) text = i.binding.status === 'gone' ? 'The game this project was bound to has closed. Pick another open game, or open the world again.' : (i.binding.sessions?.length ?? 0) === 0 ? 'Open a world and connect to it, then pick it here. Everything below works on the game you pick.' : 'Pick the game this project goes to. Everything below works on that game.';
+  else if (current === 2 && i.recog) text = i.recog;
   else if (current === 2) text = 'This game has no baseline yet. A baseline is a copy of its current code to compare against: create one, or match the game to the project.';
   else if (current === 3) text = 'Ask gmpp which defines this game needs, so the project builds the way the game is set up. Nothing is changed.';
   else if (current === 4 && sum.stale) text = `The last check is stale (${sum.stale === 'files' ? 'your files changed since it was made' : `it is older than ${STALE_HOURS} hours`}). Check for changes again.`;

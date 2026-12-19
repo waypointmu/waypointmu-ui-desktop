@@ -31,7 +31,7 @@ if (scratch) for (const k of Object.keys(files)) if (k.startsWith('proj/')) dele
 if (scratch) Object.assign(files, scratch);
 const bridge = new MockDiskBridge({ roots: { home: { path: '/Users/me/work', files } }, policy: { mode: 'os', ...(q.get('trash') ? { trash: 'app' } : {}) } as never });
 const { host } = workbenchHost();
-if (q.get('sim') !== '0') scriptGame(host, { upload: q.get('upload') === 'fail' ? 'fail' : 'ok', tracked: !!q.get('tracked') });
+if (q.get('sim') !== '0') scriptGame(host, { upload: q.get('upload') === 'fail' ? 'fail' : 'ok', tracked: !!q.get('tracked'), recog: (['close', 'other'] as const).find((x) => x === q.get('recog')) ?? 'original' });
 host.on('gmpp.upload.plan', () => ({ planId: 'p1', compiled: { commands: 7, creates: 0 }, schedule: { stage: 'full', steps: [], problems: [], creates: [{ Decl: { Name: 'SHIP_OBJ', ObjName: 'Ship Registry', Type: 'thing' }, Action: 'create' }], decls: [], commands: 7, captures: 2 } }));
 // the open games: ?games=two (default one), ?games=none, ?games=disconnected (one up, one connecting)
 const games = q.get('games') ?? (q.get('nogame') ? 'none' : 'two');

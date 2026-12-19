@@ -6,8 +6,9 @@
 import { useState } from 'react';
 import { shown } from '@common/files';
 import type { GmppSession, GmppSnapshotDiff } from '../gmppTypes';
-import { createBaseline, gameName, restoreBaseline, useBaseline, type BindEnv } from './baselineStore';
-import { profileIdOf } from './binding';
+import { createBaseline, gameName, refreshBaseline, restoreBaseline, setNotice, useBaseline, type BindEnv } from './baselineStore';
+import { cancelRecognise, recogFor, recogWords, runRecognise, useRecognition } from './recogniseStore';
+import { profileIdOf, worldName } from './binding';
 import { sayError, useGmppEnv } from './shared';
 
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -40,6 +41,31 @@ export function BaselinePanel({ session, sessions, readOnly, busy, onFilesChange
   const has = !!b.game?.hasBaseline;
   const edited = [...(st?.edited ?? []), ...(st?.missing ?? [])];
   const off = readOnly || busy || b.busy;
+  const rec = recogFor(useRecognition(root, dir), session);
+  const said = rec ? recogWords(rec) : null;
+  const [adopting, setAdopting] = useState(false);
+
+  /** existing/ exactly as it is becomes this game's baseline: nothing is rewritten, no game is read */
+  const adoptIt = async (): Promise<void> => {
+    if (!session || !game) return;
+    setMsg(null);
+    setAdopting(true);
+    try {
+      const r = await bridge.baselineAdoptExisting(root, dir, game, { name: worldName(session), role: rec?.rec?.class === 'original' ? 'reference' : 'test' });
+      await refreshBaseline(bridge, root, dir, game);
+      onFilesChanged();
+      setNotice(root, dir, { kind: 'switched', game, text: r.unchanged ? `existing/ already is the baseline of ${gameName(game, sessions)}.` : `existing/ is now the baseline of ${gameName(game, sessions)}: ${plural(r.files, 'file')}, kept as they are.` });
+    } catch (e) {
+      setMsg(sayError(e));
+    } finally {
+      setAdopting(false);
+    }
+  };
+  const jumpTo = (n: number): void => {
+    const el = document.querySelector<HTMLElement>(`.wpg-game [data-step="${n}"]`);
+    el?.scrollIntoView?.({ block: 'start' });
+    el?.querySelector<HTMLElement>('button, input, summary')?.focus();
+  };
 
   const compare = async (): Promise<void> => {
     setMsg(null);
@@ -70,6 +96,75 @@ export function BaselinePanel({ session, sessions, readOnly, busy, onFilesChange
             ? `${shown(gameName(game, sessions))}: baseline of ${plural(b.game!.objects, 'object')}${b.game!.created ? `, taken ${when(b.game!.created)}` : ''}.`
             : `${shown(gameName(game, sessions))} has no baseline yet.`}
         </p>
+      )}
+      {session && game && !has && rec && (
+        <section className="wpg-recog" aria-label="Does this game match existing/?" data-class={rec.status === 'done' ? rec.rec?.class : rec.status}>
+          {rec.status === 'running' ? (
+            <>
+              <p role="status">{said?.line}</p>
+              <button type="button" onClick={() => cancelRecognise(bridge, root, dir)}>
+                Stop looking
+              </button>
+            </>
+          ) : rec.status === 'done' && rec.rec && said ? (
+            <>
+              <p role="status">
+                <strong>{rec.rec.class === 'original' ? 'Looks like your original database.' : rec.rec.class === 'close' ? 'Close to your existing/ files.' : 'Not the game existing/ came from.'}</strong> {shown(said.line)}
+              </p>
+              <div className="wpg-row">
+                {said.primary === 'use' && !readOnly && (
+                  <button type="button" className="primary" disabled={off || adopting} onClick={() => void adoptIt()}>
+                    Use it as this game&apos;s baseline
+                  </button>
+                )}
+                {said.primary === 'use' && rec.rec.class === 'close' && (
+                  <button type="button" disabled={off || adopting} onClick={() => jumpTo(4)}>
+                    Check for changes
+                  </button>
+                )}
+                {said.primary === 'again' && (
+                  <button type="button" disabled={off || adopting} onClick={() => void runRecognise(bridge, root, dir, session)}>
+                    Look at the game again
+                  </button>
+                )}
+              </div>
+              <details className="wpg-why">
+                <summary>Why it says this</summary>
+                <ul>
+                  <li>
+                    {plural(rec.rec.sampled, 'object')} looked at (a spread of the {rec.rec.candidates} existing/ names); {rec.rec.found} found in the game.
+                  </li>
+                  <li>
+                    {rec.rec.identical} of {plural(rec.rec.total, 'attribute')} are identical to existing/, {rec.rec.similar} more are alike.
+                  </li>
+                  <li>Only a sample was read, and nothing was changed.</li>
+                </ul>
+                {rec.rec.differing.length > 0 && (
+                  <>
+                    <p>
+                      {plural(rec.rec.differingTotal, 'difference')}
+                      {rec.rec.differing.length < rec.rec.differingTotal ? ` (the first ${rec.rec.differing.length})` : ''}:
+                    </p>
+                    <ul className="wpg-recog-diff" aria-label="Differences from existing/">
+                      {rec.rec.differing.slice(0, 60).map((d) => (
+                        <li key={`${d.object}/${d.attr}`}>
+                          {shown(`${d.object} ${d.attr}`)}: {d.kind === 'missing' ? 'not in the game' : `changed${d.sim !== undefined ? ` (${Math.round(d.sim * 100)}% alike)` : ''}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </details>
+            </>
+          ) : (
+            <>
+              <p role="status">{shown(rec.message ?? 'The game could not be read.')}</p>
+              <button type="button" disabled={off} onClick={() => void runRecognise(bridge, root, dir, session)}>
+                Look at the game again
+              </button>
+            </>
+          )}
+        </section>
       )}
       {session && game && (
         <div className="wpg-row">

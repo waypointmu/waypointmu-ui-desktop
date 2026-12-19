@@ -13,6 +13,8 @@ import { sayError } from './shared';
 /** The name to show for a connection: the world's name, never "unnamed1". */
 export function worldName(s: Pick<GmppSession, 'name' | 'host' | 'port'>): string {
   const n = (s.name ?? '').trim();
+  // a quick connect is named by its address, "host:port"; one that arrives as "host,port" reads the same
+  if (/^[^\s,:]+,\d{1,5}$/.test(n)) return n.replace(',', ':');
   if (n && !/^unnamed\d*$/i.test(n)) return n;
   if (s.host) return s.port ? `${s.host}:${s.port}` : s.host;
   return 'a game';
@@ -23,9 +25,19 @@ export const hostPort = (s: Pick<GmppSession, 'host' | 'port'>): string => (s.ho
 
 const slug = (t: string): string => t.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** The game profile id of a connection: the world's name as an id (the same world always gives the same id). */
-export function profileIdOf(s: Pick<GmppSession, 'name' | 'host' | 'port'>): string {
-  return slug(worldName(s)) || 'game';
+/** Is the connection named by its address (a quick connect that was not named)? */
+const byAddress = (s: Pick<GmppSession, 'name' | 'host' | 'port'>): boolean => !!s.host && worldName(s) === hostPort(s);
+/** the profile id a connection had while it was named by its address: a connection that is named later (Name this game...) keeps it, so its baseline and profile stay with the game */
+const addressIds = new Map<string, string>();
+
+/** The game profile id of a connection: the world's name as an id (the same world always gives the same id). A connection opened by address and named while open keeps the id of its address. */
+export function profileIdOf(s: Pick<GmppSession, 'name' | 'host' | 'port'> & { id?: string }): string {
+  const id = slug(worldName(s)) || 'game';
+  if (s.id) {
+    if (byAddress(s)) addressIds.set(s.id, id);
+    else return addressIds.get(s.id) ?? id;
+  }
+  return id;
 }
 
 /** The profile an upload to this connection uses: the one the project already has for it, else a new one derived from the world. */

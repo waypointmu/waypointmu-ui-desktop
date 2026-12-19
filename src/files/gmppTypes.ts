@@ -354,6 +354,44 @@ export interface GmppAdoptResult {
   profileCreated: boolean;
 }
 
+/** gmpp.recognise: api.Recognition. Is the game the one existing/ came from? */
+export type GmppRecogClass = 'original' | 'close' | 'other';
+export interface GmppRecogDiff {
+  object: string;
+  attr: string;
+  kind: 'changed' | 'missing';
+  sim?: number;
+}
+export interface GmppRecognition {
+  class: GmppRecogClass;
+  /** of `total` attributes of existing/ (in the objects sampled), `identical` are the same in the game; `similar` of the others are alike */
+  identical: number;
+  similar: number;
+  total: number;
+  sampled: number;
+  found: number;
+  /** how many objects existing/ names (the sample is a spread of them) */
+  candidates: number;
+  differing: GmppRecogDiff[];
+  differingTotal: number;
+  /** every object existing/ names */
+  objects: string[];
+  problems?: GmppProblem[];
+  summary: string;
+}
+export type GmppRecogniseResult = GmppJob & { recognition?: GmppRecognition };
+/** gmpp.baseline.adoptExisting: api.AdoptFolderResult. */
+export interface GmppAdoptFolderResult {
+  game: string;
+  ref: string;
+  previous?: string;
+  files: number;
+  snapshot?: string;
+  unchanged?: boolean;
+  profileCreated: boolean;
+  notes?: string[];
+}
+
 export type GmppAdoptBaseResult = GmppJob & { adopted?: GmppAdoptResult; game?: GmppGameProfile };
 
 // ---- long calls

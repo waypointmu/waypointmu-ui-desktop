@@ -10,6 +10,7 @@ import { mushLanguage } from './mushLanguage';
 import { createGmppBridge, hasGmppBinding, probeGmpp, type GmppAvailability, type GmppBridge } from './gmppBridge';
 import { gmppExtensions } from './gmppExtensions';
 import { InitDialog } from './gmpp/InitDialog';
+import { setNameGameHandler } from './gmpp/nameGame';
 import type { GmppSession } from './gmppTypes';
 import { createDiskBridge, hasDiskBinding, type DiskBridge, type DiskCaps, type DiskRoot } from './diskBridge';
 import { diskBackend } from './diskBackend';
@@ -39,6 +40,8 @@ const NO_GMPP: GmppAvailability = { text: false, live: false };
 const say = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmpp }: FileManagerScreenProps) {
+  // the Game chip's "Name this game..." opens the app's rename dialog for the open connection
+  useEffect(() => setNameGameHandler((id) => useUi.getState().openRename(id)), []);
   const bridge = useMemo(() => given ?? createDiskBridge(), [given]);
   // gmpp is part of the File Manager only where the host has it; elsewhere the screen is exactly what it was
   const gmpp = useMemo(() => (givenGmpp !== undefined ? givenGmpp : !given && hasGmppBinding() ? createGmppBridge() : null), [givenGmpp, given]);

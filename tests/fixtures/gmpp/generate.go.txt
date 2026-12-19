@@ -1,0 +1,152 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/waypointmu/gmpp/api"
+	"github.com/waypointmu/gmpp/api/apitest"
+	"github.com/waypointmu/gmpp/project"
+	"github.com/waypointmu/gmpp/store"
+)
+
+var out = os.Args[1]
+
+func put(name string, v any) {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, name+".json"), append(b, '\n'), 0o644); err != nil {
+		panic(err)
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func dumpOf(objs map[int]map[string]string) string {
+	var nums []int
+	for n := range objs {
+		nums = append(nums, n)
+	}
+	sort.Ints(nums)
+	var b strings.Builder
+	for _, n := range nums {
+		var names []string
+		for a := range objs[n] {
+			names = append(names, a)
+		}
+		sort.Strings(names)
+		fmt.Fprintf(&b, "Index of Obj%d(#%d) - %s\n@create Obj%d\n", n, n, strings.Join(names, " "), n)
+		for _, a := range names {
+			fmt.Fprintf(&b, "&%s Obj%d=%s\n", a, n, objs[n][a])
+		}
+	}
+	return b.String()
+}
+
+const baseSrc = "&SAME #10=same\n&STILL #10=base still\n&CONF #10=base conf\n&DEL #10=base del\n&FNX #10=[add(1,1)]\n&CALLER #10=[u(#10/FNX)] and more\n&REMOTE #10=base remote\n&REMDEL #10=base remdel\n&N11 #11=base eleven\n"
+const oursSrc = "&SAME #10=same\n&STILL #10=ours still\n&CONF #10=ours conf\n&DEL #10=ours del\n&FNX #10=[add(1,1)]\n&CALLER #10=[u(#10/FNX)] and more ours\n&REMOTE #10=base remote\n&REMDEL #10=base remdel\n&N11 #11=ours eleven\n&NEWU #10=ours new\n"
+
+func main() {
+	// detection, project, text calls
+	put("detect", api.Detect("a.mush", []byte("&ATTR obj=value\n@set obj=x\n")))
+	mem := project.NewMemFS(map[string]string{"gmpp-project.json": `{"roots":["main.mush"],"objects":["#10","#11"],"game":"g","protect":["existing/"]}` + "\n", "main.mush": baseSrc})
+	ref := must(api.ProjectFor(mem, "main.mush"))
+	put("projectFor", ref)
+	det, pr, err := api.DetectFile(mem, "main.mush")
+	if err != nil {
+		panic(err)
+	}
+	put("detectFile", map[string]any{"detection": det, "project": pr})
+	p := must(api.Open(api.OpenOptions{FS: mem}))
+	put("open", p.Info())
+	put("files", p.Files())
+	put("updateFile", must(p.UpdateFile("main.mush", baseSrc+"&Z #10=[nosuchfn()]\n")))
+	put("lint", must(p.Lint("", api.LintOptions{Confidence: "low"})))
+	put("expand", api.Expand([]byte("[if(1,a,b)]"), api.ExpandOptions{}))
+	put("collapse", api.Collapse([]byte("[if(1,\n a,b)]"), false))
+	put("canonical", api.Canonical([]byte("[add( 1, 2)]"), api.CanonicalOptions{}))
+	put("format", must(api.FormatText([]byte("[if(1,a,b)]"), api.FormatOptions{Cursors: []int{2}})))
+
+	// standing and sync over a base store
+	st := must(api.NewMemStore())
+	byObj := map[int64][]store.Value{}
+	for _, v := range p.Model().AttrValues(func(int64) bool { return true }) {
+		byObj[v.DBRef] = append(byObj[v.DBRef], store.Value{Name: v.Attr, Data: []byte(project.StripCR(v.Value))})
+	}
+	var objs []store.Object
+	for db, vs := range byObj {
+		objs = append(objs, store.Object{Key: fmt.Sprintf("#%d", db), Values: vs})
+	}
+	id := must(st.Raw().Commit(objs, store.CommitOptions{Source: "test"}))
+	must(st.BaseAdvance("g", id, api.BaseAdvanceOptions{}))
+	mem.Set("main.mush", oursSrc)
+	must(p.Reload("main.mush"))
+	dump := []byte(dumpOf(map[int]map[string]string{10: {
+		"SAME": "same", "STILL": "base still", "CONF": "remote conf", "FNX": "[add(1,2)]",
+		"CALLER": "[u(#10/FNX)] and more", "REMOTE": "remote changed\nsecond line", "REMADD": "remote added"}}))
+	so := api.StandingOptions{Dump: dump, DumpName: "new.txt", Store: st, Game: "g", Unchanged: true, VerifyWrites: true}
+	put("standing", must(p.Standing(so)))
+	so.NoText = true
+	so.Unchanged = false
+	put("standingCompact", must(p.Standing(so)))
+	put("sync", must(p.Sync(api.SyncOptions{Dump: dump, DumpName: "new.txt", Store: st, Game: "g"})))
+
+	// init
+	ist := must(api.NewMemStore())
+	imem := project.NewMemFS(nil)
+	idump := []byte(dumpOf(map[int]map[string]string{10: {"A": "one", "B": "[add(1,2)]"}, 12: {"X": "x"}}))
+	ir := must(api.Init(api.InitOptions{FS: imem, Store: ist, Game: "g", Dump: idump, DumpName: "dump.txt", AllInDump: true, Now: func() time.Time { return time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC) }, Engine: "test"}))
+	put("init", ir)
+
+	// upload: plan, run, verify, game profile
+	m := apitest.New()
+	mfs := apitest.NewMemFS()
+	ust := must(api.NewMemStore())
+	src := "#pragma gmpp require 1\n#as Wizard\n#create HALL type=room name=Great Hall\n#create TOOL type=thing name=Tool\n&DESC HALL=A big hall\n&CMD TOOL=$go:@pemit %#=go\n&ML TOOL=one%rtwo\n#once SETUP\n@pemit me=setup ran\n&SETUPDONE TOOL=1\n#endonce SETUP\n"
+	bt := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	compile := func() (*api.Compiled, error) {
+		return api.CompileBuild(both{map[string]string{"main.mush": src}, mfs}, []string{"-DINSTALL", "--minc", "created.minc", "main.mush"}, bt)
+	}
+	c := must(compile())
+	plan := func() *api.UploadSchedule {
+		c := must(compile())
+		return api.UploadPlan(api.UploadInput{Compiled: c, MincPath: "created.minc", Minc: mfs, Pace: m.Pace(), Options: api.UploadPlanOptions{OnceAnchor: "#1", BuildID: "b1"}})
+	}
+	put("uploadPlanCreates", map[string]any{"planId": plan().ID, "compiled": map[string]any{"commands": len(c.Commands), "creates": len(c.Creates)}, "schedule": plan()})
+	res, err := api.RunUpload(context.Background(), m, plan(), api.UploadOptions{Wait: m.Wait, Recompile: func(context.Context) (*api.Compiled, error) { return compile() }, AdoptSingle: true, Store: ust, Game: "tg", Record: &api.RecordBuildOptions{Now: bt, MincPath: "created.minc", Minc: mfs}})
+	if err != nil {
+		panic(err)
+	}
+	put("uploadResult", res)
+	p2 := plan()
+	put("uploadPlanUpload", map[string]any{"planId": p2.ID, "compiled": map[string]any{"commands": len(c.Commands), "creates": len(c.Creates)}, "schedule": p2})
+	vr := must(api.VerifyUpload(context.Background(), m, api.VerifyOptions{Store: ust, Game: "tg", Fetch: api.FetchOptions{Wait: m.Wait}}))
+	put("verify", vr)
+	put("game", must(ust.Game("tg")))
+	put("games", must(ust.Games()))
+}
+
+type both struct {
+	src   map[string]string
+	mincs *apitest.MemFS
+}
+
+func (b both) ReadFile(p string) ([]byte, error) {
+	if s, ok := b.src[p]; ok {
+		return []byte(s), nil
+	}
+	return b.mincs.ReadFile(p)
+}

@@ -1,0 +1,73 @@
+{
+  "compiled": {
+    "commands": 13,
+    "creates": 2
+  },
+  "planId": "901c2f45783f2a5f",
+  "schedule": {
+    "id": "901c2f45783f2a5f",
+    "stage": "creates",
+    "needsRecompile": true,
+    "decls": [
+      {
+        "Name": "HALL",
+        "Type": "room",
+        "ObjName": "Great Hall",
+        "Owner": "Wizard",
+        "Needs": null,
+        "After": null,
+        "File": "main.mush",
+        "Line": 3
+      },
+      {
+        "Name": "TOOL",
+        "Type": "thing",
+        "ObjName": "Tool",
+        "Owner": "Wizard",
+        "Needs": null,
+        "After": null,
+        "File": "main.mush",
+        "Line": 4
+      }
+    ],
+    "creates": [
+      {
+        "Decl": {
+          "Name": "HALL",
+          "Type": "room",
+          "ObjName": "Great Hall",
+          "Owner": "Wizard",
+          "Needs": null,
+          "After": null,
+          "File": "main.mush",
+          "Line": 3
+        },
+        "Action": "create",
+        "Dbref": "",
+        "Reason": ""
+      },
+      {
+        "Decl": {
+          "Name": "TOOL",
+          "Type": "thing",
+          "ObjName": "Tool",
+          "Owner": "Wizard",
+          "Needs": null,
+          "After": null,
+          "File": "main.mush",
+          "Line": 4
+        },
+        "Action": "create",
+        "Dbref": "",
+        "Reason": ""
+      }
+    ],
+    "steps": [],
+    "commands": 0,
+    "captures": 0,
+    "problems": [],
+    "notes": [
+      "the source creates objects the minc does not bind yet: the commands are planned after the creations, from a new compile"
+    ]
+  }
+}

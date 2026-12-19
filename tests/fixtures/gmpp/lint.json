@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "unknown-function",
+    "severity": "warning",
+    "confidence": "low",
+    "message": "unknown function nosuchfn()",
+    "file": "main.mush",
+    "line": 10,
+    "unit": 9,
+    "label": "#10/Z",
+    "start": 1,
+    "end": 9
+  }
+]

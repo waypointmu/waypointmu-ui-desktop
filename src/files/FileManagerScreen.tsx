@@ -6,6 +6,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FilesPanel, registerFilesExtensions, type ShellCapabilities } from '@common/files';
 import { mushLanguage } from './mushLanguage';
+import { createGmppBridge, hasGmppBinding, probeGmpp, type GmppAvailability, type GmppBridge } from './gmppBridge';
+import { gmppExtensions } from './gmppExtensions';
+import { InitDialog } from './gmpp/InitDialog';
+import type { GmppSession } from './gmppTypes';
 import { createDiskBridge, hasDiskBinding, type DiskBridge, type DiskCaps, type DiskRoot } from './diskBridge';
 import { diskBackend } from './diskBackend';
 import { desktopCapabilities } from './desktopCaps';
@@ -20,17 +24,23 @@ export interface FileManagerScreenProps {
   bridge?: DiskBridge;
   /** for tests: where Copy puts text */
   copy?: (text: string) => void | Promise<void>;
+  /** for tests: a gmpp bridge. Without one the host's binding is used when it has gmpp; null: none (nothing of gmpp shows). */
+  gmpp?: GmppBridge | null;
 }
 
 type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
-  | { phase: 'ready'; caps: DiskCaps; roots: DiskRoot[]; root: DiskRoot | null };
+  | { phase: 'ready'; caps: DiskCaps; roots: DiskRoot[]; root: DiskRoot | null; avail: GmppAvailability };
+
+const NO_GMPP: GmppAvailability = { text: false, live: false };
 
 const say = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerScreenProps) {
+export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmpp }: FileManagerScreenProps) {
   const bridge = useMemo(() => given ?? createDiskBridge(), [given]);
+  // gmpp is part of the File Manager only where the host has it; elsewhere the screen is exactly what it was
+  const gmpp = useMemo(() => (givenGmpp !== undefined ? givenGmpp : !given && hasGmppBinding() ? createGmppBridge() : null), [givenGmpp, given]);
   const [state, setState] = useState<State>({ phase: 'loading' });
 
   useEffect(() => {
@@ -41,11 +51,11 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
     }
     void (async () => {
       try {
-        const [caps, roots] = await Promise.all([bridge.caps(), bridge.rootsList()]);
+        const [caps, roots, avail] = await Promise.all([bridge.caps(), bridge.rootsList(), gmpp ? probeGmpp(gmpp) : Promise.resolve(NO_GMPP)]);
         if (!live) return;
         const last = window.localStorage.getItem(LAST_ROOT);
         // os mode: the player's home first, else where they were last
-        setState({ phase: 'ready', caps, roots, root: roots.find((r) => r.id === last) ?? roots.find((r) => r.id === 'home') ?? roots[0] ?? null });
+        setState({ phase: 'ready', caps, roots, root: roots.find((r) => r.id === last) ?? roots.find((r) => r.id === 'home') ?? roots[0] ?? null, avail });
       } catch (e) {
         if (live) setState({ phase: 'error', message: say(e) });
       }
@@ -53,7 +63,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
     return () => {
       live = false;
     };
-  }, [bridge, given]);
+  }, [bridge, given, gmpp]);
 
   const choose = (root: DiskRoot | null): void =>
     setState((s) => {
@@ -76,9 +86,29 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
     [bridge, root?.id, root?.path, virtualTrash],
   );
   useEffect(() => () => backend?.close(), [backend]);
+
+  // what gmpp adds to the panel, registered before the panel renders (it reads the registry as it goes)
+  const avail = ready?.avail ?? NO_GMPP;
+  const [initDir, setInitDir] = useState<string | null>(null);
+  const [initSession, setInitSession] = useState<GmppSession | null>(null);
+  const [openFolder, setOpenFolder] = useState<{ path: string; n: number } | undefined>();
+  useMemo(() => {
+    registerFilesExtensions(gmpp && root && avail.text ? { mushLanguage, ...gmppExtensions({ bridge: gmpp, root: root.id, avail }) } : { mushLanguage });
+  }, [gmpp, root?.id, avail.text, avail.live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startProject = useMemo(
+    () =>
+      gmpp && avail.text
+        ? (dir: string): void => {
+            setInitSession(null);
+            setInitDir(dir);
+            if (avail.live) void gmpp.sessionCurrent().then(setInitSession).catch(() => setInitSession(null));
+          }
+        : undefined,
+    [gmpp, avail.text, avail.live],
+  );
   const capabilities: ShellCapabilities | undefined = useMemo(
-    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy }) : undefined),
-    [bridge, root, ready?.caps, ready?.roots, copy],
+    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy, startProject }) : undefined),
+    [bridge, root, ready?.caps, ready?.roots, copy, startProject],
   );
 
   if (!ready || !root || !backend) {
@@ -117,7 +147,23 @@ export function FileManagerScreen({ onClose, bridge: given, copy }: FileManagerS
         capabilities={capabilities}
         title="File Manager"
         blurb={`${root.path}${ready.roots.length > 1 ? ' (more folders in the list)' : ''}`}
+        openFolder={openFolder}
       />
+      {gmpp && initDir !== null && (
+        <InitDialog
+          bridge={gmpp}
+          root={root.id}
+          dir={initDir}
+          backend={backend}
+          session={initSession}
+          live={avail.live}
+          onClose={() => setInitDir(null)}
+          onOpenProject={(d) => {
+            setInitDir(null);
+            setOpenFolder((o) => ({ path: d, n: (o?.n ?? 0) + 1 }));
+          }}
+        />
+      )}
       {(ready.roots.length > 1 || ready.caps.policy?.mode !== 'os') && (
         <div className="wpf-rootbar" role="group" aria-label="Folders" style={{ position: 'fixed', right: 12, bottom: 12, zIndex: 10000, display: 'flex', gap: 8 }}>
           {ready.roots.length > 1 && (

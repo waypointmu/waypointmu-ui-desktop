@@ -1,0 +1,14 @@
+[
+  {
+    "v": 1,
+    "id": "tg",
+    "role": "test",
+    "bindings": {
+      "path": "created.minc",
+      "fingerprint": "3613504eae00ee3c"
+    },
+    "lastBuild": "0ebe0159703d542fb24c22f1d500fac9ccc275ea90f38434aa671226177e402a",
+    "anchor": "#1",
+    "created": "2026-12-19T03:56:44Z"
+  }
+]

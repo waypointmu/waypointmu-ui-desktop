@@ -1,0 +1,32 @@
+{
+  "game": "tg",
+  "build": 1,
+  "record": "0ebe0159703d542fb24c22f1d500fac9ccc275ea90f38434aa671226177e402a",
+  "objects": [
+    "#2",
+    "#3"
+  ],
+  "unverifiable": 0,
+  "counts": {
+    "equal": 4
+  },
+  "differences": [],
+  "transformed": [],
+  "fetch": {
+    "dump": "SW5kZXggb2YgR3JlYXQgSGFsbCgjMikgLSBERVNDCkBjcmVhdGUgR3JlYXQgSGFsbAomREVTQyBHcmVhdCBIYWxsPUEgYmlnIGhhbGwKSW5kZXggb2YgVG9vbCgjMykgLSBDTUQgTUwgU0VUVVBET05FCkBjcmVhdGUgVG9vbAomQ01EIFRvb2w9JGdvOkBwZW1pdCAlIz1nbwomTUwgVG9vbD1vbmUlcnR3bwomU0VUVVBET05FIFRvb2w9MQo=",
+    "requested": [
+      "#2",
+      "#3"
+    ],
+    "fetched": [
+      "#2",
+      "#3"
+    ],
+    "problems": [],
+    "captures": 1,
+    "commands": 5,
+    "waitedMs": 0,
+    "complete": true
+  },
+  "ok": true
+}

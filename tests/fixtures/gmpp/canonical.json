@@ -1,0 +1,8 @@
+{
+  "text": "[add(1,2)]",
+  "unsure": false,
+  "unsureLines": [],
+  "rules": [
+    "ignored-space"
+  ]
+}

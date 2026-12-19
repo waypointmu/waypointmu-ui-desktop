@@ -1,0 +1,475 @@
+{
+  "scope": "attributes only (flags, locks, parent, zone and owner are not synced yet)",
+  "role": "reference",
+  "dump": "new.txt",
+  "baseSnapshot": "000001-9fe9c991481272ec",
+  "baseCoverage": "objects",
+  "tracked": [
+    "#10",
+    "#11"
+  ],
+  "trackedInNewData": 1,
+  "trackedNotInNewData": [
+    "#11"
+  ],
+  "counts": {
+    "calls-changed": 1,
+    "conflict": 1,
+    "converged": 1,
+    "merges-cleanly": 0,
+    "no-base": 0,
+    "not-in-live": 1,
+    "remote-only": 4,
+    "still-applies": 2,
+    "target-removed": 1,
+    "unchanged": 1
+  },
+  "syncCounts": {
+    "conflict": 2,
+    "converged": 1,
+    "game-added": 1,
+    "game-changed": 2,
+    "game-deleted": 1,
+    "not-in-live": 1,
+    "not-sent-yet": 1,
+    "recipe-changed": 2,
+    "unchanged": 1
+  },
+  "summary": {
+    "units": 12,
+    "ourChanges": 7,
+    "remoteChanges": 7,
+    "needsPerson": 4,
+    "applyRemote": 3,
+    "notInLiveUnits": 1
+  },
+  "objects": [
+    {
+      "object": "#10",
+      "dbref": 10,
+      "counts": {
+        "calls-changed": 1,
+        "conflict": 1,
+        "converged": 1,
+        "remote-only": 4,
+        "still-applies": 2,
+        "target-removed": 1,
+        "unchanged": 1
+      },
+      "units": [
+        {
+          "id": "#10/CALLER",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "CALLER",
+          "file": "main.mush",
+          "line": 6,
+          "existing": {
+            "hash": "8b259391727846bd7fd174944f8b520b301c98d8e5fd835c7a92f4714e7217fe",
+            "text": "[u(#10/FNX)] and more"
+          },
+          "remoteChange": "none",
+          "ourChange": "edited",
+          "ours": {
+            "hash": "e2d7a7d741441ea1d39a316dbfd032411030a605a9c24f07ea80e97432409894",
+            "text": "[u(#10/FNX)] and more ours"
+          },
+          "standing": "calls-changed",
+          "reasons": [
+            "we changed it; the remote did not touch it",
+            "our code calls 1 attribute(s) the remote changed or deleted: #10/FNX (changed)"
+          ],
+          "calls": [
+            {
+              "unit": "#10/FNX",
+              "mode": "call",
+              "remoteChange": "changed"
+            }
+          ],
+          "callsTotal": 1,
+          "action": "needs-person"
+        },
+        {
+          "id": "#10/CONF",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "CONF",
+          "file": "main.mush",
+          "line": 3,
+          "existing": {
+            "hash": "9f84e0d33928509ad4996e217c35c8c9cc092433b150b03a8e7f7304b0a452ec",
+            "text": "base conf"
+          },
+          "remoteChange": "changed",
+          "diff": {
+            "lines": [
+              {
+                "op": "-",
+                "text": "base conf"
+              },
+              {
+                "op": "+",
+                "text": "remote conf"
+              }
+            ],
+            "linesAdded": 1,
+            "linesRemoved": 1,
+            "tree": [
+              {
+                "op": "changed",
+                "path": "(top)",
+                "from": "base",
+                "to": "remote"
+              }
+            ],
+            "treeTotal": 1
+          },
+          "ourChange": "edited",
+          "ours": {
+            "hash": "6ea0e01705d58ed6600886f29d89b864e8f8c0e3555c1583a5cc239c62bfd0b4",
+            "text": "ours conf"
+          },
+          "remote": {
+            "hash": "41db796407f595421d391fd94e75f09c12e06c945cec123c365191a375f590e1",
+            "text": "remote conf"
+          },
+          "standing": "conflict",
+          "reasons": [
+            "both sides changed the same place (1 conflicting hunk of 1)"
+          ],
+          "action": "needs-person"
+        },
+        {
+          "id": "#10/DEL",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "DEL",
+          "file": "main.mush",
+          "line": 4,
+          "existing": {
+            "hash": "baf4bb91c1c2d97bc77af9d3dd01d902ee8a20bee68f7f5b57ec1c4f9a3bbe04",
+            "text": "base del"
+          },
+          "remoteChange": "deleted",
+          "diff": {
+            "lines": [
+              {
+                "op": "-",
+                "text": "base del"
+              }
+            ],
+            "linesAdded": 0,
+            "linesRemoved": 1
+          },
+          "ourChange": "edited",
+          "ours": {
+            "hash": "68e819845f7c10d3436a5e3ddc9dd25b6ab25aa9ed68d8d3da6baf986dc02beb",
+            "text": "ours del"
+          },
+          "standing": "target-removed",
+          "reasons": [
+            "we changed it and the remote deleted it"
+          ],
+          "action": "needs-person"
+        },
+        {
+          "id": "#10/FNX",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "FNX",
+          "file": "main.mush",
+          "line": 5,
+          "existing": {
+            "hash": "126ade63d7ebb6fb50e094977e4824ea26d87ee67ce0aa744019d471769e11bc",
+            "text": "[add(1,1)]"
+          },
+          "remoteChange": "changed",
+          "diff": {
+            "lines": [
+              {
+                "op": "-",
+                "text": "[add(1,1)]"
+              },
+              {
+                "op": "+",
+                "text": "[add(1,2)]"
+              }
+            ],
+            "linesAdded": 1,
+            "linesRemoved": 1,
+            "tree": [
+              {
+                "op": "changed",
+                "path": "bracket \u003e add() arg 2",
+                "from": "1",
+                "to": "2"
+              }
+            ],
+            "treeTotal": 1
+          },
+          "ourChange": "none",
+          "remote": {
+            "hash": "f0eb460f651884791fe42bfab75e686245271799ee32e1a3d02389e43c1d9ce6",
+            "text": "[add(1,2)]"
+          },
+          "standing": "remote-only",
+          "reasons": [
+            "the remote changed it; ours is as it was"
+          ],
+          "calledBy": [
+            {
+              "unit": "#10/CALLER"
+            }
+          ],
+          "calledByTotal": 1,
+          "action": "apply-remote"
+        },
+        {
+          "id": "#10/NEWU",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "NEWU",
+          "file": "main.mush",
+          "line": 10,
+          "remoteChange": "none",
+          "ourChange": "new",
+          "ours": {
+            "hash": "c27828eb0db80d818a8c4f387823ba06162ad25adf14fc3eb87a41e2f5bdebb3",
+            "text": "ours new"
+          },
+          "standing": "still-applies",
+          "reasons": [
+            "we added it; the remote has no such attribute"
+          ],
+          "action": "keep-ours"
+        },
+        {
+          "id": "#10/REMADD",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "REMADD",
+          "remoteChange": "added",
+          "diff": {
+            "lines": [
+              {
+                "op": "+",
+                "text": "remote added"
+              }
+            ],
+            "linesAdded": 1,
+            "linesRemoved": 0
+          },
+          "ourChange": "none",
+          "remote": {
+            "hash": "809f2cd6c78266d8b50153ce5a6fba9cb5eb0e75f06c2443dd764560581b7141",
+            "text": "remote added"
+          },
+          "standing": "remote-only",
+          "reasons": [
+            "the remote has it; no recipe sets it and BASE had no such attribute",
+            "written as a new command after the object's last command (Sync with AdoptAdded)"
+          ],
+          "action": "apply-remote"
+        },
+        {
+          "id": "#10/REMDEL",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "REMDEL",
+          "file": "main.mush",
+          "line": 8,
+          "existing": {
+            "hash": "e55a550b5b41dc846a916a76398d68f1e37eed234f5b5e06ffa3b76bbe31cd33",
+            "text": "base remdel"
+          },
+          "remoteChange": "deleted",
+          "diff": {
+            "lines": [
+              {
+                "op": "-",
+                "text": "base remdel"
+              }
+            ],
+            "linesAdded": 0,
+            "linesRemoved": 1
+          },
+          "ourChange": "none",
+          "standing": "remote-only",
+          "reasons": [
+            "the remote deleted it; ours is as it was"
+          ],
+          "action": "needs-person",
+          "refusedCode": "not-written",
+          "refusedWhy": "sync does not write a deletion into the recipes: remove the command by hand"
+        },
+        {
+          "id": "#10/REMOTE",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "REMOTE",
+          "file": "main.mush",
+          "line": 7,
+          "existing": {
+            "hash": "e5bb731ff391613da6998a7964ccd9a1dd799123d655e38bf813d6302a347869",
+            "text": "base remote"
+          },
+          "remoteChange": "changed",
+          "diff": {
+            "lines": [
+              {
+                "op": "-",
+                "text": "base remote"
+              },
+              {
+                "op": "+",
+                "text": "remote changed"
+              },
+              {
+                "op": "+",
+                "text": "second line"
+              }
+            ],
+            "linesAdded": 2,
+            "linesRemoved": 1,
+            "tree": [
+              {
+                "op": "added",
+                "path": "(top)",
+                "to": "changed\nsecond"
+              },
+              {
+                "op": "added",
+                "path": "(top)",
+                "to": "line"
+              },
+              {
+                "op": "removed",
+                "path": "(top)",
+                "from": "base"
+              }
+            ],
+            "treeTotal": 3
+          },
+          "ourChange": "none",
+          "remote": {
+            "hash": "acfca4e39fc13657f4e49f59c11fe2d68c12cfb526b8e3d819407b497891d92e",
+            "text": "remote changed\nsecond line"
+          },
+          "standing": "remote-only",
+          "reasons": [
+            "the remote changed it; ours is as it was"
+          ],
+          "action": "apply-remote"
+        },
+        {
+          "id": "#10/SAME",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "SAME",
+          "file": "main.mush",
+          "line": 1,
+          "existing": {
+            "hash": "0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5",
+            "text": "same"
+          },
+          "remoteChange": "none",
+          "ourChange": "none",
+          "standing": "unchanged",
+          "reasons": [],
+          "action": "none"
+        },
+        {
+          "id": "#10/STILL",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "STILL",
+          "file": "main.mush",
+          "line": 2,
+          "existing": {
+            "hash": "37ace960ccaefcdacaadc7e6d995698fc78e984bb52deb6fe40ebb7056db1982",
+            "text": "base still"
+          },
+          "remoteChange": "none",
+          "ourChange": "edited",
+          "ours": {
+            "hash": "552750ef7f1d30bfa6a5ace17323a5bace33d368350925f082b18858b283a792",
+            "text": "ours still"
+          },
+          "standing": "still-applies",
+          "reasons": [
+            "we changed it; the remote did not touch it"
+          ],
+          "action": "keep-ours"
+        },
+        {
+          "id": "#10/Z",
+          "object": "#10",
+          "dbref": 10,
+          "attr": "Z",
+          "existing": {
+            "hash": "70a47b1d168e3fe41357373fcf00283e4267d1e9f985db57c0e6393c4a091936",
+            "text": "[nosuchfn()]"
+          },
+          "remoteChange": "deleted",
+          "diff": {
+            "lines": [
+              {
+                "op": "-",
+                "text": "[nosuchfn()]"
+              }
+            ],
+            "linesAdded": 0,
+            "linesRemoved": 1
+          },
+          "ourChange": "deleted",
+          "standing": "converged",
+          "reasons": [
+            "both sides deleted it"
+          ],
+          "action": "none"
+        }
+      ]
+    },
+    {
+      "object": "#11",
+      "dbref": 11,
+      "counts": {
+        "not-in-live": 1
+      },
+      "units": [
+        {
+          "id": "#11/N11",
+          "object": "#11",
+          "dbref": 11,
+          "attr": "N11",
+          "file": "main.mush",
+          "line": 9,
+          "existing": {
+            "hash": "44d84f3ec4206f985f79ae4ce8da3375adb58b3d6cfd272ae93fc7934cc7ef7d",
+            "text": "base eleven"
+          },
+          "remoteChange": "unknown",
+          "ourChange": "edited",
+          "ours": {
+            "hash": "b71f37e56e089915e57a37792ca5ece62505b922799a030119093c944974ca7f",
+            "text": "ours eleven"
+          },
+          "standing": "not-in-live",
+          "reasons": [
+            "the new data does not cover #11: nothing is known of it there (never a deletion)"
+          ],
+          "action": "none"
+        }
+      ]
+    }
+  ],
+  "writesVerified": true,
+  "timingsMicros": {
+    "buildMicros": 143,
+    "classifyMicros": 147,
+    "dumpReadMicros": 43,
+    "oursMicros": 19,
+    "planMicros": 359,
+    "totalMicros": 718
+  }
+}

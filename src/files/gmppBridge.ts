@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// GmppBridge: what the desktop File Manager asks of gmpp (the Go side), and the one place the page talks to
+// it for the "gmpp.*" methods. It mirrors, one to one, waypointmu-client/internal/gmppsvc/contract.go and
+// the methods of service.go; the result types are in gmppTypes.ts.
+//
+// Transport: the same binding as the File Manager, window.go.main.App.DiskCall(method, params), or its twin
+// GmppCall (same dispatcher; it refuses other methods) when the host has one. Params go as an OBJECT. The
+// reply is the envelope {ok:true,data} | {ok:false,error:{code,message,path?}}; a failure with nothing to show
+// throws a GmppError with the code. A LONG call (fetch, sync, standing, upload.run, upload.verify, init) that
+// ran at all replies ok with {id,status,error?,...fields}: a status other than "done" ("cancelled",
+// "connection-lost", "error") comes back as DATA with what was reached, never as a throw, so the page can show
+// partial results. Progress arrives as the Wails event "gmpp:progress" (onProgress).
+//
+// Tolerance: lists the Go side may send as null come back as []; unknown fields are kept and ignored.
+import type { DiskErrorCode } from './diskBridge';
+import type {
+  GmppCanonicalOptions,
+  GmppCanonicalResult,
+  GmppDetectFile,
+  GmppDetection,
+  GmppExpandOptions,
+  GmppFetchReq,
+  GmppFetchResult,
+  GmppFetchSummary,
+  GmppFileUpdate,
+  GmppFormatOptions,
+  GmppFormatResult,
+  GmppGameProfile,
+  GmppInfo,
+  GmppInitJob,
+  GmppInitReq,
+  GmppJob,
+  GmppJobStatus,
+  GmppLintFinding,
+  GmppProgress,
+  GmppProjectRef,
+  GmppSession,
+  GmppStandingReport,
+  GmppStandingReq,
+  GmppStandingResult,
+  GmppSyncReq,
+  GmppSyncResult,
+  GmppTextResult,
+  GmppUploadPlan,
+  GmppUploadPlanReq,
+  GmppUploadResult,
+  GmppUploadRunReq,
+  GmppUploadRunResult,
+  GmppUploadSchedule,
+  GmppUploadVerifyReq,
+  GmppVerifyReport,
+  GmppVerifyResult,
+} from './gmppTypes';
+
+export type GmppErrorCode = DiskErrorCode | 'busy' | 'cancelled' | 'no-session' | 'connection-lost';
+
+export interface GmppErrorInfo {
+  code: GmppErrorCode;
+  message: string;
+  path?: string;
+}
+
+/** What a failed call throws. */
+export class GmppError extends Error implements GmppErrorInfo {
+  readonly code: GmppErrorCode;
+  readonly path?: string;
+  constructor(info: GmppErrorInfo) {
+    super(info.message);
+    this.name = 'GmppError';
+    this.code = info.code;
+    this.path = info.path;
+  }
+}
+
+export type GmppReply<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string; path?: string } };
+
+/** The one binding. */
+export type GmppCall = (method: string, params: unknown) => Promise<GmppReply<unknown>>;
+
+interface WailsWindow {
+  go?: { main?: { App?: { GmppCall?: GmppCall; DiskCall?: GmppCall } } };
+  runtime?: { EventsOn?(event: string, cb: (...data: unknown[]) => void): () => void };
+}
+
+const binding = (): GmppCall | undefined => {
+  const app = (window as unknown as WailsWindow).go?.main?.App;
+  return app?.GmppCall ?? app?.DiskCall;
+};
+
+/** Does the host have a way to reach gmpp at all? */
+export const hasGmppBinding = (): boolean => typeof binding() === 'function';
+
+const wailsCall: GmppCall = async (method, params) => {
+  const call = binding();
+  if (!call) return { ok: false, error: { code: 'unsupported', message: 'This app has no gmpp backend.' } };
+  try {
+    return await call(method, params);
+  } catch (e) {
+    // the binding itself never throws; this is the transport (a closed window, a bad build)
+    return { ok: false, error: { code: 'io', message: e instanceof Error ? e.message : String(e) } };
+  }
+};
+
+export const PROGRESS_EVENT = 'gmpp:progress';
+
+function wailsProgress(cb: (p: GmppProgress) => void): () => void {
+  const on = (window as unknown as WailsWindow).runtime?.EventsOn;
+  if (!on) return () => {};
+  return on(PROGRESS_EVENT, (...data: unknown[]) => cb(data[0] as GmppProgress));
+}
+
+const CODES: readonly string[] = [
+  'not-granted', 'outside-root', 'invalid-path', 'not-found', 'exists', 'not-empty', 'too-large', 'conflict', 'unsupported', 'disabled',
+  'bad-request', 'permission', 'read-only', 'denied', 'trash-full', 'gmpp', 'panic', 'io', 'busy', 'cancelled', 'no-session', 'connection-lost',
+];
+
+/** The typed error of an error reply. An unknown method is "unsupported" whatever code the dispatcher gave it. */
+export function errorOf(e: { code?: string; message?: string; path?: string } | undefined): GmppError {
+  const message = e?.message ?? 'the host sent no reply';
+  let code = (e?.code && CODES.includes(e.code) ? e.code : 'io') as GmppErrorCode;
+  if (code === 'bad-request' && /unknown method|no such method|not implemented/i.test(message)) code = 'unsupported';
+  return new GmppError({ code, message, path: e?.path });
+}
+
+const arr = <T>(x: readonly T[] | null | undefined): T[] => (x ? [...x] : []);
+const rec = <T>(x: Record<string, T> | null | undefined): Record<string, T> => x ?? {};
+
+// ---- normalizers: nil slices and maps become empty ones, and nothing else changes
+
+export function normFetch(f: GmppFetchSummary | null | undefined): GmppFetchSummary | undefined {
+  if (!f) return undefined;
+  return { ...f, requested: arr(f.requested), fetched: arr(f.fetched), problems: arr(f.problems) };
+}
+
+export function normStanding(r: GmppStandingReport): GmppStandingReport {
+  return {
+    ...r,
+    tracked: arr(r.tracked),
+    counts: rec(r.counts),
+    syncCounts: rec(r.syncCounts),
+    objects: arr(r.objects).map((o) => ({
+      ...o,
+      counts: rec(o.counts),
+      units: arr(o.units).map((u) => ({ ...u, reasons: arr(u.reasons) })),
+    })),
+  };
+}
+
+export function normSchedule(s: GmppUploadSchedule | null | undefined): GmppUploadSchedule | null {
+  if (!s) return null;
+  const steps = (xs: GmppUploadSchedule['steps']): GmppUploadSchedule['steps'] => arr(xs).map((x) => ({ ...x, commands: arr(x.commands), steps: x.steps ? steps(x.steps) : undefined }));
+  return { ...s, steps: steps(s.steps), problems: arr(s.problems), creates: arr(s.creates), decls: arr(s.decls) };
+}
+
+export function normUploadResult(r: GmppUploadResult | null | undefined): GmppUploadResult | undefined {
+  if (!r) return undefined;
+  return { ...r, steps: arr(r.steps), creates: arr(r.creates) };
+}
+
+export function normVerify(r: GmppVerifyReport | null | undefined): GmppVerifyReport | undefined {
+  if (!r) return undefined;
+  return { ...r, objects: arr(r.objects), counts: rec(r.counts), differences: arr(r.differences), transformed: arr(r.transformed), standing: r.standing ? normStanding(r.standing) : undefined };
+}
+
+/**
+ * The steps of an upload result that wait for a decision: the run stopped with ErrNeedsDecision, which the
+ * host reports as the error text of the reply and an "ambiguous" step. (The wire has no field of its own for
+ * it yet: see the report.)
+ */
+export function needsDecision(r: GmppUploadRunResult): number[] {
+  if (r.status === 'done' || !r.result) return [];
+  if (!/accept it to send it again/.test(r.error ?? '') && !/accept it to send it again/.test(r.result.stopped ?? '')) return [];
+  const last = [...r.result.steps].reverse().find((s) => s.status === 'ambiguous');
+  return last ? [last.seq] : [];
+}
+
+// ---- the interface
+
+export interface GmppBridge {
+  /** The generic core: any gmpp.* method, params as an object, the typed error on failure. A new method needs only its types and a one-line wrapper (or none: callers may use this directly). */
+  call<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>;
+  // the text calls (pure, or about one open project)
+  detect(name: string, head: string): Promise<GmppDetection>;
+  detectFile(root: string, path: string): Promise<GmppDetectFile>;
+  projectFor(root: string, path: string): Promise<GmppProjectRef>;
+  open(root: string, dir: string): Promise<GmppInfo>;
+  close(root: string, dir: string): Promise<void>;
+  files(root: string, dir: string): Promise<string[]>;
+  updateFile(root: string, dir: string, name: string, text: string): Promise<GmppFileUpdate>;
+  lint(root: string, dir: string, file?: string, o?: { confidence?: string; kind?: string }): Promise<GmppLintFinding[]>;
+  expand(text: string, o?: GmppExpandOptions): Promise<GmppTextResult>;
+  collapse(text: string, o?: { noNormalize?: boolean }): Promise<GmppTextResult>;
+  canonical(text: string, o?: GmppCanonicalOptions): Promise<GmppCanonicalResult>;
+  format(text: string, o?: GmppFormatOptions): Promise<GmppFormatResult>;
+
+  // the live calls
+  /** null: no open game session */
+  sessionCurrent(): Promise<GmppSession | null>;
+  fetch(req: GmppFetchReq): Promise<GmppFetchResult>;
+  sync(req: GmppSyncReq): Promise<GmppSyncResult>;
+  standing(req: GmppStandingReq): Promise<GmppStandingResult>;
+  uploadPlan(req: GmppUploadPlanReq): Promise<GmppUploadPlan>;
+  uploadRun(req: GmppUploadRunReq): Promise<GmppUploadRunResult>;
+  uploadVerify(req: GmppUploadVerifyReq): Promise<GmppVerifyResult>;
+  gamesList(root: string, dir: string): Promise<GmppGameProfile[]>;
+  gamesGet(root: string, dir: string, id: string): Promise<GmppGameProfile>;
+  gamesSave(root: string, dir: string, game: GmppGameProfile): Promise<GmppGameProfile>;
+  init(req: GmppInitReq): Promise<GmppInitJob>;
+  /** Asks the call of that id to stop. false: nothing of this caller's runs under it. */
+  cancel(id: string): Promise<boolean>;
+
+  /**
+   * Tracked objects: not in contract.go today. `gmpp.add` / `gmpp.remove` {root, dir, objects[]} are what the
+   * page calls; a host without them answers unsupported and the page says so.
+   */
+  trackAdd(root: string, dir: string, objects: string[]): Promise<void>;
+  trackRemove(root: string, dir: string, objects: string[]): Promise<void>;
+
+  /** A fresh job id (so the page can listen and cancel before the call replies). */
+  newId(): string;
+  /** The "gmpp:progress" event. Returns what stops listening. */
+  onProgress(cb: (p: GmppProgress) => void): () => void;
+}
+
+/** What the host can do, found by asking once. */
+export interface GmppAvailability {
+  /** the text calls answer */
+  text: boolean;
+  /** the live calls answer (a session may still be missing) */
+  live: boolean;
+}
+
+let counter = 0;
+
+/** A GmppBridge over a call function (default: the Wails binding) and a progress subscription. */
+export function createGmppBridge(call: GmppCall = wailsCall, onSubscribe: (cb: (p: GmppProgress) => void) => () => void = wailsProgress): GmppBridge {
+  const ask = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
+    const r = await call(method, params);
+    if (r.ok) return r.data as T;
+    throw errorOf(r.error);
+  };
+  const clean = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  /** a long call: the data is {id,status,error?,...}; a status the page does not know is an error */
+  const job = async <T extends GmppJob>(method: string, req: Record<string, unknown>): Promise<T> => {
+    const d = await ask<T | null>(method, clean(req));
+    if (!d || typeof d !== 'object') throw new GmppError({ code: 'io', message: 'the host sent no result' });
+    const status = (['done', 'cancelled', 'connection-lost', 'error'] as GmppJobStatus[]).includes(d.status) ? d.status : 'error';
+    return { ...d, status };
+  };
+  const withId = <R extends { id?: string }>(req: R): R => ({ ...req, id: req.id ?? `j${++counter}` });
+  return {
+    call: <T,>(method: string, params: Record<string, unknown> = {}) => ask<T>(method, clean(params)),
+    detect: (name, head) => ask('gmpp.detect', { name, head }),
+    detectFile: async (root, path) => {
+      const r = await ask<GmppDetectFile>('gmpp.detectFile', { root, path });
+      return { detection: { ...r.detection, reasons: arr(r.detection?.reasons) }, project: r.project ?? null };
+    },
+    projectFor: (root, path) => ask('gmpp.projectFor', { root, path }),
+    open: async (root, dir) => {
+      const i = await ask<GmppInfo>('gmpp.open', { root, dir });
+      return { ...i, roots: arr(i.roots) };
+    },
+    close: async (root, dir) => void (await ask('gmpp.close', { root, dir })),
+    files: async (root, dir) => arr(await ask<string[] | null>('gmpp.files', { root, dir })),
+    updateFile: async (root, dir, name, text) => {
+      const u = await ask<GmppFileUpdate>('gmpp.updateFile', { root, dir, name, text });
+      return { ...u, diagnostics: arr(u.diagnostics) };
+    },
+    lint: async (root, dir, file, o) => arr(await ask<GmppLintFinding[] | null>('gmpp.lint', clean({ root, dir, file, ...o }))),
+    expand: async (text, options) => {
+      const r = await ask<GmppTextResult>('gmpp.expand', clean({ text, options }));
+      return { ...r, messages: arr(r.messages) };
+    },
+    collapse: async (text, options) => {
+      const r = await ask<GmppTextResult>('gmpp.collapse', clean({ text, options }));
+      return { ...r, messages: arr(r.messages) };
+    },
+    canonical: async (text, options) => {
+      const r = await ask<GmppCanonicalResult>('gmpp.canonical', clean({ text, options }));
+      return { ...r, unsureLines: arr(r.unsureLines), rules: arr(r.rules) };
+    },
+    format: async (text, options) => {
+      const r = await ask<GmppFormatResult>('gmpp.format', clean({ text, options }));
+      return { ...r, messages: arr(r.messages), cursorsAfter: arr(r.cursorsAfter), folds: arr(r.folds) };
+    },
+
+    sessionCurrent: async () => (await ask<{ session: GmppSession | null } | null>('gmpp.session.current'))?.session ?? null,
+    fetch: async (req) => {
+      const r = await job<GmppFetchResult>('gmpp.fetch', withId(req) as unknown as Record<string, unknown>);
+      return { ...r, fetch: normFetch(r.fetch) };
+    },
+    sync: async (req) => {
+      const r = await job<GmppSyncResult>('gmpp.sync', withId(req) as unknown as Record<string, unknown>);
+      return {
+        ...r,
+        fetch: normFetch(r.fetch),
+        report: r.report && { ...r.report, tracked: arr(r.report.tracked), counts: rec(r.report.counts), items: arr(r.report.items) },
+      };
+    },
+    standing: async (req) => {
+      const r = await job<GmppStandingResult>('gmpp.standing', withId(req) as unknown as Record<string, unknown>);
+      return { ...r, fetch: normFetch(r.fetch), report: r.report && normStanding(r.report) };
+    },
+    uploadPlan: async (req) => {
+      const r = await ask<GmppUploadPlan>('gmpp.upload.plan', clean(req as unknown as Record<string, unknown>));
+      return { ...r, schedule: normSchedule(r.schedule) };
+    },
+    uploadRun: async (req) => {
+      const r = await job<GmppUploadRunResult>('gmpp.upload.run', withId(req) as unknown as Record<string, unknown>);
+      return { ...r, result: normUploadResult(r.result) };
+    },
+    uploadVerify: async (req) => {
+      const r = await job<GmppVerifyResult>('gmpp.upload.verify', withId(req) as unknown as Record<string, unknown>);
+      return { ...r, report: normVerify(r.report) };
+    },
+    gamesList: async (root, dir) => arr((await ask<{ games: GmppGameProfile[] | null }>('gmpp.games.list', { root, dir })).games),
+    gamesGet: async (root, dir, id) => (await ask<{ game: GmppGameProfile }>('gmpp.games.get', { root, dir, id })).game,
+    gamesSave: async (root, dir, game) => (await ask<{ game: GmppGameProfile }>('gmpp.games.save', { root, dir, game })).game,
+    init: async (req) => {
+      const r = await job<GmppInitJob>('gmpp.init', withId(req) as unknown as Record<string, unknown>);
+      return {
+        ...r,
+        fetch: normFetch(r.fetch),
+        result: r.result && { ...r.result, objects: arr(r.result.objects), files: arr(r.result.files) },
+      };
+    },
+    cancel: async (id) => !!(await ask<{ cancelled: boolean } | null>('gmpp.cancel', { id }))?.cancelled,
+
+    trackAdd: async (root, dir, objects) => void (await ask('gmpp.add', { root, dir, objects })),
+    trackRemove: async (root, dir, objects) => void (await ask('gmpp.remove', { root, dir, objects })),
+
+    newId: () => `j${++counter}`,
+    onProgress: onSubscribe,
+  };
+}
+
+/** Asks once what the host can do. Never throws. */
+export async function probeGmpp(b: GmppBridge): Promise<GmppAvailability> {
+  let text = true;
+  try {
+    await b.detect('probe.txt', '');
+  } catch {
+    text = false;
+  }
+  let live = true;
+  try {
+    await b.sessionCurrent();
+  } catch (e) {
+    live = !(e instanceof GmppError && ['unsupported', 'disabled', 'io', 'permission', 'bad-request'].includes(e.code));
+  }
+  return { text, live };
+}

@@ -34,9 +34,11 @@ export interface DesktopCapsInput {
   homeRoot?: DiskRoot;
   /** for tests: where "Copy" puts text */
   copy?: (text: string) => void | Promise<void>;
+  /** Start a project from a game in this folder: given when the host has gmpp; the menu item is there only then. */
+  startProject?(dir: string): void;
 }
 
-export function desktopCapabilities({ bridge, root, caps, homeRoot, copy }: DesktopCapsInput): ShellCapabilities {
+export function desktopCapabilities({ bridge, root, caps, homeRoot, copy, startProject }: DesktopCapsInput): ShellCapabilities {
   const has = (c: string): boolean => caps.capabilities.includes(c);
   const home = homeRoot ? trim(homeRoot.path) : null;
   const base = trim(root.path);
@@ -91,6 +93,7 @@ export function desktopCapabilities({ bridge, root, caps, homeRoot, copy }: Desk
         const marked = placesOf(root.id).some((p) => p.kind === 'bookmark' && p.path === dir);
         items.push({ label: marked ? 'Remove bookmark' : 'Bookmark this folder', onSelect: () => setBookmark(root.id, dir, !marked) });
       }
+      if (startProject && dir !== null && !caps.policy?.readOnly) items.push({ label: 'Start a project from a game...', onSelect: () => startProject(dir) });
       return items;
     },
   };

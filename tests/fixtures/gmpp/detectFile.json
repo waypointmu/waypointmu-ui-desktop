@@ -1,0 +1,31 @@
+{
+  "detection": {
+    "kind": "mush-softcode",
+    "confidence": 0.99,
+    "reasons": [
+      "MUSH command lines (\u0026ATTR obj=value, @set ...)",
+      "extension .mush",
+      "a source of the project that owns it"
+    ]
+  },
+  "project": {
+    "found": true,
+    "dir": ".",
+    "configPath": "gmpp-project.json",
+    "rel": "main.mush",
+    "role": "root",
+    "config": {
+      "roots": [
+        "main.mush"
+      ],
+      "game": "g",
+      "objects": [
+        "#10",
+        "#11"
+      ],
+      "protect": [
+        "existing/"
+      ]
+    }
+  }
+}

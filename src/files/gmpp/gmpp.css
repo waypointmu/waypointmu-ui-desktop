@@ -1,0 +1,49 @@
+/* The gmpp panes and boxes of the desktop File Manager. Colours come from the theme tokens. */
+.wpg-pane { min-height: 0; }
+.wpg-game, .wpg-files { padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+.wpg-game h4, .wpg-files h4, .wpg-modal h4, .wpg-modal h5 { margin: 8px 0 4px; }
+.wpg-dim { color: var(--ui-text-dim); font-size: 0.85rem; margin: 2px 0; }
+.wpg-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wpg-game button, .wpg-modal button, .wpg-files button { min-height: 32px; font: inherit; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+.wpg-game button:disabled, .wpg-modal button:disabled { opacity: 0.45; cursor: default; }
+.wpg-game button.primary, .wpg-modal button.primary { border-color: var(--ui-accent); font-weight: 700; }
+.wpg-game button:focus-visible, .wpg-modal button:focus-visible, .wpg-modal input:focus-visible, .wpg-modal select:focus-visible, .wpg-modal textarea:focus-visible, .wpg-game input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+.wpg-link { background: none !important; border: 0 !important; text-decoration: underline; padding: 0 4px !important; min-height: 0 !important; }
+.wpg-objects { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.wpg-objects li { display: flex; gap: 6px; align-items: center; border: 1px solid var(--ui-border); border-radius: 6px; padding: 2px 6px; }
+.wpg-progress { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wpg-progress progress { flex: 1; min-width: 120px; }
+.wpg-warn { border-left: 3px solid var(--ui-warn); padding-left: 8px; }
+.wpg-err, .wpg-bad { border-left: 3px solid var(--ui-danger); padding-left: 8px; }
+.wpg-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; margin: 4px 0; }
+.wpg-badge { display: inline-block; border: 1px solid var(--ui-border); border-radius: 10px; padding: 0 8px; font-size: 0.8rem; }
+.wpg-c-conflict, .wpg-c-target-removed { border-color: var(--ui-danger); }
+.wpg-c-calls-changed, .wpg-c-no-base, .wpg-c-merges-cleanly { border-color: var(--ui-warn); }
+.wpg-group { margin: 6px 0; }
+.wpg-group > summary { cursor: pointer; padding: 4px 0; }
+.wpg-unit { border: 1px solid var(--ui-border); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.wpg-unit h4 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 4px; }
+.wpg-id { font-family: var(--font, monospace); }
+.wpg-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.wpg-three h5 { margin: 0 0 4px; }
+.wpg-value { max-height: 14em; overflow: auto; white-space: pre-wrap; word-break: break-word; background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; padding: 4px 6px; margin: 2px 0; font-family: var(--font, monospace); font-size: 0.85rem; }
+.wpg-line { display: flex; gap: 6px; font-family: var(--font, monospace); font-size: 0.85rem; white-space: pre-wrap; word-break: break-word; }
+.wpg-op { width: 1em; flex: none; font-weight: 700; }
+.wpg-add { background: color-mix(in srgb, var(--ui-ok) 18%, transparent); }
+.wpg-del { background: color-mix(in srgb, var(--ui-danger) 18%, transparent); }
+.wpg-actions { margin-top: 6px; border-top: 1px solid var(--ui-border); padding-top: 6px; }
+.wpg-protected { border-left: 3px solid var(--ui-warn); padding-left: 8px; }
+.wpg-scrim { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ui-shadow) 55%, transparent); }
+.wpg-modal { display: flex; flex-direction: column; width: min(560px, 94vw); max-height: 92vh; color: var(--ui-text); background: var(--ui-panel); border: 1px solid var(--ui-border); border-radius: 10px; box-shadow: 0 8px 32px color-mix(in srgb, var(--ui-shadow) 45%, transparent); }
+.wpg-modal.wpg-wide { width: min(860px, 96vw); }
+.wpg-modal > header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--ui-border); }
+.wpg-modal > header h3 { margin: 0; }
+.wpg-body { overflow: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.wpg-body label { display: flex; flex-direction: column; gap: 2px; }
+.wpg-body label:has(input[type='checkbox']), .wpg-body label:has(input[type='radio']) { flex-direction: row; align-items: center; gap: 6px; }
+.wpg-body input[type='text'], .wpg-body input:not([type]), .wpg-body select, .wpg-body textarea { font: inherit; color: var(--ui-text); background: var(--ui-panel-alt); border: 1px solid var(--ui-border); border-radius: 6px; padding: 4px 6px; }
+.wpg-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.wpg-inline { display: flex; gap: 12px; align-items: center; border: 0; padding: 0; margin: 0; }
+.wpg-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.wpg-table th, .wpg-table td { border-bottom: 1px solid var(--ui-border); text-align: left; padding: 2px 6px; }
+.wpg-decide { border: 2px solid var(--ui-warn); border-radius: 8px; padding: 6px 10px; }

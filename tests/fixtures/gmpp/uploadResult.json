@@ -1,0 +1,67 @@
+{
+  "game": "tg",
+  "planId": "06605e1e3e367d97",
+  "creates": [
+    {
+      "name": "HALL",
+      "action": "create",
+      "dbref": "#2"
+    },
+    {
+      "name": "TOOL",
+      "action": "create",
+      "dbref": "#3"
+    }
+  ],
+  "steps": [
+    {
+      "seq": 0,
+      "kind": "switch",
+      "status": "done"
+    },
+    {
+      "seq": 1,
+      "kind": "send",
+      "status": "done",
+      "sent": 3,
+      "replies": [
+        "DESC - Set.",
+        "CMD - Set.",
+        "ML - Set."
+      ]
+    },
+    {
+      "seq": 2,
+      "kind": "once",
+      "status": "done",
+      "sent": 3,
+      "chunksDone": 2
+    },
+    {
+      "seq": 3,
+      "kind": "send",
+      "status": "done",
+      "sent": 1
+    },
+    {
+      "seq": 4,
+      "kind": "trailer",
+      "status": "done",
+      "sent": 1
+    }
+  ],
+  "done": true,
+  "captures": 9,
+  "commands": 17,
+  "waitedMs": 0,
+  "profileCreated": true,
+  "build": {
+    "id": "0ebe0159703d542fb24c22f1d500fac9ccc275ea90f38434aa671226177e402a",
+    "n": 1,
+    "game": "tg",
+    "ref": "games/tg/builds/1",
+    "last": "games/tg/last-build",
+    "files": 1,
+    "attributes": 4
+  }
+}

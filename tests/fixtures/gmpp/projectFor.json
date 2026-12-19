@@ -1,0 +1,20 @@
+{
+  "found": true,
+  "dir": ".",
+  "configPath": "gmpp-project.json",
+  "rel": "main.mush",
+  "role": "root",
+  "config": {
+    "roots": [
+      "main.mush"
+    ],
+    "game": "g",
+    "objects": [
+      "#10",
+      "#11"
+    ],
+    "protect": [
+      "existing/"
+    ]
+  }
+}

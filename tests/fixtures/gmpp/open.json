@@ -1,0 +1,18 @@
+{
+  "roots": [
+    "main.mush"
+  ],
+  "files": 1,
+  "compiledFiles": 1,
+  "units": 9,
+  "attributeSets": 9,
+  "overridden": 0,
+  "objects": 2,
+  "attributeNames": 9,
+  "references": 1,
+  "edges": 1,
+  "findings": 0,
+  "commandUnits": 0,
+  "unitsThatDidNotParse": 0,
+  "preprocessorDiagnostics": 0
+}

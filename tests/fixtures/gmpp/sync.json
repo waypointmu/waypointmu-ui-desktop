@@ -1,0 +1,140 @@
+{
+  "scope": "attributes only (flags, locks, parent, zone and owner are not synced yet)",
+  "dump": "new.txt",
+  "tracked": [
+    "#10",
+    "#11"
+  ],
+  "trackedInDump": 1,
+  "trackedMissingFromDump": [
+    "#11"
+  ],
+  "dumpSections": 1,
+  "build": null,
+  "counts": {
+    "conflict": 2,
+    "converged": 1,
+    "game-added": 1,
+    "game-changed": 2,
+    "game-deleted": 1,
+    "not-sent-yet": 1,
+    "recipe-changed": 2,
+    "unchanged": 1
+  },
+  "refused": 0,
+  "items": [
+    {
+      "id": "#10/FNX",
+      "dbref": 10,
+      "attr": "FNX",
+      "status": "game-changed",
+      "file": "main.mush",
+      "line": 5,
+      "game": "[add(1,2)]",
+      "ours": "[add(1,1)]",
+      "base": "[add(1,1)]",
+      "action": "patch"
+    },
+    {
+      "id": "#10/REMOTE",
+      "dbref": 10,
+      "attr": "REMOTE",
+      "status": "game-changed",
+      "file": "main.mush",
+      "line": 7,
+      "game": "remote changed\nsecond line",
+      "ours": "base remote",
+      "base": "base remote",
+      "action": "patch"
+    },
+    {
+      "id": "#10/CALLER",
+      "dbref": 10,
+      "attr": "CALLER",
+      "status": "recipe-changed",
+      "file": "main.mush",
+      "line": 6,
+      "game": "[u(#10/FNX)] and more",
+      "ours": "[u(#10/FNX)] and more ours",
+      "base": "[u(#10/FNX)] and more",
+      "action": "report"
+    },
+    {
+      "id": "#10/STILL",
+      "dbref": 10,
+      "attr": "STILL",
+      "status": "recipe-changed",
+      "file": "main.mush",
+      "line": 2,
+      "game": "base still",
+      "ours": "ours still",
+      "base": "base still",
+      "action": "report"
+    },
+    {
+      "id": "#10/CONF",
+      "dbref": 10,
+      "attr": "CONF",
+      "status": "conflict",
+      "file": "main.mush",
+      "line": 3,
+      "game": "remote conf",
+      "ours": "ours conf",
+      "base": "base conf",
+      "action": "report"
+    },
+    {
+      "id": "#10/DEL",
+      "dbref": 10,
+      "attr": "DEL",
+      "status": "conflict",
+      "file": "main.mush",
+      "line": 4,
+      "ours": "ours del",
+      "base": "base del",
+      "action": "report",
+      "detail": "the recipe changed it and the game deleted it"
+    },
+    {
+      "id": "#10/REMADD",
+      "dbref": 10,
+      "attr": "REMADD",
+      "status": "game-added",
+      "game": "remote added",
+      "action": "report",
+      "detail": "in the game, in no recipe"
+    },
+    {
+      "id": "#10/REMDEL",
+      "dbref": 10,
+      "attr": "REMDEL",
+      "status": "game-deleted",
+      "file": "main.mush",
+      "line": 8,
+      "ours": "base remdel",
+      "action": "report",
+      "detail": "the game no longer has this attribute (a recipe command that is removed is not written by sync)"
+    },
+    {
+      "id": "#10/NEWU",
+      "dbref": 10,
+      "attr": "NEWU",
+      "status": "not-sent-yet",
+      "file": "main.mush",
+      "line": 10,
+      "ours": "ours new",
+      "action": "report",
+      "detail": "not in any build record and not in the game"
+    }
+  ],
+  "timingsMicros": {
+    "dumpReadMicros": 13,
+    "oursMicros": 18,
+    "totalMicros": 157
+  },
+  "attributesOfObjectsNotInDump": 1,
+  "baseSnapshot": "000001-9fe9c991481272ec",
+  "baseCoverage": "objects",
+  "oursAttributes": 10,
+  "gameAttributes": 7
+}

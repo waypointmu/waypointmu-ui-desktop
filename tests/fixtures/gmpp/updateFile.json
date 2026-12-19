@@ -1,0 +1,14 @@
+{
+  "update": {
+    "changed": [
+      "main.mush"
+    ],
+    "fastPath": 0,
+    "recompiled": 1,
+    "parsed": 1,
+    "reused": 9,
+    "took": 94375
+  },
+  "diagnostics": [],
+  "generation": 2
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "mush-softcode",
+  "confidence": 0.85,
+  "reasons": [
+    "MUSH command lines (\u0026ATTR obj=value, @set ...)",
+    "extension .mush"
+  ]
+}

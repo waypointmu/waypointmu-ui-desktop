@@ -1,0 +1,123 @@
+{
+  "compiled": {
+    "commands": 13,
+    "creates": 2
+  },
+  "planId": "06605e1e3e367d97",
+  "schedule": {
+    "id": "06605e1e3e367d97",
+    "stage": "upload",
+    "decls": [
+      {
+        "Name": "HALL",
+        "Type": "room",
+        "ObjName": "Great Hall",
+        "Owner": "Wizard",
+        "Needs": null,
+        "After": null,
+        "File": "main.mush",
+        "Line": 3
+      },
+      {
+        "Name": "TOOL",
+        "Type": "thing",
+        "ObjName": "Tool",
+        "Owner": "Wizard",
+        "Needs": null,
+        "After": null,
+        "File": "main.mush",
+        "Line": 4
+      }
+    ],
+    "creates": [
+      {
+        "Decl": {
+          "Name": "HALL",
+          "Type": "room",
+          "ObjName": "Great Hall",
+          "Owner": "Wizard",
+          "Needs": null,
+          "After": null,
+          "File": "main.mush",
+          "Line": 3
+        },
+        "Action": "skip",
+        "Dbref": "#2",
+        "Reason": ""
+      },
+      {
+        "Decl": {
+          "Name": "TOOL",
+          "Type": "thing",
+          "ObjName": "Tool",
+          "Owner": "Wizard",
+          "Needs": null,
+          "After": null,
+          "File": "main.mush",
+          "Line": 4
+        },
+        "Action": "skip",
+        "Dbref": "#3",
+        "Reason": ""
+      }
+    ],
+    "steps": [
+      {
+        "seq": 0,
+        "kind": "switch",
+        "account": "Wizard"
+      },
+      {
+        "seq": 1,
+        "kind": "send",
+        "commands": [
+          "\u0026DESC #2=A big hall",
+          "\u0026CMD #3=$go:@pemit %#=go",
+          "\u0026ML #3=one%rtwo"
+        ],
+        "idempotent": true
+      },
+      {
+        "seq": 2,
+        "kind": "once",
+        "key": "SETUP",
+        "check": "think GMPPONCE-SETUP:[get(#1/GMPP_ONCE_SETUP)]",
+        "steps": [
+          {
+            "seq": 0,
+            "kind": "send",
+            "commands": [
+              "@pemit me=setup ran"
+            ]
+          },
+          {
+            "seq": 1,
+            "kind": "send",
+            "commands": [
+              "\u0026SETUPDONE #3=1",
+              "\u0026GMPP_ONCE_SETUP #1=b1"
+            ],
+            "idempotent": true
+          }
+        ]
+      },
+      {
+        "seq": 3,
+        "kind": "send",
+        "commands": [
+          "@wait 0=@wait 0=@wait 0=think/noeval Upload Complete."
+        ]
+      },
+      {
+        "seq": 4,
+        "kind": "trailer",
+        "commands": [
+          "@wait 0=@wait 0=@wait 0=think/noeval Upload Complete."
+        ]
+      }
+    ],
+    "commands": 8,
+    "captures": 5,
+    "problems": []
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "game": "g",
+  "objects": [
+    "#10",
+    "#12"
+  ],
+  "recipe": "auto",
+  "recipeFile": "gmpp-recipe.json",
+  "entry": "g.mush",
+  "snapshot": "000001-ee0150dcf3deb853",
+  "coverage": "objects",
+  "build": {
+    "n": 1,
+    "id": "f22f67c3c781d6b3e4a6c90cbe5aec8c79f126d85dd090d665961643e4e59f2c",
+    "attributes": 3,
+    "files": 6
+  },
+  "files": [
+    "changes/ALL.mush",
+    "changes/README.md",
+    "existing/ALL.mush",
+    "existing/INDEX.md",
+    "existing/SKIPPED.md",
+    "existing/existing.minc",
+    "existing/objects/obj10.mush",
+    "existing/objects/obj12.mush",
+    "g.minc",
+    "g.mush",
+    "gmpp-project.json",
+    "gmpp-recipe.json"
+  ],
+  "attributes": 3,
+  "verified": true,
+  "timingsMicros": {
+    "compile": 236,
+    "decompile": 84,
+    "folder": 0,
+    "readSource": 9,
+    "recipe": 743,
+    "roundTrip": 1193,
+    "total": 2609,
+    "write": 258
+  }
+}

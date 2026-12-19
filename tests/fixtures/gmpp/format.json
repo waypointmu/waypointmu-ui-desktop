@@ -1,0 +1,10 @@
+{
+  "text": "[if(1,a,b)]",
+  "changed": false,
+  "messages": [],
+  "cursorsAfter": [
+    2
+  ],
+  "mapOk": true,
+  "folds": []
+}

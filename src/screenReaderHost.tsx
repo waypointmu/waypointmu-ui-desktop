@@ -14,6 +14,7 @@ import * as filterDraft from '@common/a11y/filter/draft';
 import * as filterSettings from '@common/a11y/filter/settings';
 import * as filterSources from '@common/a11y/filter/sources';
 import * as filterView from '@common/a11y/filter/view';
+import * as filterSuggestions from '@common/a11y/filter/suggestions';
 import { markLog, openManager, runAccessibilityCommand } from '@common/a11y/commands';
 import * as debuglog from '@common/a11y/debuglog';
 import * as debuglogio from '@common/a11y/debuglogio';
@@ -59,7 +60,7 @@ export function buildHost(): ScreenReaderHost {
       verbosity,
       reconnect,
       speechfilter,
-      filter: { catalog: filterCatalog, draft: filterDraft, settings: filterSettings, sources: filterSources, view: filterView },
+      filter: { catalog: filterCatalog, draft: filterDraft, settings: filterSettings, sources: filterSources, view: filterView, suggestions: filterSuggestions },
     },
     app: {
       DEFAULT_SETTINGS,

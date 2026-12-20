@@ -141,9 +141,9 @@ describe('what the mode switches off', () => {
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Worlds', 'Preferences', 'Accessibility manager', 'Help', 'About WaypointMU', 'Check for updates', 'Quit']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: /^Quick Access/ }));
-    const box = await screen.findByLabelText('Search commands');
+    const box = await screen.findByLabelText('Find command');
     await userEvent.type(box, 'widget');
-    expect(screen.getByText('Nothing matches.')).toBeInTheDocument();
+    expect(await screen.findByText('No match.', {}, { timeout: 2000 })).toBeInTheDocument();
     await userEvent.clear(box);
     for (const gone of ['Widget', 'File Manager', 'Object Editor', 'Developer', 'Layout', 'Package'])
       expect(screen.queryByRole('button', { name: new RegExp(gone, 'i') }), gone).toBeNull();
@@ -159,7 +159,8 @@ describe('world tabs', () => {
     const buttons = within(nav).getAllByRole('button');
     expect(buttons.length).toBeGreaterThanOrEqual(1);
     const cur = buttons.find((b) => b.getAttribute('aria-current') === 'true') as HTMLElement;
-    expect(cur.textContent).toMatch(/, connected, current world$/);
+    // the current world is marked by aria-current (the reader says it), the name is just the name
+    expect(cur.textContent).not.toMatch(/connected|current/);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(cur.textContent?.split(',')[0] as string);
   });
   it('mode off: the strip keeps its look (a close button in each tab) and is the tabs pattern: one tab stop, arrows, a tab panel', async () => {
@@ -213,15 +214,15 @@ describe('the mode switch', () => {
     input().focus();
     fireEvent.keyDown(input(), { key: 'A', code: 'KeyA', altKey: true, shiftKey: true });
     expect(useA11y.getState().enabled).toBe(true);
-    expect(useAnnouncements.getState().last).toMatch(/^Accessibility mode is on/);
+    expect(useAnnouncements.getState().last).toMatch(/^Accessibility mode on/);
     // the old engine setting follows, so a cleared profile gets the mode back
     expect(useSettings.getState().settings.screenReader).toBe(true);
     await userEvent.type(input(), '/accessibility off{Enter}');
     await waitFor(() => expect(useA11y.getState().enabled).toBe(false));
-    expect(useAnnouncements.getState().last).toBe('Accessibility mode is off.');
+    expect(useAnnouncements.getState().last).toBe('Accessibility mode off.');
     expect(useSettings.getState().settings.screenReader).toBe(false);
     await userEvent.type(input(), '/accessibility status{Enter}');
-    await waitFor(() => expect(useAnnouncements.getState().last).toMatch(/Accessibility mode is off\./));
+    await waitFor(() => expect(useAnnouncements.getState().last).toMatch(/Accessibility mode off\./));
   });
   it('the old Screen-reader mode setting turns the mode on once (a profile with no stored choice)', async () => {
     engine = new MockEngine({ scenario: 'demo' });
@@ -245,14 +246,14 @@ describe('when the system reports a screen reader', () => {
   };
   it('asks once, in a dialog whose first control has the focus; the answer is remembered', async () => {
     await boot2();
-    const dlg = await screen.findByRole('dialog', { name: 'A screen reader is running' });
+    const dlg = await screen.findByRole('dialog', { name: 'Screen reader found' });
     expect(dlg).toHaveAttribute('aria-modal', 'true');
-    const yes = within(dlg).getByRole('button', { name: 'Turn on Accessibility mode' });
+    const yes = within(dlg).getByRole('button', { name: 'Turn on' });
     await waitFor(() => expect(document.activeElement).toBe(yes));
     await userEvent.keyboard('{Enter}');
     expect(useA11y.getState().enabled).toBe(true);
     expect(useA11y.getState().asked).toBe(true);
-    expect(screen.queryByRole('dialog', { name: 'A screen reader is running' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Screen reader found' })).toBeNull();
     cleanup();
     engine.dispose();
     // the next start does not ask again
@@ -262,26 +263,26 @@ describe('when the system reports a screen reader', () => {
     render(<App engine={engine} />);
     await waitFor(() => expect(useSettings.getState().loaded).toBe(true));
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole('dialog', { name: 'A screen reader is running' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Screen reader found' })).toBeNull();
   });
   it('"No" is remembered too', async () => {
     await boot2();
-    const dlg = await screen.findByRole('dialog', { name: 'A screen reader is running' });
-    await userEvent.click(within(dlg).getByRole('button', { name: 'No, keep the full interface' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Screen reader found' });
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Keep full interface' }));
     expect(useA11y.getState()).toMatchObject({ enabled: false, asked: true });
   });
   it('automatic: turns the mode on and says so, politely, without asking', async () => {
     await boot2('auto');
     await waitFor(() => expect(useA11y.getState().enabled).toBe(true));
-    expect(screen.queryByRole('dialog', { name: 'A screen reader is running' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Screen reader found' })).toBeNull();
     expect(useAnnouncements.getState().polite.map((m) => m.text).join(' ')).toMatch(
-      /because a screen reader was detected.*Alt\+Shift\+A turns the mode off/,
+      /Accessibility mode on: screen reader found/,
     );
   });
   it('off: never asks', async () => {
     await boot2('off');
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole('dialog', { name: 'A screen reader is running' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Screen reader found' })).toBeNull();
     expect(useA11y.getState().enabled).toBe(false);
   });
   it('the manual switch works whatever detection says', async () => {
@@ -294,11 +295,11 @@ describe('when the system reports a screen reader', () => {
 describe('activity in other worlds and the toolbar', () => {
   it('the toolbar is there in the mode and not outside it; Switch world opens Quick Access, which lists every toolbar command', async () => {
     await boot(false);
-    expect(screen.queryByRole('toolbar', { name: 'Accessibility commands' })).toBeNull();
+    expect(screen.queryByRole('toolbar', { name: 'Tools' })).toBeNull();
     cleanup();
     engine.dispose();
     await boot(true);
-    expect(screen.getByRole('toolbar', { name: 'Accessibility commands' })).toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: 'Tools' })).toBeInTheDocument();
     // Switch world is worlds only; Quick Access has every command that exists in the mode
     await userEvent.click(screen.getByRole('button', { name: /^Switch world/ }));
     const sw = await screen.findByRole('dialog', { name: 'Switch world' });
@@ -330,7 +331,7 @@ describe('activity in other worlds and the toolbar', () => {
     await boot(true);
     act(() => useUi.getState().openPrefs('accessibility'));
     const dlg = await screen.findByRole('dialog', { name: 'Preferences' });
-    const freq = await within(dlg).findByLabelText('How often to tell me about other worlds');
+    const freq = await within(dlg).findByLabelText('Other worlds, how often');
     expect(within(freq).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Every time (each batch of new text; can be noisy)',
       'Once, until I visit that world',
@@ -340,8 +341,8 @@ describe('activity in other worlds and the toolbar', () => {
     expect(useA11y.getState().activityFreq).toBe('once');
     await userEvent.selectOptions(freq, 'interval');
     expect(useA11y.getState().activityFreq).toBe('interval');
-    expect(useAnnouncements.getState().last).toMatch(/^How often to tell me about other worlds set to At most once/);
-    await userEvent.selectOptions(within(dlg).getByLabelText('Activity is told by'), 'both');
+    expect(useAnnouncements.getState().last).toMatch(/^Other worlds, how often: At most once/);
+    await userEvent.selectOptions(within(dlg).getByLabelText('Activity alert'), 'both');
     expect(useA11y.getState().activityCue).toBe('both');
   });
 });

@@ -7,6 +7,7 @@ import * as activity from '@common/a11y/activity';
 import * as forward from '@common/a11y/forward';
 import * as a11yStore from '@common/a11y/store';
 import * as verbosity from '@common/a11y/verbosity';
+import * as reconnect from '@common/a11y/reconnect';
 import * as speechfilter from '@common/a11y/speechfilter';
 import * as filterCatalog from '@common/a11y/filter/catalog';
 import * as filterDraft from '@common/a11y/filter/draft';
@@ -52,6 +53,7 @@ export function buildHost(): ScreenReaderHost {
       cue,
       activity,
       verbosity,
+      reconnect,
       speechfilter,
       filter: { catalog: filterCatalog, draft: filterDraft, settings: filterSettings, sources: filterSources, view: filterView },
     },

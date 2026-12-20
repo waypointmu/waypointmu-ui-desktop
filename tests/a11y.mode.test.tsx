@@ -138,7 +138,7 @@ describe('what the mode switches off', () => {
   it('has no menu or palette entry for what it does not have: they are not there, not greyed out', async () => {
     await boot(true);
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Worlds', 'Preferences', 'Accessibility manager', 'Help', 'About WaypointMU', 'Check for updates', 'Quit']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Saved worlds', 'Preferences', 'Accessibility manager', 'Help', 'About WaypointMU', 'Check for updates', 'Quit']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: /^Quick Access/ }));
     const box = await screen.findByLabelText('Find command');

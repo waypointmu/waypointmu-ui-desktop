@@ -290,7 +290,7 @@ describe('dialogs', () => {
       expect(w).toMatchObject({
         host: 'test.example',
         via: 'sq-home',
-        encoding: 'utf-8',
+        encoding: 'auto',
         tlsVerify: 'strict',
       });
       expect(w?.login?.hasPassword).toBe(true);

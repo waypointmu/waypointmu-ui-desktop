@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@common/App';
 import { MockEngine } from '@common/api/mock';
 import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
-import { clearHistories } from '@common/state/history';
+import { clearHistories, getHistory } from '@common/state/history';
 import { clearDrafts } from '@common/lib/drafts';
 import { heightBounds } from '@common/lib/inputsize';
 import { stubLayout } from './helpers';
@@ -426,18 +426,75 @@ describe('unbalanced bracket check before sending', () => {
 });
 
 describe('persistent history in the input line', () => {
-  it('seeds Up/Down recall from the world history when a session opens', async () => {
-    engine = new MockEngine({ scenario: 'demo' });
-    const sessions = await engine.listSessions();
-    const s = sessions.find((x) => x.state === 'connected');
-    await engine.recordHistory(s?.id ?? '', 'older command');
+  /** open the app, close the start-up "While you were away" window (a modal: the input is inert behind it), return the box */
+  async function open(seed: Record<string, string[]>, scenario: 'demo' | 'tf' = 'demo'): Promise<{ e: MockEngine; box: HTMLElement; ids: string[] }> {
+    engine = new MockEngine({ scenario });
+    const live = (await engine.listSessions()).filter((x) => x.state === 'connected');
+    console.log("SESS", JSON.stringify(live.map((x) => [x.id, x.link, x.via, x.state]))); // a relay-attached world is among them
+    for (const [i, lines] of Object.entries(seed)) for (const t of lines) await engine.recordHistory(live[Number(i)]?.id ?? '', t);
+    for (const x of live) if (x.tf) await engine.setControl(x.id, 'input', 'remote'); // TinyFugue would hold the keyboard
     render(<App engine={engine} />);
     await waitFor(() => expect(useSettings.getState().loaded).toBe(true));
     const box = await screen.findByLabelText('Command input');
+    act(() => useUi.getState().openDialog(null)); // the demo opens "While you were away"
+    return { e: engine, box, ids: live.map((x) => x.id) };
+  }
+  const up = async (box: HTMLElement): Promise<void> => {
+    box.focus();
+    await userEvent.keyboard('{ArrowUp}');
+  };
+
+  it('seeds Up/Down recall from the world history when a session opens', async () => {
+    const { box } = await open({ 0: ['older command'] });
     await waitFor(async () => {
-      box.focus();
-      await userEvent.keyboard('{ArrowUp}');
+      await up(box);
       expect(box).toHaveValue('older command');
+    });
+  });
+
+  it('keeps the recall of both worlds when switching away and back (relay-attached world included)', async () => {
+    const { box, ids } = await open({ 0: ['first one', 'first two'], 1: ['other one'] });
+    expect(ids.length).toBeGreaterThan(1);
+    await waitFor(async () => {
+      await up(box);
+      expect(box).toHaveValue('first two');
+    });
+    act(() => useSessions.getState().setFg(ids[1]));
+    await waitFor(async () => {
+      const b = await screen.findByLabelText('Command input');
+      await up(b);
+      expect(b).toHaveValue('other one');
+    });
+    act(() => useSessions.getState().setFg(ids[0]));
+    await waitFor(async () => {
+      const b = await screen.findByLabelText('Command input');
+      await up(b);
+      expect(['first two', 'first one']).toContain((b as HTMLTextAreaElement).value);
+    });
+  });
+  it('recalls in a world held by a relay (attached), after switching to another world and back', async () => {
+    const { e, box, ids } = await open({ 0: ['relay one', 'relay two'] }, 'tf');
+    expect(ids).toHaveLength(1);
+    expect((await e.listSessions())[0].link).toBe('attached');
+    await waitFor(async () => {
+      await up(box);
+      expect(box).toHaveValue('relay two');
+    });
+    const other = await e.connectTFWorld('sq-tf', 'beta');
+    await e.setControl(other.id, 'input', 'remote');
+    await e.recordHistory(other.id, 'beta cmd'); // written after that world's input line was created: the switch seeds again
+    act(() => useSessions.getState().setFg(ids[0]));
+    act(() => useSessions.getState().setFg(other.id));
+    await waitFor(async () => {
+      const b = await screen.findByLabelText('Command input');
+      await up(b);
+      expect(b).toHaveValue('beta cmd');
+    });
+    act(() => useSessions.getState().setFg(ids[0]));
+    await waitFor(async () => {
+      const b = await screen.findByLabelText('Command input');
+      await up(b);
+      expect(['relay two', 'relay one']).toContain((b as HTMLTextAreaElement).value);
     });
   });
 });

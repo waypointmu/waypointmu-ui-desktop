@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@common/App';
 import { MockEngine } from '@common/api/mock';
 import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
-import { clearHistories, getHistory } from '@common/state/history';
+import { clearHistories } from '@common/state/history';
 import { clearDrafts } from '@common/lib/drafts';
 import { heightBounds } from '@common/lib/inputsize';
 import { stubLayout } from './helpers';

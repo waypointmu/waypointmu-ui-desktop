@@ -109,7 +109,7 @@ describe('help browser', () => {
     const dlg = await helpDialog();
     await userEvent.click(
       within(dlg.querySelector('.helpbody') as HTMLElement).getAllByRole('link', {
-        name: 'Getting started',
+        name: /^Getting started/,
       })[0],
     );
     expect(heading(dlg)).toHaveTextContent('Getting started');

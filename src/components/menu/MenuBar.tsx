@@ -131,6 +131,7 @@ export const MENUS: readonly Menu[] = [
       { label: 'Diagnostics...', key: 'D', action: 'diagnostics' },
       { label: 'Restart in Safe Mode', key: 'R', action: 'safe-restart' },
       { label: 'Send Diagnostics Log...', key: 'S', action: 'diaglog' },
+      { label: 'Check for Updates...', key: 'U', action: 'check-updates' },
       { label: 'About WaypointMU', key: 'A', action: 'about' },
     ],
   },

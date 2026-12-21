@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@common/App';
@@ -53,6 +53,13 @@ describe('menus and tab menu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: /About WaypointMU/ }));
     expect(useUi.getState().dialog).toBe('about');
     expect(await screen.findByRole('dialog', { name: 'About WaypointMU' })).toBeInTheDocument();
+  });
+
+  it('Help > Check for Updates looks for a release, then opens Settings', async () => {
+    await boot('?platform=windows');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Help' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Check for Updates/ }));
+    await waitFor(() => expect(useUi.getState().dialog).toBe('settings'));
   });
 
   it('the Escape key closes an open menu', async () => {

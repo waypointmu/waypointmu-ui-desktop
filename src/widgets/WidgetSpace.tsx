@@ -137,6 +137,9 @@ interface FrameProps {
 /** The frame of one region or float: its title bar, and the border round the body. */
 function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, look, onDrag, onTab, onFloat, onClose, onCollapse, onMenu, onFill, region, z }: FrameProps) {
   const w = active;
+  // the x of one of the player's own widgets turns it off in this world: say so
+  const byWorld = useUserWidgets((u) => u.by);
+  const turnsOff = !!w && Object.values(byWorld).some((u) => u.widgets.some((x) => (x.name || x.id).toLowerCase() === w.title.toLowerCase()));
   const locked = layoutLocked || !!look?.locked;
   const tool = (label: string, ic: ReactNode, run: () => void): ReactNode => (
     <button type="button" aria-label={label} title={label} onClick={run}>
@@ -204,7 +207,7 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
             >
               {ICONS.more}
             </button>
-            {!locked && tool(`Close ${w.title}`, ICONS.close, () => onClose(w.id))}
+            {!locked && tool(turnsOff ? `Turn off ${w.title} in this world` : `Close ${w.title}`, ICONS.close, () => onClose(w.id))}
           </span>
         </header>
       )}

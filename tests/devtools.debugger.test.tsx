@@ -245,7 +245,29 @@ describe('a world attached from another engine', () => {
     render(<DevToolsPanel />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('could not reach Nexus');
-    expect(alert.textContent).toContain('set devtools_remote on the host');
+    expect(alert.textContent).toContain('type /set devtools_remote=admin on Nexus');
+    expect(alert.textContent).toContain('admin or operator');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('still shows what this client itself receives of the world, labelled with the relay', async () => {
+    remoteSession();
+    answer = () => ({ error: { code: 'forbidden', message: 'this host does not allow remote debugging; set devtools_remote on the host' } });
+    app.DevToolsAttach = vi.fn(() =>
+      Promise.resolve({
+        ...empty(),
+        net: [
+          { seq: 1, t: 1, session: '@sq1/mush', dir: 'in', kind: 'sb', proto: 'gmcp', name: 'Room.Info', value: { num: 1 }, via: 'Nexus' },
+          { seq: 2, t: 2, session: '@sq1/other', dir: 'in', kind: 'text', text: 'not this world', via: 'Nexus' },
+        ],
+      }),
+    );
+    useDevTools.setState({ tab: 'net', world: '@sq1/mush' });
+    render(<DevToolsPanel />);
+    await screen.findByRole('alert');
+    await screen.findByText(/Room\.Info/);
+    expect(screen.getByText('via Nexus')).toBeTruthy();
+    expect(screen.queryByText(/not this world/)).toBeNull();
   });
 });
 

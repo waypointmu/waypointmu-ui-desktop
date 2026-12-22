@@ -36,20 +36,67 @@ export function attachDevTools(): Promise<void> {
   const attach: Promise<Snapshot> = target
     ? proto.call<Snapshot>(target, 'Stream.subscribe', { session: world })
     : dtApi.attach();
+  const local = target ? attachLocalRelay(world, gen) : Promise.resolve();
   return attach.then(
     (s) => {
       if (gen === attachGen) useDevTools.getState().load(s);
+      return local;
     },
     (e: unknown) => {
       if (gen !== attachGen) return;
       const st = useDevTools.getState();
-      st.setAttached(false);
-      st.setError(
-        target
-          ? `Developer Tools could not reach ${hostName(target)}: ${errText(e)}`
-          : `Developer Tools could not attach to the engine: ${errText(e)}`,
-      );
+      if (!target) {
+        st.setAttached(false);
+        st.setError(`Developer Tools could not attach to the engine: ${errText(e)}`);
+        return;
+      }
+      // the host would not (or could not) be debugged: what this client itself receives of the
+      // world is still shown, from this window's own engine
+      return local.then(() => {
+        if (gen !== attachGen) return;
+        const s = useDevTools.getState();
+        s.setAttached(true);
+        s.setError(`Developer Tools could not reach ${hostName(target)}: ${remoteHelp(errText(e), hostName(target))}`);
+      });
     },
+  );
+}
+
+/** Frames of a relay's world seen by this client carry their own sequence: apart from the host's. */
+const RELAY_SEQ = 1e9;
+
+/** Adds the frames this window's engine recorded for a relay world ("seen by this client"), in
+ * time order among the host's own. */
+function addRelayFrames(world: string, frames: Frame[]): void {
+  const mine = frames.filter((f) => f.session === world && f.via).map((f) => ({ ...f, seq: f.seq + RELAY_SEQ }));
+  if (!mine.length) return;
+  useDevTools.setState((st) => {
+    const have = new Set(st.net.map((f) => f.seq));
+    const add = mine.filter((f) => !have.has(f.seq));
+    if (!add.length) return st;
+    const net = [...st.net, ...add].sort((a, b) => a.t - b.t || a.seq - b.seq);
+    return { net: net.length > 20000 ? net.slice(net.length - 20000) : net };
+  });
+}
+
+/** Attaches to this window's own engine for what it sees of a relay's world. */
+function attachLocalRelay(world: string, gen: number): Promise<void> {
+  return dtApi.attach().then(
+    (s) => {
+      if (gen === attachGen) addRelayFrames(world, s.net ?? []);
+    },
+    () => undefined, // the host's own stream (or its error) is what the panel then shows
+  );
+}
+
+/** What the host's refusal means for the player, and what to type there. */
+export function remoteHelp(text: string, host: string): string {
+  if (!text.includes('devtools_remote')) return text;
+  return (
+    `${host} does not allow remote debugging. To see its raw telnet traffic here, type /set devtools_remote=admin ` +
+    `on ${host} (or devtools_remote=operator to let operators too; off, the default, allows nobody), and pair ` +
+    `this client with it as admin or operator, then Retry. Meanwhile the Network panel shows what this client ` +
+    `itself receives of the world: lines, GMCP and MSDP, not the raw telnet bytes.`
   );
 }
 
@@ -131,9 +178,18 @@ export function useDevToolsFeed(active: boolean): void {
     let off: () => void;
     if (target) {
       useDevTools.getState().reset();
-      off = proto.onEvent((t, method, params) => {
+      const offRemote = proto.onEvent((t, method, params) => {
         if (t === target && method === 'Stream.msg') useDevTools.getState().take([params as Msg]);
       });
+      // and what this window's own engine sees of the world (the relay's lines, GMCP, MSDP)
+      const offLocal = dtApi.onMessages((b) => {
+        const fs = b.flatMap((m) => (m.net ? [m.net] : []));
+        if (fs.length) addRelayFrames(world, fs);
+      });
+      off = () => {
+        offRemote();
+        offLocal();
+      };
     } else {
       off = dtApi.onMessages((b) => useDevTools.getState().take(b));
     }
@@ -154,7 +210,8 @@ export function useDevToolsFeed(active: boolean): void {
       if (target) {
         useDevTools.getState().reset();
         void proto.call(target, 'Stream.unsubscribe').catch(() => undefined);
-      } else void dtApi.detach();
+      }
+      void dtApi.detach();
     };
   }, [active, target, key]);
 }
@@ -508,6 +565,11 @@ function NetworkPanel() {
           >
             <span className="dt-time">{clock(f.t)}</span>
             <span className="dt-arrow">{f.dir === 'in' ? '←' : '→'}</span>
+            {f.via && (
+              <span className="dt-dim" title="Seen by this client: what the relay delivered here, not the raw telnet bytes">
+                via {f.via}
+              </span>
+            )}
             <span className="dt-sum">{summary(f)}</span>
             {!!f.wire && <span className="dt-wire">{f.wire} B wire</span>}
           </div>
@@ -516,7 +578,7 @@ function NetworkPanel() {
       {frame && (
         <div className="dt-detail">
           <div className="dt-detail-head">
-            {frame.dir === 'in' ? 'From the game' : 'To the game'} · {frame.kind}
+            {frame.via ? `Seen by this client via ${frame.via} (not the raw telnet bytes)` : frame.dir === 'in' ? 'From the game' : 'To the game'} · {frame.kind}
             {frame.optName ? ` · ${frame.optName}` : ''}
             {frame.proto ? ` · ${frame.proto}` : ''}
             <button onClick={() => setSel(null)}>×</button>

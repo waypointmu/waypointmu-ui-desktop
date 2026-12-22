@@ -7,6 +7,7 @@
 import { useModel } from '@common/model/store';
 import { useSessions, useUi } from '@common/state/stores';
 import { useWidgets } from '@common/widgets/store';
+import { dropZones, findZone } from './zones';
 
 export interface Box {
   x: number;
@@ -324,6 +325,7 @@ export function shellState(): Record<string, unknown> {
     sessions: { order: sessions.order, fg: sessions.fg },
     worlds,
     domLayout: dom,
+    dockZones: dropZones(),
     toggles,
     note: 'arrangement is what the widget space reads for each world; engineLayout is what the engine sent the shell; domLayout is what is drawn (visible and why not)',
   };
@@ -499,4 +501,189 @@ export function actKey(k: { chord?: string; key?: string } & Target, on?: Elemen
     if (!el.dispatchEvent(new KeyboardEvent(type, init))) prevented.push(type);
   }
   return { ok: true, target: describe(el, false), detail: prevented.length ? `the page handled ${prevented.join(', ')}` : 'no handler stopped it' };
+}
+
+// ---- drag, hover, scroll, focus ----
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Where extends Target {
+  x?: number;
+  y?: number;
+  /** a drop zone of the dock layout: see dropZones (e.g. region:right:tab, text:split-left, float, bar:full) */
+  zone?: string;
+  /** the world whose zones; default: any */
+  session?: string;
+}
+
+export interface DragArgs {
+  from: Where;
+  to: Where;
+  steps?: number;
+  delayMs?: number;
+  alt?: boolean;
+  ctrl?: boolean;
+  shift?: boolean;
+  /** all (default): press, move, release. start: press and move, stay down. end: move on from where start left, release. cancel: Escape */
+  phase?: 'all' | 'start' | 'end' | 'cancel';
+}
+
+let held: { at: Point; source: Element } | null = null;
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+function centre(el: Element): Point {
+  const b = boxOf(el);
+  return { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) };
+}
+
+function pointerEvent(type: string, at: Point, o: { alt?: boolean; ctrl?: boolean; shift?: boolean; buttons?: number; related?: Element | null } = {}): Event {
+  const init = {
+    clientX: at.x, clientY: at.y, screenX: at.x, screenY: at.y, button: 0, buttons: o.buttons ?? 0, bubbles: true, cancelable: true, composed: true,
+    altKey: !!o.alt, ctrlKey: !!o.ctrl, shiftKey: !!o.shift, relatedTarget: o.related ?? null,
+  };
+  if (type.startsWith('pointer') && typeof PointerEvent === 'function') return new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true });
+  return new MouseEvent(type, init); // no PointerEvent here (jsdom): a mouse event of the same name carries the same fields
+}
+
+function under(at: Point, fallback: Element): Element {
+  return document.elementFromPoint?.(at.x, at.y) ?? fallback;
+}
+
+/** Resolves a place: an element's middle, a point, or a zone of the dock layout. */
+export function resolveWhere(w: Where): { at: Point; el: Element | null; note?: string } | { error: string } {
+  if (w.zone) {
+    const z = findZone(w.zone, w.session);
+    if (!z) return { error: `no drop zone ${JSON.stringify(w.zone)}; drop_zones lists them` };
+    return { at: z.point, el: document.elementFromPoint?.(z.point.x, z.point.y) ?? null, note: z.label };
+  }
+  if (typeof w.x === 'number' && typeof w.y === 'number' && !w.selector && !w.name) return { at: { x: w.x, y: w.y }, el: document.elementFromPoint?.(w.x, w.y) ?? null };
+  const el = findTarget(w);
+  if (!el) return { error: w.selector ? `nothing matches ${w.selector}` : `no visible control is named ${JSON.stringify(w.name ?? '')}` };
+  const c = centre(el);
+  return { at: { x: w.x ?? c.x, y: w.y ?? c.y }, el };
+}
+
+function dataTransfer(): DataTransfer {
+  const store: Record<string, string> = {};
+  return {
+    dropEffect: 'move', effectAllowed: 'all', files: [] as unknown as FileList, items: [] as unknown as DataTransferItemList,
+    get types() { return Object.keys(store); },
+    setData: (k: string, v: string) => { store[k] = v; },
+    getData: (k: string) => store[k] ?? '',
+    clearData: () => { for (const k of Object.keys(store)) delete store[k]; },
+    setDragImage: () => undefined,
+  } as unknown as DataTransfer;
+}
+
+function dragEvent(type: string, at: Point, dt: DataTransfer, o: { alt?: boolean; ctrl?: boolean; shift?: boolean }): Event {
+  const e = pointerEvent(type, at, o);
+  Object.defineProperty(e, 'dataTransfer', { value: dt });
+  return e;
+}
+
+/** actDrag: the pointer sequence a hand makes (pointerdown, pointermove steps, pointerup) so the shell's own drag logic runs, or HTML5 drag events when the source is draggable. */
+export async function actDrag(a: DragArgs): Promise<ActResult & { moved?: number; over?: string }> {
+  const mods = { alt: a.alt, ctrl: a.ctrl, shift: a.shift };
+  const phase = a.phase ?? 'all';
+  if (phase === 'cancel') {
+    if (!held) return { ok: false, error: 'no drag is held' };
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    held = null;
+    return { ok: true, detail: 'cancelled with Escape' };
+  }
+  let start: Point;
+  let source: Element;
+  if (phase === 'end') {
+    if (!held) return { ok: false, error: 'no drag is held: start one with phase start' };
+    ({ at: start, source } = held);
+  } else {
+    const f = resolveWhere(a.from);
+    if ('error' in f) return { ok: false, error: `from: ${f.error}` };
+    start = f.at;
+    source = f.el ?? document.body;
+    if (f.el && !visibility(f.el).visible) return { ok: false, error: `the source is not drawn (${visibility(f.el).why})`, target: describe(f.el, false) };
+  }
+  const t = resolveWhere(a.to);
+  if ('error' in t) return { ok: false, error: `to: ${t.error}` };
+  const steps = Math.min(Math.max(a.steps ?? 12, 1), 200);
+  const delay = Math.min(Math.max(a.delayMs ?? 16, 0), 500);
+  const altNeeded = a.to.zone ? findZone(a.to.zone, a.to.session)?.needs === 'alt' : false;
+  if (altNeeded) mods.alt = true;
+  const html5 = phase !== 'end' && source instanceof HTMLElement && !!source.closest('[draggable="true"]');
+  const path = (i: number): Point => ({ x: Math.round(start.x + ((t.at.x - start.x) * i) / steps), y: Math.round(start.y + ((t.at.y - start.y) * i) / steps) });
+  let over = '';
+  if (html5) {
+    const src = source.closest('[draggable="true"]')!;
+    const dt = dataTransfer();
+    src.dispatchEvent(dragEvent('dragstart', start, dt, mods));
+    let last: Element = src;
+    for (let i = 1; i <= steps; i++) {
+      const p = path(i);
+      const el = under(p, last);
+      if (el !== last) el.dispatchEvent(dragEvent('dragenter', p, dt, mods));
+      el.dispatchEvent(dragEvent('dragover', p, dt, mods));
+      last = el;
+      if (delay) await sleep(delay);
+    }
+    last.dispatchEvent(dragEvent('drop', t.at, dt, mods));
+    src.dispatchEvent(dragEvent('dragend', t.at, dt, mods));
+    over = pathOf(last);
+    return { ok: true, moved: steps, over, detail: 'HTML5 drag: dragstart, dragenter and dragover steps, drop, dragend', target: describe(src, false) };
+  }
+  if (phase !== 'end') {
+    source.dispatchEvent(pointerEvent('pointerdown', start, { ...mods, buttons: 1 }));
+    source.dispatchEvent(pointerEvent('mousedown', start, { ...mods, buttons: 1 }));
+  }
+  let last: Element = source;
+  for (let i = 1; i <= steps; i++) {
+    const p = path(i);
+    last = under(p, last);
+    last.dispatchEvent(pointerEvent('pointermove', p, { ...mods, buttons: 1 }));
+    if (delay) await sleep(delay);
+  }
+  over = pathOf(last);
+  if (phase === 'start') {
+    held = { at: t.at, source };
+    return { ok: true, moved: steps, over, detail: 'pointer is down and held; drop_zones now shows the zones; finish with phase end (or cancel)' };
+  }
+  last.dispatchEvent(pointerEvent('pointerup', t.at, { ...mods, buttons: 0 }));
+  last.dispatchEvent(pointerEvent('mouseup', t.at, { ...mods, buttons: 0 }));
+  held = null;
+  return { ok: true, moved: steps, over, detail: t.note ? `released over: ${t.note}` : 'released', target: describe(source, false) };
+}
+
+export function actHover(w: Where): ActResult {
+  const r = resolveWhere(w);
+  if ('error' in r) return { ok: false, error: r.error };
+  const el = r.el ?? document.body;
+  for (const type of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove']) el.dispatchEvent(pointerEvent(type, r.at));
+  return { ok: true, target: describe(el, false), detail: `pointer at ${r.at.x},${r.at.y}` };
+}
+
+export function actScroll(t: Target, dx = 0, dy = 0, to?: { top?: number; left?: number }): ActResult {
+  const el = t.selector || t.name ? findTarget(t) : (document.scrollingElement ?? document.body);
+  if (!el) return missing(t);
+  const c = centre(el);
+  el.dispatchEvent(Object.assign(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, clientX: c.x, clientY: c.y, bubbles: true, cancelable: true }), {}));
+  const before = { top: el.scrollTop, left: el.scrollLeft };
+  if (to) {
+    if (typeof to.top === 'number') el.scrollTop = to.top;
+    if (typeof to.left === 'number') el.scrollLeft = to.left;
+  } else {
+    el.scrollTop += dy;
+    el.scrollLeft += dx;
+  }
+  return { ok: true, target: describe(el, false), detail: `scrollTop ${before.top} -> ${el.scrollTop}, scrollLeft ${before.left} -> ${el.scrollLeft} (of ${el.scrollHeight} x ${el.scrollWidth})` };
+}
+
+export function actFocus(t: Target): ActResult {
+  const el = findTarget(t);
+  if (!el) return missing(t);
+  if (!(el instanceof HTMLElement)) return { ok: false, error: 'the element cannot take focus', target: describe(el, false) };
+  el.focus();
+  return { ok: document.activeElement === el, target: describe(el, false), detail: document.activeElement === el ? 'focused' : 'focus did not move (not focusable)' };
 }

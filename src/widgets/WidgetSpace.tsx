@@ -45,6 +45,7 @@ import { WidgetMenu, widgetMenu, USUAL_TEXT, type Look } from '@common/widgets/W
 import { DockSlot } from '@common/gplus/dockSlot';
 import { menuSide, menuStep, type MenuSide } from '@common/widgets/inputMenu';
 import '@common/widgets/widgets.css';
+import { registerZones, zonesFor, type ZoneProbe } from '../remote/zones';
 
 
 export const HEAD = 30;
@@ -113,7 +114,7 @@ interface Drag {
 function DividerHandle({ d, onDown }: { d: Divider; onDown: (e: ReactPointer) => void }) {
   const row = d.dir === 'row';
   const style: CSSProperties = row ? { left: d.box.x - 3, top: d.box.y, width: 7, height: d.box.h } : { left: d.box.x, top: d.box.y - 3, width: d.box.w, height: 7 };
-  return <div className={`ws-divider ws-divider-${d.dir}`} style={style} role="separator" aria-orientation={row ? 'vertical' : 'horizontal'} aria-label="Resize" onPointerDown={onDown} />;
+  return <div className={`ws-divider ws-divider-${d.dir}`} data-testid="divider" data-dir={d.dir} style={style} role="separator" aria-orientation={row ? 'vertical' : 'horizontal'} aria-label="Resize" onPointerDown={onDown} />;
 }
 
 interface FrameProps {
@@ -152,11 +153,17 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
   return (
     <div
       className={`ws-frame${floating ? ' ws-floating' : ''}${w ? '' : ' ws-empty'}${locked ? ' ws-locked' : ''}${look?.bare ? ' ws-bare' : ''}`}
+      data-testid="frame"
+      data-region={region}
+      data-panel={w?.id}
+      data-floating={floating ? 'true' : undefined}
       style={{ left: box.x, top: box.y, width: box.w, height: box.h, zIndex: z, opacity: floating ? look?.opacity : undefined }}
     >
       {w && (
         <header
           className="ws-title"
+          data-testid="panel-title"
+          data-panel={w.id}
           style={{ height: HEAD }}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -176,6 +183,8 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
                   className="ws-tab"
                   aria-selected={t.id === w.id}
                   data-widget-tab={t.id}
+                  data-panel={t.id}
+                  data-testid="panel-tab"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     onTab(t.id);
@@ -389,6 +398,18 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
     })
     .filter((f): f is { w: OfferedWidget; box: Box } => !!f.w && !a.closed.includes(f.w.id));
 
+  // what the remote-control server asks of the layout: where a drag may land (see remote/zones.ts)
+  const zonesRef = useRef<() => ZoneProbe | null>(() => null);
+  zonesRef.current = () => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const cur = aRef.current;
+    const every = solve(cur.root, whole, () => true, undefined, { h: cur.input === 'float' ? 0 : inputH, full: cur.input !== 'text' }, cur.fill);
+    const bars = (['text', 'full'] as const).map((k) => ({ id: `bar:${k}`, box: solve(cur.root, whole, () => true, undefined, { h: Math.max(inputH, 60), full: k === 'full' }).input }));
+    return zonesFor({ session, mode: cur.mode, locked: cur.locked, origin: { x: r.left, y: r.top }, space: { x: 0, y: 0, w: r.width, h: r.height }, leaves: every.leaves, bars });
+  };
+  useEffect(() => registerZones(session, () => zonesRef.current()), [session]);
+
   const solvedRef = useRef(solved);
   solvedRef.current = solved;
   const aRef = useRef(a);
@@ -572,7 +593,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
 
   return (
     <WidgetsOwned.Provider value>
-      <div className="ws" ref={setEl}>
+      <div className="ws" ref={setEl} data-testid="widget-space" data-session={session} data-mode={a.mode} data-locked={a.locked ? 'true' : undefined}>
         <div className="ws-text" key={TEXT} style={{ left: text.x, top: text.y, width: text.w, height: text.h }}>
           <DockSlot.Provider value={slot}>{main}</DockSlot.Provider>
         </div>
@@ -582,7 +603,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
           style={floatBox ? { left: floatBox.x * size.w, top: floatBox.y * size.h, width: floatBox.w * size.w, height: floatBox.h * size.h } : { left: solved.input.x, width: solved.input.w }}
         >
           {floatBox && (
-            <div className="ws-title ws-input-title" style={{ height: HEAD }} onPointerDown={a.locked ? undefined : moveFloat('move')}>
+            <div className="ws-title ws-input-title" data-testid="input-bar-title" style={{ height: HEAD }} onPointerDown={a.locked ? undefined : moveFloat('move')}>
               <span className="ws-input-drag ws-input-grip-i" aria-hidden="true">
                 <i />
               </span>
@@ -604,6 +625,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
             <span
               ref={gripRef}
               className="ws-input-grip"
+              data-testid="input-bar-grip"
               role="button"
               tabIndex={0}
               aria-label="Input bar layout"
@@ -621,7 +643,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
               <i />
             </span>
           )}
-          {floatBox && !a.locked && <span className="ws-grip" aria-hidden="true" style={{ right: 0, bottom: 0 }} onPointerDown={moveFloat('size')} />}
+          {floatBox && !a.locked && <span className="ws-grip" data-testid="input-bar-size" aria-hidden="true" style={{ right: 0, bottom: 0 }} onPointerDown={moveFloat('size')} />}
           {barMenu && !edit && (
             <div ref={barMenuRef} className="ws-menu ws-input-menu" role="menu" aria-label="Input bar" data-side={menuUp} onKeyDown={menuKey}>
               {INPUT_MODES.map((m) => (
@@ -641,7 +663,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
               const h = Math.max(inputH, 60);
               const t = solve(root, whole, () => true, undefined, { h, full: k === 'full' }).input;
               return (
-                <div key={k} className={`ws-target ws-bar-target ws-bar-${k}${barDrag === k ? ' on' : ''}`} style={{ left: t.x + 3, top: t.y + 3, width: t.w - 6, height: t.h - 6 }}>
+                <div key={k} className={`ws-target ws-bar-target ws-bar-${k}${barDrag === k ? ' on' : ''}`} data-testid="drop-zone" data-zone={`bar:${k}`} style={{ left: t.x + 3, top: t.y + 3, width: t.w - 6, height: t.h - 6 }}>
                   {barDrag === k && <span>{k === 'text' ? 'Input bar with the game text' : 'Input bar full width'}</span>}
                 </div>
               );
@@ -679,16 +701,18 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
           !a.locked &&
           floats.map((f, n) =>
             a.collapsed.includes(f.w.id) ? null : (
-              <span key={`g:${f.w.id}`} className="ws-grip" style={{ left: f.box.x + f.box.w - 14, top: f.box.y + f.box.h - 14, zIndex: 12 + n * 2 }} aria-hidden="true" onPointerDown={startSize(f.w)} />
+              <span key={`g:${f.w.id}`} className="ws-grip" data-testid="float-grip" data-panel={f.w.id} style={{ left: f.box.x + f.box.w - 14, top: f.box.y + f.box.h - 14, zIndex: 12 + n * 2 }} aria-hidden="true" onPointerDown={startSize(f.w)} />
             ),
           )}
         {drag && (
-          <div className="ws-drop-layer" aria-hidden="true">
+          <div className="ws-drop-layer" data-testid="drop-layer" aria-hidden="true">
             {solved.leaves.map((p) =>
               p.leaf.kind === 'region' ? (
                 <div
                   key={p.leaf.id}
                   className={`ws-target${target?.op === 'tab' && target.region === p.leaf.id ? ' on' : ''}`}
+                  data-testid="drop-zone"
+                  data-zone="region"
                   data-region={p.leaf.id}
                   style={{ left: p.box.x + GAP, top: p.box.y + GAP, width: p.box.w - 2 * GAP, height: p.box.h - 2 * GAP }}
                 >
@@ -699,7 +723,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
                 </div>
               ) : null,
             )}
-            {target?.op === 'split' && <div className="ws-split" style={{ left: target.box.x, top: target.box.y, width: target.box.w, height: target.box.h }} />}
+            {target?.op === 'split' && <div className="ws-split" data-testid="drop-split" data-zone="split" data-edge={target.edge} style={{ left: target.box.x, top: target.box.y, width: target.box.w, height: target.box.h }} />}
             <div className="ws-chip" style={{ left: drag.x + 14, top: drag.y + 16 }}>
               {drag.title}
               {target?.op === 'float' && <small>float here</small>}

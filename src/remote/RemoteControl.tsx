@@ -3,7 +3,7 @@
 // screenshot must not carry: password fields, and the texts the app says hold a secret.
 import { useEffect, useState } from 'react';
 import './remote.css';
-import { a11yTree, domHtml, domQuery, installConsoleCapture, rectOf, shellLogs, shellState } from './probe';
+import { a11yTree, actClick, actKey, actType, domHtml, domQuery, installConsoleCapture, rectOf, shellLogs, shellState } from './probe';
 
 installConsoleCapture(); // from the first import: an error before remote control is on is still there to read
 
@@ -62,7 +62,7 @@ function mask(hide: number[]) {
   hidden.forEach((el) => el.classList.add('rc-hidden'));
 }
 
-type ProbeArgs = { selector?: string; limit?: number; visibleOnly?: boolean; depth?: number; since?: number; level?: string };
+type ProbeArgs = { name?: string; role?: string; text?: string; chord?: string; clear?: boolean; submit?: boolean; selector?: string; limit?: number; visibleOnly?: boolean; depth?: number; since?: number; level?: string };
 
 /** The answer to a probe op: the result, or {error} (a bad selector must not leave the call hanging). */
 export function probe(op: string, a: ProbeArgs): unknown {
@@ -74,6 +74,12 @@ export function probe(op: string, a: ProbeArgs): unknown {
         return a11yTree(a.selector || 'body', a.depth);
       case 'dom.html':
         return domHtml(a.selector ?? 'body');
+      case 'act.click':
+        return actClick(a);
+      case 'act.type':
+        return actType(a, a.text ?? '', a.clear ?? true, a.submit ?? false);
+      case 'act.key':
+        return actKey(a);
       case 'rect':
         return rectOf(a.selector ?? 'body');
       case 'shell':
@@ -101,12 +107,12 @@ export function RemoteControl() {
       .catch(() => undefined);
     const offState = w.runtime.EventsOn('remote:state', (s) => setSt(s as State));
     const offReq = w.runtime.EventsOn('remote:req', (data) => {
-      const q = data as { id: number; op: string; args?: { hide?: number[]; selector?: string; limit?: number; visibleOnly?: boolean; depth?: number; since?: number; level?: string } };
+      const q = data as { id: number; op: string; args?: { hide?: number[]; name?: string; role?: string; text?: string; chord?: string; clear?: boolean; submit?: boolean; selector?: string; limit?: number; visibleOnly?: boolean; depth?: number; since?: number; level?: string } };
       if (q.op === 'unmask') {
         unmask();
         return;
       }
-      if (q.op.startsWith('dom.') || q.op === 'shell' || q.op === 'console' || q.op === 'rect') {
+      if (q.op.startsWith('dom.') || q.op.startsWith('act.') || q.op === 'shell' || q.op === 'console' || q.op === 'rect') {
         void app.RemoteReply?.(q.id, JSON.stringify(probe(q.op, q.args ?? {})));
         return;
       }

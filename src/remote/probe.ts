@@ -391,3 +391,112 @@ export function resetShellLogs(): void {
   ring.length = 0;
   seq = 0;
 }
+
+// ---- acting on the shell (only while the person at the computer allowed acting) ----
+
+export interface Target {
+  selector?: string;
+  name?: string;
+  role?: string;
+}
+
+const INTERACTIVE = 'button, a[href], input, select, textarea, summary, [role="button"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"], [role="link"], [role="option"], [role="menuitemcheckbox"], [role="menuitemradio"], [tabindex]';
+
+/** The element a call names: the first visible match of a selector, or the interactive element whose accessible name is (or contains) name. */
+export function findTarget(t: Target): Element | null {
+  if (t.selector) {
+    const all = Array.from(document.querySelectorAll(t.selector));
+    return all.find((e) => visibility(e).visible) ?? all[0] ?? null;
+  }
+  if (!t.name) return null;
+  const want = t.name.trim().toLowerCase();
+  const pool = Array.from(document.querySelectorAll(INTERACTIVE)).filter((e) => visibility(e).visible && (!t.role || roleOf(e) === t.role));
+  const names = pool.map((e) => nameOf(e).toLowerCase());
+  const exact = names.indexOf(want);
+  if (exact >= 0) return pool[exact];
+  const part = names.findIndex((n) => n.includes(want));
+  return part >= 0 ? pool[part] : null;
+}
+
+export interface ActResult {
+  ok: boolean;
+  error?: string;
+  target?: ElInfo;
+  detail?: string;
+}
+
+function missing(t: Target): ActResult {
+  return { ok: false, error: t.selector ? `nothing matches ${t.selector}` : `no visible control is named ${JSON.stringify(t.name ?? '')}${t.role ? ` with role ${t.role}` : ''}` };
+}
+
+export function actClick(t: Target): ActResult {
+  const el = findTarget(t);
+  if (!el) return missing(t);
+  const v = visibility(el);
+  if (!v.visible) return { ok: false, error: `the element is not drawn (${v.why})`, target: describe(el, false) };
+  if (el instanceof HTMLElement && (el as HTMLButtonElement).disabled) return { ok: false, error: 'the control is disabled', target: describe(el, false) };
+  const info = describe(el, false);
+  if (el instanceof HTMLElement) {
+    el.focus?.();
+    el.click();
+  } else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  return { ok: true, target: info };
+}
+
+export function actType(t: Target, text: string, clear = true, submit = false): ActResult {
+  const el = findTarget(t);
+  if (!el) return missing(t);
+  if (el instanceof HTMLInputElement && el.type === 'password') {
+    return { ok: false, error: 'a password field is never typed into from here', target: describe(el, false) };
+  }
+  const info = describe(el, false);
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    el.focus();
+    const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    const next = (clear ? '' : el.value) + text;
+    if (setter) setter.call(el, next);
+    else el.value = next;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (el instanceof HTMLElement && el.isContentEditable) {
+    el.focus();
+    el.textContent = (clear ? '' : (el.textContent ?? '')) + text;
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+  } else return { ok: false, error: 'the element takes no text', target: info };
+  if (submit) actKey({ key: 'Enter' }, el);
+  return { ok: true, target: info, detail: `typed ${text.length} characters` };
+}
+
+const KEY_CODES: Record<string, string> = { Enter: 'Enter', Escape: 'Escape', Tab: 'Tab', ' ': 'Space', Backspace: 'Backspace', Delete: 'Delete', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' };
+
+/** "Ctrl+Shift+K", "Enter", "Alt+ArrowLeft": the key and its modifiers. */
+export function parseChord(chord: string): { key: string; ctrl: boolean; shift: boolean; alt: boolean; meta: boolean } {
+  const parts = chord.split('+').map((p) => p.trim()).filter(Boolean);
+  const out = { key: parts[parts.length - 1] ?? '', ctrl: false, shift: false, alt: false, meta: false };
+  for (const m of parts.slice(0, -1)) {
+    const k = m.toLowerCase();
+    if (k === 'ctrl' || k === 'control') out.ctrl = true;
+    else if (k === 'shift') out.shift = true;
+    else if (k === 'alt' || k === 'option') out.alt = true;
+    else if (k === 'meta' || k === 'cmd' || k === 'command' || k === 'super') out.meta = true;
+  }
+  if (/^space$/i.test(out.key)) out.key = ' ';
+  return out;
+}
+
+/** actKey sends a key (with modifiers) to the focused element, or to a target: keydown, keypress for characters, keyup. */
+export function actKey(k: { chord?: string; key?: string } & Target, on?: Element): ActResult {
+  const c = parseChord(k.chord ?? k.key ?? '');
+  if (!c.key) return { ok: false, error: 'give a key, e.g. Enter or Ctrl+K' };
+  const el = on ?? (k.selector || k.name ? findTarget(k) : (document.activeElement ?? document.body));
+  if (!el) return missing(k);
+  if (el instanceof HTMLElement && el !== document.activeElement) el.focus?.();
+  const code = KEY_CODES[c.key] ?? (c.key.length === 1 ? (/[a-z]/i.test(c.key) ? `Key${c.key.toUpperCase()}` : /\d/.test(c.key) ? `Digit${c.key}` : c.key) : c.key);
+  const init = { key: c.key, code, ctrlKey: c.ctrl, shiftKey: c.shift, altKey: c.alt, metaKey: c.meta, bubbles: true, cancelable: true };
+  const prevented: string[] = [];
+  for (const type of ['keydown', ...(c.key.length === 1 && !c.ctrl && !c.meta ? ['keypress'] : []), 'keyup']) {
+    if (!el.dispatchEvent(new KeyboardEvent(type, init))) prevented.push(type);
+  }
+  return { ok: true, target: describe(el, false), detail: prevented.length ? `the page handled ${prevented.join(', ')}` : 'no handler stopped it' };
+}

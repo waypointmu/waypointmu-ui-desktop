@@ -43,6 +43,7 @@ import { undoRemove, useGplus } from '@common/gplus/store';
 import { useUi } from '@common/state/stores';
 import { WidgetMenu, widgetMenu, USUAL_TEXT, type Look } from '@common/widgets/WidgetMenu';
 import { DockSlot } from '@common/gplus/dockSlot';
+import { menuSide, menuStep, type MenuSide } from '@common/widgets/inputMenu';
 import '@common/widgets/widgets.css';
 
 
@@ -242,6 +243,39 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   const closeWmenu = useCallback(() => setWmenu(null), []);
   const [barDrag, setBarDrag] = useState<'text' | 'full' | null>(null);
   const [barMenu, setBarMenu] = useState(false);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const barMenuRef = useRef<HTMLDivElement | null>(null);
+  const gripRef = useRef<HTMLSpanElement | null>(null);
+  const [menuUp, setMenuUp] = useState<MenuSide>('up');
+  const closeBarMenu = (): void => {
+    setBarMenu(false);
+    // keyboard users land back on the icon they opened it from
+    if (gripRef.current && barMenuRef.current?.contains(document.activeElement)) gripRef.current.focus();
+  };
+  // size to its content: pick the side with room (up from the bottom-left icon, down from the floating strip) and focus the current mode
+  useLayoutEffect(() => {
+    const m = barMenuRef.current;
+    const bar = barRef.current;
+    if (!barMenu || !m || !bar) return;
+    const r = bar.getBoundingClientRect();
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    setMenuUp(vh > 0 ? menuSide(r, m.offsetHeight, vh, a.input === 'float' ? 'down' : 'up') : a.input === 'float' ? 'down' : 'up');
+    const items = [...m.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    (items.find((i) => i.getAttribute('aria-checked') === 'true' && !(i as HTMLButtonElement).disabled) ?? items.find((i) => !(i as HTMLButtonElement).disabled))?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barMenu]);
+  const menuKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+    if (e.key === 'Tab') {
+      closeBarMenu();
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const cur = items.indexOf(document.activeElement as HTMLButtonElement);
+    const k = menuStep(e.key, cur, items.map((i) => !i.disabled));
+    if (k >= 0) items[k]?.focus();
+  };
   useEffect(() => {
     if (!barMenu) return undefined;
     const away = (e: PointerEvent): void => {
@@ -249,7 +283,10 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
       if (!t.closest?.('.ws-input-menu, .ws-input-grip, .ws-input-title button')) setBarMenu(false);
     };
     const key = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setBarMenu(false);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeBarMenu();
+      }
     };
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('keydown', key, true);
@@ -540,6 +577,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
           <DockSlot.Provider value={slot}>{main}</DockSlot.Provider>
         </div>
         <div
+          ref={barRef}
           className={`ws-input${floatBox ? ' ws-input-float' : ''}`}
           style={floatBox ? { left: floatBox.x * size.w, top: floatBox.y * size.h, width: floatBox.w * size.w, height: floatBox.h * size.h } : { left: solved.input.x, width: solved.input.w }}
         >
@@ -550,7 +588,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
               </span>
               <span className="ws-name">Input</span>
               <span className="ws-tools">
-                <button type="button" aria-label="Input bar options" title="Input bar options" aria-haspopup="menu" aria-expanded={barMenu} onClick={() => setBarMenu((v) => !v)}>
+                <button type="button" aria-label="Input bar layout" title="Input bar layout" aria-haspopup="menu" aria-expanded={barMenu} onClick={() => setBarMenu((v) => !v)}>
                   {ICONS.more}
                 </button>
                 <button type="button" aria-label="Pin to the bottom" title="Pin to the bottom" disabled={a.locked} onClick={() => setMode('full')}>
@@ -563,13 +601,29 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
           <div ref={setSlot} className="ws-input-slot" />
           <SlotRow session={session} slot="input.below" toolbar />
           {!floatBox && !a.locked && !edit && inputH > 0 && (
-            <span className="ws-input-grip" role="button" aria-label="Input bar options" aria-haspopup="menu" aria-expanded={barMenu} title="Click: input bar options. Drag: beside the text, or full width" onPointerDown={startBar}>
+            <span
+              ref={gripRef}
+              className="ws-input-grip"
+              role="button"
+              tabIndex={0}
+              aria-label="Input bar layout"
+              aria-haspopup="menu"
+              aria-expanded={barMenu}
+              title="Click: input bar layout. Drag: beside the text, or full width"
+              onPointerDown={startBar}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setBarMenu(true);
+                }
+              }}
+            >
               <i />
             </span>
           )}
           {floatBox && !a.locked && <span className="ws-grip" aria-hidden="true" style={{ right: 0, bottom: 0 }} onPointerDown={moveFloat('size')} />}
           {barMenu && !edit && (
-            <div className="ws-menu ws-input-menu" role="menu" aria-label="Input bar">
+            <div ref={barMenuRef} className="ws-menu ws-input-menu" role="menu" aria-label="Input bar" data-side={menuUp} onKeyDown={menuKey}>
               {INPUT_MODES.map((m) => (
                 <button key={m.mode} type="button" role="menuitemradio" aria-checked={a.input === m.mode} title={m.hint} disabled={a.locked} onClick={() => setMode(m.mode)}>
                   <span className="ws-check" aria-hidden="true">

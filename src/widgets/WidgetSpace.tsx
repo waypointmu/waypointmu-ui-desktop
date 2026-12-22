@@ -2,6 +2,7 @@
 // (a package's window or a GMCP+ widget) in the same frame. Everything is absolutely placed from the
 // tree and keyed by what it is, so moving a widget or re-splitting never remounts it or the text.
 import { SlotRow } from '@common/slots/SlotRow';
+import { WindowItems } from '@common/surfaces/WindowItems';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointer, type ReactNode } from 'react';
 import { loadArrangement, useWidgets } from '@common/widgets/store';
 import {
@@ -611,7 +612,10 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
               >
                 {/* text size scales the whole content: a package's parts are sized in pixels */}
                 <div className="ws-content" style={look?.text ? { zoom: look.text / USUAL_TEXT } : undefined}>
-                  {w.content}
+                  {/* items scripts attach to the windows of this widget's package (wpmu.ui.target), inside the body only */}
+                  <WindowItems session={session} windowKey={`pkg:${w.id}`} ownerOnly>
+                    {w.content}
+                  </WindowItems>
                 </div>
               </div>
             );

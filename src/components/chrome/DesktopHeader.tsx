@@ -20,6 +20,7 @@ import { useChromePrefs } from './prefs';
 import { LayoutToolButton } from '@common/widgets/LayoutButton';
 import { AddWidgetButton } from '@common/widgets/AddWidgetButton';
 import { StatusPill } from './StatusPill';
+import { SlotRow } from '@common/slots/SlotRow';
 import './chrome.css';
 
 /**
@@ -36,6 +37,7 @@ export function DesktopHeader() {
   const view = useUi((s) => s.view);
   const editorOffered = useEditorOffered();
   const canEdit = useSessions(fgHasModule(OBJECT_EDITOR)) && editorOffered;
+  const fgWorld = useSessions((s) => (s.fg && s.sessions[s.fg] ? s.fg : ''));
   const always = useChromePrefs((s) => s.alwaysMenuBar);
   const menus = useMenus();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -223,6 +225,7 @@ export function DesktopHeader() {
           </button>
         )}
         <GlobalMuteButton header />
+        {fgWorld && <SlotRow session={fgWorld} slot="header.right" className="dh-slot" />}
         <button
           type="button"
           className="dh-icon"

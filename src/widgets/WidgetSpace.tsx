@@ -1,6 +1,7 @@
 // A world's widget container: the game text and the player's snap regions, with every docked widget
 // (a package's window or a GMCP+ widget) in the same frame. Everything is absolutely placed from the
 // tree and keyed by what it is, so moving a widget or re-splitting never remounts it or the text.
+import { SlotRow } from '@common/slots/SlotRow';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointer, type ReactNode } from 'react';
 import { loadArrangement, useWidgets } from '@common/widgets/store';
 import {
@@ -224,11 +225,13 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   const [inputH, setInputH] = useState(0);
   useLayoutEffect(() => {
     if (!slot) return undefined;
-    const measure = (): void => setInputH(slot.offsetHeight);
+    // the bar's whole box: the action bar rows (wpmu.ui.bar, slots input.above and input.below) count
+    const box = slot.parentElement ?? slot;
+    const measure = (): void => setInputH(box.offsetHeight);
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const o = new ResizeObserver(measure);
-    o.observe(slot);
+    o.observe(box);
     return () => o.disconnect();
   }, [slot]);
   const [wmenu, setWmenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -552,7 +555,9 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
               </span>
             </div>
           )}
+          <SlotRow session={session} slot="input.above" toolbar className={floatBox ? 'slot-float' : ''} />
           <div ref={setSlot} className="ws-input-slot" />
+          <SlotRow session={session} slot="input.below" toolbar />
           {!floatBox && !a.locked && !edit && inputH > 0 && (
             <span className="ws-input-grip" role="button" aria-label="Input bar options" aria-haspopup="menu" aria-expanded={barMenu} title="Click: input bar options. Drag: beside the text, or full width" onPointerDown={startBar}>
               <i />

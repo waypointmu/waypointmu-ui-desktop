@@ -26,6 +26,7 @@ import {
   renameRegion,
   reopen,
   heldOpen,
+  inputFull,
   keepDrawn,
   toggleFill,
   resizeSplit,
@@ -287,39 +288,77 @@ describe('the sides\' snap regions', () => {
     expect(regions(root).find((r) => r.id === 'left')!.tabs).toEqual(expect.arrayContaining([PKG, GP]));
     expect(edgeOn(setEdge(root, 'right', true), 'right')).toBe(true);
   });
-  it('empty regions on their own take no room after a drop: the left, the top', () => {
+  it('empty regions take no room after a drop: the left, the top, the right\'s other slots', () => {
     const a = keepDrawn(dropInto(defaultArrangement(), PKG, 'right-top'));
     const held = heldOpen(a, (r) => r.tabs.length > 0);
+    expect(held.size).toBe(0);
     const s = solve(a.root, box, (r) => r.tabs.length > 0 || held.has(r.id));
-    const drawn = s.leaves.map((p) => leafKey(p.leaf)).sort();
-    expect(drawn).toEqual([TEXT, 'right-bottom', 'right-middle', 'right-top'].sort());
+    expect(s.leaves.map((p) => leafKey(p.leaf)).sort()).toEqual([TEXT, 'right-top'].sort());
     expect(s.leaves.find((p) => leafKey(p.leaf) === TEXT)!.box.x).toBe(0);
   });
 });
 
-describe('a drop keeps the regions drawn during the drag', () => {
-  // the bug: a widget dropped on the small top-right region used to take the whole right side
+describe('a drop does not reserve the empty slots of the column', () => {
   const shownAfterDrop = (a: Arrangement) => {
     const held = heldOpen(a, (r) => r.tabs.length > 0);
     return (r: Region) => r.tabs.length > 0 || held.has(r.id);
   };
-  it('leaves the other right regions their third each, blank', () => {
+  it('a widget dropped on the top-right slot makes the right column that widget alone; the text takes the rest', () => {
     const a = keepDrawn(dropInto(classic(), PKG, 'right-top'));
     const s = solve(a.root, box, shownAfterDrop(a));
     const at = (id: string) => s.leaves.find((p) => leafKey(p.leaf) === id)!.box;
-    expect(at('right-top')).toEqual({ x: 700, y: 0, w: 300, h: 200 });
-    expect(at('right-middle')).toEqual({ x: 700, y: 200, w: 300, h: 200 });
-    expect(at('right-bottom')).toEqual({ x: 700, y: 400, w: 300, h: 200 });
+    expect(s.leaves.map((p) => leafKey(p.leaf))).toEqual([TEXT, 'right-top']);
+    expect(at('right-top')).toEqual({ x: 700, y: 0, w: 300, h: 600 });
     expect(at(TEXT).w).toBe(700);
   });
-  it('without keepDrawn only the occupied region shows', () => {
-    const a = dropInto(classic(), PKG, 'right-top');
+  it('an edge with no widget takes no width at all', () => {
+    const a = place(defaultArrangement(), [PKG]);
+    const where1 = regions(a.root).find((r) => r.tabs.includes(PKG))!.id;
     const s = solve(a.root, box, (r) => r.tabs.length > 0);
-    expect(s.leaves.map((p) => leafKey(p.leaf))).toEqual([TEXT, 'right-top']);
+    const text = s.leaves.find((p) => leafKey(p.leaf) === TEXT)!.box;
+    const used = s.leaves.filter((p) => p.leaf.kind === 'region').map((p) => leafKey(p.leaf));
+    expect(used).toEqual([where1]);
+    expect(text.w + s.leaves.find((p) => leafKey(p.leaf) === where1)!.box.w).toBe(1000);
   });
-  it('keeps the kept list through a save and a reload', () => {
+  it('while dragging every slot is still a target (all shown)', () => {
+    const a = dropInto(classic(), PKG, 'right-top');
+    const s = solve(a.root, box, () => true);
+    expect(s.leaves.map((p) => leafKey(p.leaf))).toEqual([TEXT, 'right-top', 'right-middle', 'right-bottom']);
+  });
+  it('still keeps the kept list through a save and a reload', () => {
     const a = keepDrawn(dropInto(classic(), PKG, 'right-top'));
     expect(parse(JSON.stringify(a)).kept).toEqual(a.kept);
+  });
+});
+
+describe('the input bar spans', () => {
+  const shown = (r: { tabs: string[] }) => r.tabs.length > 0;
+  it('is automatic by default, and old saved values load unchanged', () => {
+    expect(defaultArrangement().input).toBe('auto');
+    expect(parse(JSON.stringify({ ...classic(), input: 'text' })).input).toBe('text');
+    expect(parse(JSON.stringify({ ...classic(), input: 'full' })).input).toBe('full');
+    expect(parse(JSON.stringify({ ...classic(), input: 'auto' })).input).toBe('auto');
+    expect(parse(JSON.stringify({ ...classic(), input: undefined })).input).toBe('text');
+  });
+  it('auto: full width when nothing is in a bottom side slot (a widget only at the right top)', () => {
+    const a = dropInto(classic(), PKG, 'right-top');
+    expect(inputFull({ input: 'auto', root: a.root }, shown)).toBe(true);
+    const s = solve(a.root, box, shown, undefined, { h: 100, full: true });
+    expect(s.input).toEqual({ x: 0, y: 500, w: 1000, h: 100 });
+    expect(Math.max(...s.leaves.map((p) => p.box.y + p.box.h))).toBe(500);
+  });
+  it('auto: narrows to avoid a widget in the right bottom slot', () => {
+    const a = dropInto(classic(), PKG, 'right-bottom');
+    expect(inputFull({ input: 'auto', root: a.root }, shown)).toBe(false);
+    const s = solve(a.root, box, shown, undefined, { h: 100, full: false });
+    expect(s.input).toEqual({ x: 0, y: 500, w: 700, h: 100 });
+  });
+  it('the left (one slot) and the middle are not bottom slots; the player\'s choice wins over auto', () => {
+    expect(inputFull({ input: 'auto', root: dropInto(defaultArrangement(), PKG, 'left').root }, shown)).toBe(true);
+    expect(inputFull({ input: 'auto', root: dropInto(classic(), PKG, 'right-middle').root }, shown)).toBe(true);
+    const low = dropInto(classic(), PKG, 'right-bottom');
+    expect(inputFull({ input: 'full', root: low.root }, shown)).toBe(true);
+    expect(inputFull({ input: 'text', root: dropInto(classic(), PKG, 'right-top').root }, shown)).toBe(false);
   });
 });
 

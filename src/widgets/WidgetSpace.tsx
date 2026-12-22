@@ -11,6 +11,7 @@ import {
   dropBeside,
   dropInto,
   heldOpen,
+  inputFull,
   keepDrawn,
   toggleFill,
   floatAt,
@@ -215,8 +216,6 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   const offered = useOfferedWidgets(session);
   const stored = useWidgets((s) => s.by[session]);
   const edit = useWidgets((s) => (s.edit?.session === session ? s.edit : null));
-  const menu = useWidgets((s) => s.menu);
-  const setMenu = useWidgets((s) => s.setMenu);
   const [drag, setDrag] = useState<Drag | null>(null);
   // the input bar is moved (not made again) into this slot, and takes the height it asks for
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
@@ -314,7 +313,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
       const w = activeOf(r, tabsOf(r));
       return w && a.collapsed.includes(w.id) ? HEAD + 2 : undefined;
     },
-    { h: inputH, full: a.input === 'full' },
+    { h: inputH, full: inputFull({ input: a.input, root }, (r) => tabsOf(r).length > 0) },
     a.fill,
   );
   const text = solved.leaves.find((p) => p.leaf.kind === 'text')?.box ?? whole;
@@ -472,7 +471,6 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   });
 
   const target = drag ? dropAt(solved.leaves, a.mode, drag.x, drag.y) : null;
-  const closedHere = offered.filter((w) => a.closed.includes(w.id)).length;
 
   return (
     <WidgetsOwned.Provider value>
@@ -532,11 +530,6 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
               <span key={`g:${f.w.id}`} className="ws-grip" style={{ left: f.box.x + f.box.w - 14, top: f.box.y + f.box.h - 14, zIndex: 12 + n * 2 }} aria-hidden="true" onPointerDown={startSize(f.w)} />
             ),
           )}
-        {closedHere > 0 && !menu && !edit && (
-          <button type="button" className="ws-closed" onClick={() => setMenu(true)}>
-            {closedHere === 1 ? '1 closed widget' : `${closedHere} closed widgets`}
-          </button>
-        )}
         {drag && (
           <div className="ws-drop-layer" aria-hidden="true">
             {solved.leaves.map((p) =>

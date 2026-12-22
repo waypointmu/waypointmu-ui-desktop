@@ -376,6 +376,11 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
   position: relative;
   flex: none;
 }
+/* a menu sits flush under its button (the 8px of the inspector's popover is a gap in a menu) */
+.dh-menuwrap > .dh-pop,
+.dh-menuwrap > .dh-dd {
+  top: 100%;
+}
 .dh-pop {
   left: 0;
   min-width: 250px;

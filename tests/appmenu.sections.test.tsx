@@ -82,3 +82,11 @@ describe('contributed brand-menu sections', () => {
     expect(run).toHaveBeenCalledWith('waypointmu/favlayouts', 'recent', 'save');
   });
 });
+
+describe('the brand menu sits flush under its button', () => {
+  it('has no gap between the WaypointMU button and either popover', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/components/chrome/chrome.css', 'utf8');
+    expect(css).toMatch(/\.dh-menuwrap > \.dh-pop,\s*\.dh-menuwrap > \.dh-dd\s*\{\s*top: 100%;\s*\}/);
+  });
+});

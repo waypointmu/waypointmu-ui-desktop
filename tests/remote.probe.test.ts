@@ -114,7 +114,7 @@ describe('the shell view and console', () => {
 
 describe('acting on the shell', () => {
   it('clicks by selector or by accessible name, and says why it could not', async () => {
-    const { actClick, actType, actKey, findTarget } = await import('../src/remote/probe');
+    const { actClick, findTarget } = await import('../src/remote/probe');
     page('<button id="a" aria-label="Widgets">W</button><button id="b" disabled>Off</button><div style="display:none"><button id="c">Hidden</button></div>');
     let n = 0;
     document.getElementById('a')!.addEventListener('click', () => n++);

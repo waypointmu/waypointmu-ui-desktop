@@ -98,6 +98,7 @@ export const MENUS: readonly Menu[] = [
       { label: 'Find...', key: 'F', shortcut: 'Ctrl+Shift+F', action: 'search' },
       { label: 'Object Editor', key: 'O', shortcut: 'Ctrl+E', action: 'editor', needsSession: true },
       { label: 'Script Log...', key: 'S', action: 'scriptlog' },
+      { label: 'Relay History...', key: 'H', action: 'relay-history' },
       'sep',
       { label: 'Next Panel', key: 'N', action: 'winnav-next' },
       { label: 'Previous Panel', key: 'v', action: 'winnav-prev' },

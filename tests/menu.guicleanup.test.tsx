@@ -24,6 +24,11 @@ describe('GUI menus', () => {
       expect(actions(result.current)).not.toContain(a);
   });
 
+  it('lists View > Relay History..., which opens the history window', () => {
+    const { result } = renderHook(() => useMenus());
+    expect(actions(result.current)).toContain('relay-history');
+  });
+
   it('lists Script Log only while script errors are collected, following the preference live', () => {
     set('output');
     const menus = renderHook(() => useMenus());

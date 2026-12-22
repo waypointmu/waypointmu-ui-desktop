@@ -11,7 +11,9 @@ import {
   dropBeside,
   dropInto,
   heldOpen,
-  inputFull,
+  clampInputFloat,
+  defaultInputBox,
+  INPUT_MODES,
   keepDrawn,
   toggleFill,
   floatAt,
@@ -231,7 +233,24 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   }, [slot]);
   const [wmenu, setWmenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const closeWmenu = useCallback(() => setWmenu(null), []);
-  const [barDrag, setBarDrag] = useState<Arrangement['input'] | null>(null);
+  const [barDrag, setBarDrag] = useState<'text' | 'full' | null>(null);
+  const [barMenu, setBarMenu] = useState(false);
+  useEffect(() => {
+    if (!barMenu) return undefined;
+    const away = (e: PointerEvent): void => {
+      const t = e.target as Element;
+      if (!t.closest?.('.ws-input-menu, .ws-input-grip, .ws-input-title button')) setBarMenu(false);
+    };
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setBarMenu(false);
+    };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', key, true);
+    };
+  }, [barMenu]);
 
   // read the world's arrangement, and again when its layout profile may have changed under us
   const layout = useModel((s) => s.layouts[session]);
@@ -313,14 +332,14 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
       const w = activeOf(r, tabsOf(r));
       return w && a.collapsed.includes(w.id) ? HEAD + 2 : undefined;
     },
-    { h: inputH, full: inputFull({ input: a.input, root }, (r) => tabsOf(r).length > 0) },
+    { h: a.input === 'float' ? 0 : inputH, full: a.input !== 'text' },
     a.fill,
   );
   const text = solved.leaves.find((p) => p.leaf.kind === 'text')?.box ?? whole;
   const floats = Object.entries(a.floats)
     // kept above the input bar, whatever was saved
     .map(([id, f]) => {
-      const room = Math.max(HEAD, size.h - inputH);
+      const room = Math.max(HEAD, size.h - (a.input === 'float' ? 0 : inputH));
       const h = Math.min(f.h * size.h, room);
       return { w: byId.get(id), box: { x: f.x * size.w, y: Math.min(f.y * size.h, room - h), w: f.w * size.w, h } };
     })
@@ -412,9 +431,13 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
     e.preventDefault();
     e.stopPropagation();
     const r = el.getBoundingClientRect();
-    let to: Arrangement['input'] | null = null;
+    const from = { x: e.clientX, y: e.clientY };
+    let moved = false;
+    let to: 'text' | 'full' | null = null;
     track(
       (m) => {
+        moved ||= Math.abs(m.clientX - from.x) + Math.abs(m.clientY - from.y) > 5;
+        if (!moved) return;
         // over the game text's column: with the text; out under the widgets: full width
         const t = solvedRef.current.leaves.find((p) => p.leaf.kind === 'text')?.box;
         const x = m.clientX - r.left;
@@ -423,9 +446,40 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
       },
       (u) => {
         setBarDrag(null);
+        if (u && !moved) {
+          setBarMenu((v) => !v);
+          return;
+        }
         const chosen = to;
         if (u && chosen && chosen !== aRef.current.input) change((x) => ({ ...x, input: chosen }));
       },
+    );
+  };
+
+  // the floating input bar: its box as fractions of the space, always inside the window
+  const floatBox = a.input === 'float' ? clampInputFloat(a.inputBox ?? defaultInputBox(size), size) : null;
+  const setMode = (input: Arrangement['input']): void => {
+    setBarMenu(false);
+    change((x) => ({ ...x, input, ...(input === 'float' ? { inputBox: clampInputFloat(x.inputBox ?? defaultInputBox(size), size) } : {}) }));
+  };
+  const moveFloat = (kind: 'move' | 'size') => (e: ReactPointer): void => {
+    if (e.button !== 0 || !floatBox || (a.locked && kind === 'size') || (e.target as Element).closest('button:not(.ws-input-drag)')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const f = floatBox;
+    const from = { x: e.clientX, y: e.clientY };
+    const at = (m: PointerEvent): Arrangement['inputBox'] => {
+      const dx = (m.clientX - from.x) / Math.max(1, size.w);
+      const dy = (m.clientY - from.y) / Math.max(1, size.h);
+      return clampInputFloat(kind === 'move' ? { ...f, x: f.x + dx, y: f.y + dy } : { ...f, w: f.w + dx, h: f.h + dy }, size);
+    };
+    let last = f;
+    track(
+      (m) => {
+        last = at(m)!;
+        change((x) => ({ ...x, inputBox: last }), false);
+      },
+      (u) => change((x) => ({ ...x, inputBox: u ? last : f })),
     );
   };
 
@@ -478,12 +532,44 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
         <div className="ws-text" key={TEXT} style={{ left: text.x, top: text.y, width: text.w, height: text.h }}>
           <DockSlot.Provider value={slot}>{main}</DockSlot.Provider>
         </div>
-        <div className="ws-input" style={{ left: solved.input.x, width: solved.input.w }}>
+        <div
+          className={`ws-input${floatBox ? ' ws-input-float' : ''}`}
+          style={floatBox ? { left: floatBox.x * size.w, top: floatBox.y * size.h, width: floatBox.w * size.w, height: floatBox.h * size.h } : { left: solved.input.x, width: solved.input.w }}
+        >
+          {floatBox && (
+            <div className="ws-title ws-input-title" style={{ height: HEAD }} onPointerDown={a.locked ? undefined : moveFloat('move')}>
+              <span className="ws-input-drag ws-input-grip-i" aria-hidden="true">
+                <i />
+              </span>
+              <span className="ws-name">Input</span>
+              <span className="ws-tools">
+                <button type="button" aria-label="Input bar options" title="Input bar options" aria-haspopup="menu" aria-expanded={barMenu} onClick={() => setBarMenu((v) => !v)}>
+                  {ICONS.more}
+                </button>
+                <button type="button" aria-label="Pin to the bottom" title="Pin to the bottom" disabled={a.locked} onClick={() => setMode('full')}>
+                  {ICONS.collapse}
+                </button>
+              </span>
+            </div>
+          )}
           <div ref={setSlot} className="ws-input-slot" />
-          {!a.locked && !edit && inputH > 0 && (
-            <span className="ws-input-grip" role="button" aria-label="Move the input bar" title="Drag: with the game text, or full width" onPointerDown={startBar}>
+          {!floatBox && !a.locked && !edit && inputH > 0 && (
+            <span className="ws-input-grip" role="button" aria-label="Input bar options" aria-haspopup="menu" aria-expanded={barMenu} title="Click: input bar options. Drag: beside the text, or full width" onPointerDown={startBar}>
               <i />
             </span>
+          )}
+          {floatBox && !a.locked && <span className="ws-grip" aria-hidden="true" style={{ right: 0, bottom: 0 }} onPointerDown={moveFloat('size')} />}
+          {barMenu && !edit && (
+            <div className="ws-menu ws-input-menu" role="menu" aria-label="Input bar">
+              {INPUT_MODES.map((m) => (
+                <button key={m.mode} type="button" role="menuitemradio" aria-checked={a.input === m.mode} title={m.hint} disabled={a.locked} onClick={() => setMode(m.mode)}>
+                  <span className="ws-check" aria-hidden="true">
+                    {a.input === m.mode ? '●' : ''}
+                  </span>
+                  {m.label}
+                </button>
+              ))}
+            </div>
           )}
         </div>
         {barDrag && (

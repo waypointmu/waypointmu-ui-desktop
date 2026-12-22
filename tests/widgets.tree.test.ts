@@ -26,7 +26,10 @@ import {
   renameRegion,
   reopen,
   heldOpen,
-  inputFull,
+  INPUT_MODES,
+  INPUT_FLOAT_MIN,
+  clampInputFloat,
+  defaultInputBox,
   keepDrawn,
   toggleFill,
   resizeSplit,
@@ -331,34 +334,52 @@ describe('a drop does not reserve the empty slots of the column', () => {
   });
 });
 
-describe('the input bar spans', () => {
+describe('the input bar modes', () => {
   const shown = (r: { tabs: string[] }) => r.tabs.length > 0;
-  it('is automatic by default, and old saved values load unchanged', () => {
-    expect(defaultArrangement().input).toBe('auto');
-    expect(parse(JSON.stringify({ ...classic(), input: 'text' })).input).toBe('text');
-    expect(parse(JSON.stringify({ ...classic(), input: 'full' })).input).toBe('full');
-    expect(parse(JSON.stringify({ ...classic(), input: 'auto' })).input).toBe('auto');
-    expect(parse(JSON.stringify({ ...classic(), input: undefined })).input).toBe('text');
+  const win = { w: 1000, h: 600 };
+  it('is pinned to the bottom by default; old saved values load unchanged; auto and missing mean pinned', () => {
+    expect(defaultArrangement().input).toBe('full');
+    expect(INPUT_MODES.map((m) => m.mode)).toEqual(['full', 'text', 'float']);
+    for (const [v, want] of [['text', 'text'], ['full', 'full'], ['float', 'float'], ['auto', 'full'], [undefined, 'full'], ['junk', 'full']] as const) {
+      expect(parse(JSON.stringify({ ...classic(), input: v })).input).toBe(want);
+    }
   });
-  it('auto: full width when nothing is in a bottom side slot (a widget only at the right top)', () => {
-    const a = dropInto(classic(), PKG, 'right-top');
-    expect(inputFull({ input: 'auto', root: a.root }, shown)).toBe(true);
-    const s = solve(a.root, box, shown, undefined, { h: 100, full: true });
-    expect(s.input).toEqual({ x: 0, y: 500, w: 1000, h: 100 });
-    expect(Math.max(...s.leaves.map((p) => p.box.y + p.box.h))).toBe(500);
-  });
-  it('auto: narrows to avoid a widget in the right bottom slot', () => {
+  it('pinned: side columns end above the bar even with a widget in the right bottom slot', () => {
     const a = dropInto(classic(), PKG, 'right-bottom');
-    expect(inputFull({ input: 'auto', root: a.root }, shown)).toBe(false);
+    const s = solve(a.root, box, shown, undefined, { h: 100, full: a.input !== 'text' });
+    expect(s.input).toEqual({ x: 0, y: 500, w: 1000, h: 100 });
+    const rb = s.leaves.find((p) => leafKey(p.leaf) === 'right-bottom')!.box;
+    expect(rb.y + rb.h).toBe(500);
+  });
+  it('beside the text: side columns run full height next to the bar', () => {
+    const a = { ...dropInto(classic(), PKG, 'right-top'), input: 'text' as const };
     const s = solve(a.root, box, shown, undefined, { h: 100, full: false });
     expect(s.input).toEqual({ x: 0, y: 500, w: 700, h: 100 });
+    expect(s.leaves.find((p) => leafKey(p.leaf) === 'right-top')!.box.h).toBe(600);
   });
-  it('the left (one slot) and the middle are not bottom slots; the player\'s choice wins over auto', () => {
-    expect(inputFull({ input: 'auto', root: dropInto(defaultArrangement(), PKG, 'left').root }, shown)).toBe(true);
-    expect(inputFull({ input: 'auto', root: dropInto(classic(), PKG, 'right-middle').root }, shown)).toBe(true);
-    const low = dropInto(classic(), PKG, 'right-bottom');
-    expect(inputFull({ input: 'full', root: low.root }, shown)).toBe(true);
-    expect(inputFull({ input: 'text', root: dropInto(classic(), PKG, 'right-top').root }, shown)).toBe(false);
+  it('floating: nothing is reserved at the bottom', () => {
+    const s = solve(classicRoot(), box, shown, undefined, { h: 0, full: true });
+    expect(s.leaves.find((p) => leafKey(p.leaf) === TEXT)!.box.h).toBe(600);
+  });
+  it('the floating box round-trips and old layouts have none', () => {
+    const f = { ...classic(), input: 'float' as const, inputBox: { x: 0.2, y: 0.5, w: 0.5, h: 0.2 } };
+    expect(parse(JSON.stringify(f)).inputBox).toEqual(f.inputBox);
+    expect(parse(JSON.stringify(f)).input).toBe('float');
+    expect(parse(JSON.stringify(classic())).inputBox).toBeUndefined();
+    expect(parse(JSON.stringify({ ...classic(), inputBox: { x: 'a' } })).inputBox).toBeUndefined();
+  });
+  it('clamps the floating box inside the window, never smaller than the minimum, never off screen', () => {
+    for (const b of [{ x: -5, y: -5, w: 0.5, h: 0.2 }, { x: 4, y: 9, w: 0.5, h: 0.2 }, { x: 0.9, y: 0.95, w: 0.5, h: 0.3 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0.1, y: 0.1, w: 7, h: 7 }, { x: NaN, y: NaN, w: NaN, h: NaN }]) {
+      const c = clampInputFloat(b, win);
+      expect(c.x).toBeGreaterThanOrEqual(0);
+      expect(c.y).toBeGreaterThanOrEqual(0);
+      expect(c.x + c.w).toBeLessThanOrEqual(1 + 1e-9);
+      expect(c.y + c.h).toBeLessThanOrEqual(1 + 1e-9);
+      expect(c.w * win.w).toBeGreaterThanOrEqual(INPUT_FLOAT_MIN.w - 1e-9);
+      expect(c.h * win.h).toBeGreaterThanOrEqual(INPUT_FLOAT_MIN.h - 1e-9);
+    }
+    const d = defaultInputBox(win);
+    expect(clampInputFloat(d, win)).toEqual(d);
   });
 });
 

@@ -5,7 +5,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useWidgets } from '@common/widgets/store';
 import { useUi } from '@common/state/stores';
 import { WidgetSpace } from '../src/widgets/WidgetSpace';
-import { actDrag, domQuery, resolveWhere } from '../src/remote/probe';
+import { actDrag, domQuery } from '../src/remote/probe';
 import { dropZones } from '../src/remote/zones';
 
 const S = 'dock';

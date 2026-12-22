@@ -104,7 +104,7 @@ export function RemoteControl() {
   return (
     <div className={`rc-marker${st.error ? ' rc-failed' : st.act ? ' rc-act' : ''}`} role="status">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {st.error ? 'Remote control could not start' : `Remote control ON: ${st.act ? 'inspect and act' : 'inspect'}`}
+        {st.error ? 'Remote control could not start' : `Remote control ON: ${st.act ? 'FULL CONTROL (inspect and act)' : 'inspect'}`}
         {!st.error && last && <span className="rc-last"> {`${last.name} ${new Date(last.t).toLocaleTimeString()}`}</span>}
       </button>
       {open && (

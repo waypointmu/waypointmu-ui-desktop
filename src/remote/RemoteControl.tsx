@@ -3,6 +3,9 @@
 // screenshot must not carry: password fields, and the texts the app says hold a secret.
 import { useEffect, useState } from 'react';
 import './remote.css';
+import { a11yTree, domHtml, domQuery, installConsoleCapture, rectOf, shellLogs, shellState } from './probe';
+
+installConsoleCapture(); // from the first import: an error before remote control is on is still there to read
 
 interface Call {
   t: number;
@@ -59,6 +62,31 @@ function mask(hide: number[]) {
   hidden.forEach((el) => el.classList.add('rc-hidden'));
 }
 
+type ProbeArgs = { selector?: string; limit?: number; visibleOnly?: boolean; depth?: number; since?: number; level?: string };
+
+/** The answer to a probe op: the result, or {error} (a bad selector must not leave the call hanging). */
+export function probe(op: string, a: ProbeArgs): unknown {
+  try {
+    switch (op) {
+      case 'dom.query':
+        return domQuery(a.selector ?? '*', a.limit, a.visibleOnly);
+      case 'dom.tree':
+        return a11yTree(a.selector || 'body', a.depth);
+      case 'dom.html':
+        return domHtml(a.selector ?? 'body');
+      case 'rect':
+        return rectOf(a.selector ?? 'body');
+      case 'shell':
+        return shellState();
+      case 'console':
+        return shellLogs(a.since, a.limit, a.level);
+    }
+    return { error: `unknown probe ${op}` };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 export function RemoteControl() {
   const [st, setSt] = useState<State | null>(null);
   const [open, setOpen] = useState(false);
@@ -73,9 +101,13 @@ export function RemoteControl() {
       .catch(() => undefined);
     const offState = w.runtime.EventsOn('remote:state', (s) => setSt(s as State));
     const offReq = w.runtime.EventsOn('remote:req', (data) => {
-      const q = data as { id: number; op: string; args?: { hide?: number[] } };
+      const q = data as { id: number; op: string; args?: { hide?: number[]; selector?: string; limit?: number; visibleOnly?: boolean; depth?: number; since?: number; level?: string } };
       if (q.op === 'unmask') {
         unmask();
+        return;
+      }
+      if (q.op.startsWith('dom.') || q.op === 'shell' || q.op === 'console' || q.op === 'rect') {
+        void app.RemoteReply?.(q.id, JSON.stringify(probe(q.op, q.args ?? {})));
         return;
       }
       if (q.op === 'texts') void app.RemoteReply?.(q.id, JSON.stringify(texts()));

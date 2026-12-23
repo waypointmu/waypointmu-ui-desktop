@@ -296,11 +296,12 @@ describe('when the system reports a screen reader', () => {
 describe('activity in other worlds and the toolbar', () => {
   it('the toolbar is there in the mode and not outside it; Switch world opens Quick Access, which lists every toolbar command', async () => {
     await boot(false);
-    expect(screen.queryByRole('toolbar', { name: 'Tools' })).toBeNull();
+    // the shared header toolbar is on in every mode now; the accessibility commands are only in the mode
+    expect(screen.queryByRole('button', { name: 'Review output' })).toBeNull();
     cleanup();
     engine.dispose();
     await boot(true);
-    expect(screen.getByRole('toolbar', { name: 'Tools' })).toBeInTheDocument();
+    expect(screen.getAllByRole('toolbar', { name: 'Tools' }).length).toBeGreaterThan(0);
     // Switch world is worlds only; Quick Access has every command that exists in the mode
     await userEvent.click(screen.getByRole('button', { name: /^Switch world/ }));
     const sw = await screen.findByRole('dialog', { name: 'Switch world' });

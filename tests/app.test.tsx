@@ -6,7 +6,6 @@ import { MockEngine } from '@common/api/mock';
 import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
 import { clearHistories } from '@common/state/history';
 import { stubLayout } from './helpers';
-import { dark } from './themes-fixture';
 const rgbOf = (hex: string): string =>
   `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
 
@@ -37,7 +36,7 @@ describe('App smoke (mock mode)', () => {
     await waitFor(() => expect(document.querySelectorAll('.row').length).toBeGreaterThan(0));
     // the grand atrium room is rendered with ANSI 14 bold ("cyan")
     const el = (await screen.findAllByText('The Grand Atrium'))[0];
-    expect(el.style.color).toBe(rgbOf(dark.ansi[14])); // from the theme, never hard-coded
+    expect(el.style.color).toBe(rgbOf('#00ffff')); // standard palette: a theme does not recolour game output
     expect(el.className).toContain('b');
     expect(screen.getByRole('tablist', { name: 'Sessions' })).toBeInTheDocument();
     expect(screen.getByRole('contentinfo', { name: 'Status' })).toBeInTheDocument();

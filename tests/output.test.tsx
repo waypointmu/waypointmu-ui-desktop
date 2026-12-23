@@ -5,9 +5,6 @@ import { getBuffer, resetStores, useSessions, useSettings } from '@common/state/
 import { DEFAULT_SETTINGS } from '@common/api/types';
 import type { Line } from '@common/api/types';
 import { mkLine, stubLayout } from './helpers';
-import { dark } from './themes-fixture';
-const rgbOf = (hex: string): string =>
-  `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
 
 let restore: () => void;
 beforeEach(() => {
@@ -53,7 +50,7 @@ describe('OutputPane virtualisation', () => {
     expect(byText('red').style.color).toBe('rgb(255, 0, 0)');
     expect(byText('true').style.color).toBe('rgb(18, 52, 86)');
     expect(byText('true').style.backgroundColor).toBe('rgb(171, 205, 239)');
-    expect(byText('ansi').style.color).toBe(rgbOf(dark.ansi[1])); // from the theme, never hard-coded
+    expect(byText('ansi').style.color).toBe('rgb(205, 0, 0)'); // the standard palette: a theme does not recolour game output
   });
 
   it('shows a timestamp gutter only when enabled, excluded from selection', () => {

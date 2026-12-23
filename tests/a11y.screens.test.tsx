@@ -146,7 +146,7 @@ describe.each([false, true])('axe on the play screen parts, mode %s', (on) => {
   it('the app menu, opened by its button', async () => {
     await boot(on);
     await userEvent.click(screen.getByRole('button', { name: on ? 'Menu' : 'Main menu' }));
-    await screen.findByRole('menu');
+    await screen.findByRole(on ? 'menu' : 'dialog', on ? {} : { name: 'WaypointMU' }); // the launcher is a dialog
     await check(on);
   });
 });

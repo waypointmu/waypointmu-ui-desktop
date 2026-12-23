@@ -7,8 +7,7 @@ import type { MenuSection, MenuSectionItem } from '@common/api/types';
 import { useMenuSections } from '@common/components/menu/menuSections';
 import { Items, useMenus } from '../menu/MenuBar';
 import type { MenuItem } from '../menu/MenuBar';
-import { useChromePrefs } from './prefs';
-import { useFilesFlag } from '../../files/filesFlag';
+import { useMenuStylePref } from '@common/components/chrome/chromeStyle';
 
 /** Focus the first (or n-th) enabled button of a container. */
 function buttons(root: HTMLElement | null, sel: string): HTMLButtonElement[] {
@@ -59,92 +58,19 @@ export function ContributedSections({ close }: { close(): void }) {
   );
 }
 
-/** macOS: the compact popover behind the WaypointMU pill. The native application menu stays as it is. */
-export function MacPopover({ close }: { close(): void }) {
-  const controller = useControllerRef();
-  const engine = useUi((s) => s.engine);
-  const [dev, setDev] = useState(false);
-  const filesOn = useFilesFlag((s) => s.enabled);
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!engine) return undefined;
-    void engine
-      .developerMode()
-      .then((d) => setDev(d.on))
-      .catch(() => undefined);
-    return engine.on('gplus.developer', (d) => setDev(d.on));
-  }, [engine]);
-  useEffect(() => buttons(root.current, '')[0]?.focus(), []);
-
-  const act = (a: string): void => {
-    close();
-    if (controller) handleMenuAction(a, controller);
-  };
-  const toggleDev = (): void => {
-    const world = useSessions.getState().fg ?? '';
-    void engine?.setDeveloperMode(world, !dev).catch((e: unknown) => useUi.getState().toast('error', String(e)));
-    close();
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    const b = buttons(root.current, '');
-    const i = b.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length]?.focus();
-    }
-  };
-  return (
-    <div ref={root} className="dh-pop" role="menu" tabIndex={-1} aria-label="WaypointMU" onKeyDown={onKey}>
-      <ContributedSections close={close} />
-      <div role="group" aria-label="Scripts & Packages" className="dh-pop-sec">
-        <div className="dh-pop-h">Scripts &amp; Packages</div>
-        <button type="button" role="menuitem" onClick={() => act('packages')}>
-          <span className="dh-check" aria-hidden="true" />
-          Package Manager…
-        </button>
-        <button type="button" role="menuitem" onClick={() => act('widget-manager')}>
-          <span className="dh-check" aria-hidden="true" />
-          Widget Manager…
-        </button>
-        {filesOn && (
-          <button type="button" role="menuitem" onClick={() => act('files')}>
-            <span className="dh-check" aria-hidden="true" />
-            File Manager…
-          </button>
-        )}
-        <hr />
-      </div>
-      <button type="button" role="menuitemcheckbox" aria-checked={dev} onClick={toggleDev}>
-        <span className="dh-check" aria-hidden="true">{dev ? '✓' : ''}</span>
-        Developer Mode
-      </button>
-      <hr />
-      <button type="button" role="menuitem" onClick={() => act('settings')}>
-        <span className="dh-check" aria-hidden="true" />
-        Settings…<span className="dh-key">⌘,</span>
-      </button>
-      <button type="button" role="menuitem" onClick={() => act('about')}>
-        <span className="dh-check" aria-hidden="true" />
-        About WaypointMU
-      </button>
-    </div>
-  );
-}
-
 /**
  * Windows and Linux: the existing menu structure (MenuBar's model: File, Edit, View, Tools, the world
  * menus, Window, Help) as a dropdown: the menu names in a column, the open one's items beside it.
  * Arrow keys, Enter, Escape and the access keys (the underlined letter) work; "Always show the menu
  * bar" is the last entry.
  */
-export function MenuDropdown({ close }: { close(): void }) {
+export function MenuDropdown({ close, initialOpen = null }: { close(): void; initialOpen?: number | null }) {
   const controller = useControllerRef();
   const menus = useMenus();
   const hasSession = useSessions((s) => s.order.length > 0);
   const diagAvailable = useUi((s) => s.diagAvailable);
-  const always = useChromePrefs((s) => s.alwaysMenuBar);
-  const [open, setOpen] = useState<number | null>(null);
+  const stylePref = useMenuStylePref((s) => s.pref);
+  const [open, setOpen] = useState<number | null>(initialOpen);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => buttons(root.current, '.dh-menus')[0]?.focus(), []);
   useEffect(() => {
@@ -189,7 +115,7 @@ export function MenuDropdown({ close }: { close(): void }) {
     }
   };
   return (
-    <div ref={root} className="dh-dd menubar" role="menu" tabIndex={-1} aria-label="Application menu" onKeyDown={onKey}>
+    <div ref={root} className="dh-dd menubar wp-noscrollbar" role="menu" tabIndex={-1} aria-label="Application menu" onKeyDown={onKey}>
       <div className="dh-menus">
         {menus.map((m, mi) => (
           <button
@@ -210,17 +136,26 @@ export function MenuDropdown({ close }: { close(): void }) {
         ))}
         <ContributedSections close={close} />
         <hr />
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={always}
-          onClick={() => {
-            useChromePrefs.getState().setAlwaysMenuBar(!always);
-            close();
-          }}
-        >
-          <span className="mb-text">{always ? '✓ ' : ''}Always show the menu bar</span>
-        </button>
+        <div role="group" aria-label="Menu style" className="dh-pop-sec">
+          <div className="dh-pop-h">Menu style</div>
+          {(['auto', 'menubar', 'hamburger'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="menuitemradio"
+              aria-checked={stylePref === p}
+              onClick={() => {
+                useMenuStylePref.getState().setPref(p);
+                close();
+              }}
+            >
+              <span className="mb-text">
+                {stylePref === p ? '✓ ' : ''}
+                {p === 'auto' ? 'Auto' : p === 'menubar' ? 'Menu bar' : 'Hamburger'}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
       {open !== null && (
         <div className="mb-drop dh-dd-drop" role="menu" aria-label={menus[open].label}>

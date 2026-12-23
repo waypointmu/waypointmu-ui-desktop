@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MacPopover, MenuDropdown } from '../src/components/chrome/AppMenu';
+import { MenuDropdown } from '../src/components/chrome/AppMenu';
+import { Launcher } from '@common/components/chrome/Launcher';
 import { sectionQuickItems } from '../src/components/chrome/quickItems';
 import { MockEngine } from '@common/api/mock';
 import type { MenuSection } from '@common/api/types';
@@ -29,28 +30,25 @@ function setup(sections: MenuSection[]): MockEngine {
   return engine;
 }
 
-describe('contributed brand-menu sections', () => {
-  it('draws the entries with a checkmark and the footer under a separator, and there is no other Layout block', async () => {
+describe('contributed launcher sections', () => {
+  it('draws the entries and the footer in the launcher, and runs one through the engine', async () => {
     const engine = setup([recent]);
     const close = vi.fn();
-    render(<MacPopover close={close} />);
+    render(<Launcher onClose={close} />);
     const g = await screen.findByRole('group', { name: 'Recent' });
-    expect(within(g).getByRole('menuitemradio', { name: /Night/ })).toHaveAttribute('aria-checked', 'true');
-    expect(within(g).getByRole('menuitemradio', { name: /Combat/ })).toHaveAttribute('aria-checked', 'false');
-    expect(within(g).getByRole('menuitem', { name: 'Manage Layouts...' })).toBeInTheDocument();
-    expect(screen.queryByText('Layout')).toBeNull();
-    expect(screen.queryByText(/^Layouts/)).toBeNull();
-    await userEvent.click(within(g).getByRole('menuitem', { name: 'Save Layout...' }));
+    expect(within(g).getByRole('button', { name: /Night/ })).toBeInTheDocument();
+    expect(within(g).getByRole('button', { name: /Manage Layouts/ })).toBeInTheDocument();
+    await userEvent.click(within(g).getByRole('button', { name: /Save Layout/ }));
     expect(close).toHaveBeenCalled();
     expect(engine.sectionRuns).toEqual([{ pkg: 'waypointmu/favlayouts', section: 'recent', item: 'save' }]);
   });
 
   it('is reached with the arrow keys like the other items', async () => {
     setup([recent]);
-    render(<MacPopover close={() => undefined} />);
+    render(<Launcher onClose={() => undefined} />);
     const g = await screen.findByRole('group', { name: 'Recent' });
-    const night = within(g).getByRole('menuitemradio', { name: /Night/ });
-    const all = [...screen.getByRole('menu', { name: 'WaypointMU' }).querySelectorAll('button')];
+    const night = within(g).getByRole('button', { name: /Night/ });
+    const all = [...screen.getByRole('dialog', { name: 'WaypointMU' }).querySelectorAll('button')];
     all[(all.indexOf(night as HTMLButtonElement) + all.length - 1) % all.length].focus(); // the list wraps
     await userEvent.keyboard('{ArrowDown}');
     expect(night).toHaveFocus();
@@ -58,10 +56,10 @@ describe('contributed brand-menu sections', () => {
 
   it('follows the package: replaced, emptied (not shown), removed', async () => {
     const engine = setup([recent]);
-    render(<MacPopover close={() => undefined} />);
+    render(<Launcher onClose={() => undefined} />);
     await screen.findByRole('group', { name: 'Recent' });
     act(() => engine.setMenuSections([{ ...recent, items: [{ id: 'dawn', label: 'Dawn' }] }]));
-    expect(screen.getByRole('menuitem', { name: 'Dawn' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Dawn/ })).toBeInTheDocument();
     act(() => engine.setMenuSections([{ ...recent, items: [], footer: [] }]));
     expect(screen.queryByRole('group', { name: 'Recent' })).toBeNull();
     act(() => engine.setMenuSections([]));
@@ -80,13 +78,5 @@ describe('contributed brand-menu sections', () => {
     expect(items.map((i) => i.label)).toEqual(['Night', 'Combat', 'Save Layout...', 'Load Layout...', 'Manage Layouts...']);
     items[2].run();
     expect(run).toHaveBeenCalledWith('waypointmu/favlayouts', 'recent', 'save');
-  });
-});
-
-describe('the brand menu sits flush under its button', () => {
-  it('has no gap between the WaypointMU button and either popover', async () => {
-    const { readFileSync } = await import('node:fs');
-    const css = readFileSync('src/components/chrome/chrome.css', 'utf8');
-    expect(css).toMatch(/\.dh-menuwrap > \.dh-pop,\s*\.dh-menuwrap > \.dh-dd\s*\{\s*top: 100%;\s*\}/);
   });
 });

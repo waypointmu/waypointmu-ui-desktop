@@ -11,12 +11,19 @@ import { GlobalMuteButton } from '@common/components/SoundButtons';
 import { MenuBar, useMenus } from '../menu/MenuBar';
 import { TabBar } from '@common/components/tabs/TabBar';
 import { WindowControls } from '../window/WindowControls';
-import { MenuDropdown, MacPopover } from './AppMenu';
+import { MenuDropdown } from './AppMenu';
+import { MacLauncherExtras } from './MacLauncherExtras';
+import { Launcher } from '@common/components/chrome/Launcher';
+import { ChromeToolbar } from '@common/components/chrome/Toolbar';
+import { useCommands } from '@common/components/chrome/commands';
+import { runChromeCmd } from '@common/components/chrome/runCommand';
+import { desktopEnvOf, resolveMenuStyle, useMenuStylePref, useWindowWidth, widthClassOf } from '@common/components/chrome/chromeStyle';
+import { useFilesFlag } from '../../files/filesFlag';
+import { useControllerRef } from '@common/state/controller-context';
 import { QuickPalette } from './QuickPalette';
 import { useQuickItems } from './useQuickItems';
 import { useA11yOn } from '@common/a11y/store';
-import { EditorIcon, GearIcon, GlobeIcon, HelpIcon, LogoIcon, SearchIcon } from '@common/components/icons';
-import { useChromePrefs } from './prefs';
+import { EditorIcon, GearIcon, GlobeIcon, HelpIcon, LogoIcon, MenuIcon, SearchIcon } from '@common/components/icons';
 import { LayoutToolButton } from '@common/widgets/LayoutButton';
 import { AddWidgetButton } from '@common/widgets/AddWidgetButton';
 import { StatusPill } from './StatusPill';
@@ -24,11 +31,16 @@ import { SlotRow } from '@common/slots/SlotRow';
 import './chrome.css';
 
 /**
- * The desktop's single-row header (docs/desktop-header.md): the WaypointMU pill, the world tabs as
- * pills, and the tools. In the integrated title bar mode the row IS the title bar (macOS: room for
- * the traffic lights; Windows and Linux: our own window buttons); in themed and system modes it sits
- * under the system's title bar. Mounted by App.tsx on the desktop only: the browser build has its
- * own header (waypointmu-web) and never reaches this file.
+ * The desktop's header (docs/platform-chrome.md). macOS keeps the single row (the WaypointMU
+ * button, Quick, Home and the world pills, the tools) under the native menu bar. Windows and Linux
+ * have two rows below the title strip: the toolbar row (the brand button, Worlds, Quick, then the
+ * registry's labelled buttons folding into » from the right) and the session row (Home, the world
+ * pills, +, Object Editor, the status pill). The title strip carries the menu bar (Windows, KDE:
+ * Alt mnemonics and F10, folding into the hamburger below 720 px) or, with no menu bar (GNOME, the
+ * Hamburger setting), the hamburger sits at the right end of the toolbar row. In the integrated
+ * title bar mode the strip (or, without a menu bar, the toolbar row) is the title bar and carries the
+ * window buttons; in themed and system modes the header sits under the system's title bar. The brand
+ * button opens the shared launcher everywhere. Mounted by App.tsx on the desktop only.
  */
 export function DesktopHeader() {
   const tb = useTitleBar();
@@ -38,11 +50,17 @@ export function DesktopHeader() {
   const editorOffered = useEditorOffered();
   const canEdit = useSessions(fgHasModule(OBJECT_EDITOR)) && editorOffered;
   const fgWorld = useSessions((s) => (s.fg && s.sessions[s.fg] ? s.fg : ''));
-  const always = useChromePrefs((s) => s.alwaysMenuBar);
+  const controller = useControllerRef();
+  const filesOn = useFilesFlag((s) => s.enabled);
+  const commands = useCommands(filesOn);
+  const stylePref = useMenuStylePref((s) => s.pref);
+  const width = useWindowWidth();
+  const style = resolveMenuStyle(stylePref, platform, desktopEnvOf(tb.desktop), width);
+  const widthClass = widthClassOf(width);
   const menus = useMenus();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false); // the launcher
+  const [hamburger, setHamburger] = useState<{ index: number | null; n: number } | null>(null);
   const [bar, setBar] = useState<{ index: number; n: number } | null>(null);
-  const [barShown, setBarShown] = useState(false);
   const a11y = useA11yOn();
   const [quick, setQuick] = useState(false);
   const quickItems = useQuickItems(quick);
@@ -50,23 +68,46 @@ export function DesktopHeader() {
   const touchOnly = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
   const hint = mac ? '⌘K' : 'Ctrl K';
   const wrap = useRef<HTMLSpanElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
+  const hamWrap = useRef<HTMLSpanElement>(null);
 
   const integrated = tb.known && tb.mode === 'integrated';
   const frameless = integrated && tb.os !== 'darwin';
   const lights = integrated && tb.os === 'darwin';
-  const showBar = !mac && (always || barShown);
+  const showBar = !mac && style === 'menubar';
+  const showHamburger = !mac && style === 'hamburger';
+  // the window buttons live in the menu strip, or in the toolbar row when there is no strip
+  const controlsInStrip = showBar;
 
-  // the pill's menu closes on a click elsewhere and on Escape
+  // tell the engine how the chrome looks (wpmu.ui.chrome.info)
+  const engine = useUi((s) => s.engine);
   useEffect(() => {
-    if (!menuOpen) return undefined;
+    void engine
+      ?.setChromeInfo?.({
+        platform,
+        titleBar: tb.known ? tb.mode : 'system',
+        menuStyle: style,
+        widthClass,
+        launcher: true,
+      })
+      ?.catch(() => undefined);
+  }, [engine, platform, tb.known, tb.mode, style, widthClass]);
+
+  // the launcher and the hamburger close on a click elsewhere and on Escape
+  useEffect(() => {
+    if (!menuOpen && !hamburger) return undefined;
     const away = (e: MouseEvent): void => {
-      if (!wrap.current?.contains(e.target as Node)) setMenuOpen(false);
+      const t = e.target as Node;
+      if (menuOpen && !wrap.current?.contains(t)) setMenuOpen(false);
+      if (hamburger && !hamWrap.current?.contains(t)) setHamburger(null);
     };
     const esc = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return;
+      if (menuOpen) {
         setMenuOpen(false);
         wrap.current?.querySelector<HTMLButtonElement>('.dh-brand')?.focus();
+      } else if (hamburger) {
+        setHamburger(null);
+        hamWrap.current?.querySelector<HTMLButtonElement>('.dh-ham')?.focus();
       }
     };
     window.addEventListener('mousedown', away);
@@ -75,7 +116,7 @@ export function DesktopHeader() {
       window.removeEventListener('mousedown', away);
       window.removeEventListener('keydown', esc);
     };
-  }, [menuOpen]);
+  }, [menuOpen, hamburger]);
 
   // Cmd+K (macOS) / Ctrl+K opens Quick access. In the input line Ctrl+K stays kill-to-end (the terminal-style
   // editing keys); Cmd+K there is free. Not over another dialog.
@@ -104,51 +145,24 @@ export function DesktopHeader() {
     return () => window.removeEventListener('wpmu:quick-access', open);
   }, []);
 
-  // Windows and Linux: Alt alone shows the classic bar, Alt+letter opens that menu in it, Escape hides it
+  // Windows and Linux: F10 and Alt+letter open the menus (the menu bar, or the hamburger's list when there is no bar)
   useEffect(() => {
     if (mac) return undefined;
-    let altAlone = false;
     const down = (e: KeyboardEvent): void => {
-      if (e.key === 'Alt') {
-        altAlone = !e.repeat && !e.ctrlKey && !e.metaKey && !e.shiftKey;
-        return;
-      }
-      altAlone = false;
-      if (e.key === 'Escape' && barShown && !always && !barRef.current?.querySelector('.mb-drop')) {
-        setBarShown(false);
-        return;
-      }
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key.length !== 1) return;
-      const i = menus.findIndex((m) => m.key.toLowerCase() === e.key.toLowerCase());
+      const f10 = e.key === 'F10' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+      const alt = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.length === 1;
+      if (!f10 && !alt) return;
+      const i = f10 ? 0 : menus.findIndex((m) => m.key.toLowerCase() === e.key.toLowerCase());
       if (i < 0) return;
+      if (useUi.getState().dialog) return;
       e.preventDefault();
       setMenuOpen(false);
-      setBarShown(true);
-      setBar({ index: i, n: Date.now() });
-    };
-    const up = (e: KeyboardEvent): void => {
-      if (e.key !== 'Alt' || !altAlone) return;
-      altAlone = false;
-      if (useUi.getState().dialog) return;
-      setMenuOpen(false);
-      setBarShown((v) => !v);
-      setBar(null);
+      if (style === 'menubar') setBar({ index: i, n: Date.now() });
+      else setHamburger({ index: i, n: Date.now() });
     };
     window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
-  }, [mac, menus, barShown, always]);
-  useEffect(() => {
-    if (!barShown || always) return undefined;
-    const away = (e: MouseEvent): void => {
-      if (!barRef.current?.contains(e.target as Node)) setBarShown(false);
-    };
-    window.addEventListener('mousedown', away);
-    return () => window.removeEventListener('mousedown', away);
-  }, [barShown, always]);
+    return () => window.removeEventListener('keydown', down);
+  }, [mac, menus, style]);
 
   // an empty part of the title bar: double-click does what the system does; right-click (Windows) opens the system menu
   const onDouble = (e: ReactMouseEvent): void => {
@@ -161,97 +175,189 @@ export function DesktopHeader() {
   };
   const act = (d: 'worlds' | 'settings'): void => useUi.getState().openDialog(d);
 
-  const cls = ['dh-row', integrated ? 'dh-integrated' : 'dh-under', lights ? 'dh-lights' : '', frameless ? 'dh-frameless' : '']
+  const cls = [
+    'dh-row',
+    mac ? 'dh-mac' : 'dh-two',
+    integrated ? 'dh-integrated' : 'dh-under',
+    lights ? 'dh-lights' : '',
+    frameless ? 'dh-frameless' : '',
+    `dh-w-${widthClass}`,
+  ]
     .filter(Boolean)
     .join(' ');
-  return (
-    <header className={cls} onDoubleClick={onDouble} onContextMenu={onMenu}>
-      <div className="dh-main">
-        {tb.known && frameless && tb.buttons === 'left' && <WindowControls />}
-        <span className="dh-menuwrap" ref={wrap}>
+
+  const brand = (
+    <span className="dh-menuwrap" ref={wrap}>
+      <button
+        type="button"
+        className="dh-brand"
+        aria-label="Main menu"
+        aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        onClick={() => {
+          setHamburger(null);
+          setMenuOpen((v) => !v);
+        }}
+      >
+        <LogoIcon className="dh-mark" />
+        <span className="dh-brand-name">WaypointMU</span>
+        <span className="dh-chev" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      {menuOpen && <Launcher onClose={() => setMenuOpen(false)} extra={mac ? <MacLauncherExtras close={() => setMenuOpen(false)} /> : undefined} />}
+    </span>
+  );
+  const quickPill = (
+    <button
+      type="button"
+      className="dh-quick"
+      aria-label="Quick access"
+      title={`Quick access to commands and worlds (${hint})`}
+      onClick={() => setQuick(true)}
+    >
+      <SearchIcon />
+      <span className="dh-quick-text">Quick</span>
+      {!touchOnly && <kbd>{hint}</kbd>}
+    </button>
+  );
+  const worldsBtn = (
+    <button type="button" className="dh-worlds" onClick={() => act('worlds')} title="Worlds (Ctrl-O)">
+      <GlobeIcon />
+      <span>Worlds</span>
+    </button>
+  );
+  const objectEditor =
+    !a11y && (canEdit || view === 'screen') ? (
+      <button
+        type="button"
+        className={`dh-tool${view === 'screen' ? ' is-active' : ''}`}
+        aria-label="Object Editor"
+        title="Object Editor (Cmd+E)"
+        onClick={() => toggleObjectEditor()}
+      >
+        <EditorIcon />
+        <span>Object Editor</span>
+      </button>
+    ) : null;
+  const controls = tb.known && frameless ? <WindowControls /> : null;
+  const controlsLeft = tb.known && frameless && tb.buttons === 'left';
+
+  if (mac) {
+    return (
+      <header className={cls} onDoubleClick={onDouble} onContextMenu={onMenu}>
+        <div className="dh-main">
+          {brand}
+          {quickPill}
+          {view === 'terminal' && (
+            <div className="dh-track">
+              <TabBar variant="header" />
+            </div>
+          )}
+          <span className="dh-grow" />
+          {worldsBtn}
+          {objectEditor}
+          <GlobalMuteButton header />
+          {fgWorld && <SlotRow session={fgWorld} slot="header.right" className="dh-slot" />}
           <button
             type="button"
-            className="dh-brand"
-            aria-label="Main menu"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => {
-              setBarShown(false);
-              setMenuOpen((v) => !v);
-            }}
+            className="dh-icon"
+            aria-label="Search scrollback"
+            title="Search scrollback (⌘F)"
+            onClick={() => useUi.getState().setSearch(true)}
           >
-            <LogoIcon className="dh-mark" />
-            <span className="dh-brand-name">WaypointMU</span>
-            <span className="dh-chev" aria-hidden="true">
-              ▾
-            </span>
+            <SearchIcon />
           </button>
-          {menuOpen && (mac ? <MacPopover close={() => setMenuOpen(false)} /> : <MenuDropdown close={() => setMenuOpen(false)} />)}
-        </span>
+          {!a11y && <AddWidgetButton />}
+          {!a11y && <LayoutToolButton />}
+          <button type="button" className="dh-icon" aria-label="Settings" title="Settings (⌘,)" onClick={() => act('settings')}>
+            <GearIcon />
+          </button>
+          <button type="button" className="dh-icon" aria-label="Help" title="Help (F1)" onClick={() => openHelp()}>
+            <HelpIcon />
+          </button>
+          <StatusPill />
+        </div>
+        {quick && <QuickPalette items={quickItems} onClose={closeQuick} />}
+      </header>
+    );
+  }
 
-        <button
-          type="button"
-          className="dh-quick"
-          aria-label="Quick access"
-          title={`Quick access to commands and worlds (${hint})`}
-          onClick={() => setQuick(true)}
-        >
-          <SearchIcon />
-          <span className="dh-quick-text">Quick</span>
-          {!touchOnly && <kbd>{hint}</kbd>}
-        </button>
+  const hamburgerBtn = showHamburger ? (
+    <span className="dh-menuwrap dh-hamwrap" ref={hamWrap}>
+      <button
+        type="button"
+        className="dh-icon dh-ham"
+        aria-label="Menu"
+        title="Menu (F10)"
+        aria-haspopup="menu"
+        aria-expanded={!!hamburger}
+        onClick={() => {
+          setMenuOpen(false);
+          setHamburger((v) => (v ? null : { index: null, n: Date.now() }));
+        }}
+      >
+        <MenuIcon />
+      </button>
+      {hamburger && <MenuDropdown key={hamburger.n} close={() => setHamburger(null)} initialOpen={hamburger.index} />}
+    </span>
+  ) : null;
 
+  // the narrow width class folds the labels into icons-only buttons
+  const toolbar = (
+    <ChromeToolbar
+      iconOnly={widthClass === 'narrow'}
+      lead={
+        <>
+          {brand}
+          {worldsBtn}
+          {quickPill}
+        </>
+      }
+      commands={commands.toolbar}
+      onRun={(c) => runChromeCmd(c, controller)}
+      trail={
+        <>
+          {hamburgerBtn}
+          {!controlsInStrip && controls}
+        </>
+      }
+    />
+  );
+
+  return (
+    <header className={cls} onDoubleClick={onDouble} onContextMenu={onMenu}>
+      {showBar && (
+        <div className="dh-main dh-strip">
+          {controlsLeft && controls}
+          <MenuBar platform={platform as 'windows' | 'linux'} openMenu={bar} onDone={() => setBar(null)} />
+          <span className="dh-grow" />
+          {!controlsLeft && controls}
+        </div>
+      )}
+      <div className="dh-main dh-toolrow">{toolbar}</div>
+      <div className="dh-main dh-sessionrow">
         {view === 'terminal' && (
           <div className="dh-track">
             <TabBar variant="header" />
           </div>
         )}
         <span className="dh-grow" />
-
-        <button type="button" className="dh-worlds" onClick={() => act('worlds')} title="Worlds (Ctrl-O)">
-          <GlobeIcon />
-          <span>Worlds</span>
-        </button>
-        {!a11y && (canEdit || view === 'screen') && (
-          <button
-            type="button"
-            className={`dh-tool${view === 'screen' ? ' is-active' : ''}`}
-            aria-label="Object Editor"
-            title="Object Editor (Cmd+E)"
-            onClick={() => toggleObjectEditor()}
-          >
-            <EditorIcon />
-            <span>Object Editor</span>
-          </button>
-        )}
+        {objectEditor}
         <GlobalMuteButton header />
         {fgWorld && <SlotRow session={fgWorld} slot="header.right" className="dh-slot" />}
         <button
           type="button"
           className="dh-icon"
           aria-label="Search scrollback"
-          title={`Search scrollback (${mac ? '⌘F' : 'Ctrl+Shift+F'})`}
+          title="Search scrollback (Ctrl+Shift+F)"
           onClick={() => useUi.getState().setSearch(true)}
         >
           <SearchIcon />
         </button>
-        {!a11y && <AddWidgetButton />}
-        {!a11y && <LayoutToolButton />}
-        <button type="button" className="dh-icon" aria-label="Settings" title={`Settings (${mac ? '⌘,' : 'Ctrl+,'})`} onClick={() => act('settings')}>
-          <GearIcon />
-        </button>
-        <button type="button" className="dh-icon" aria-label="Help" title="Help (F1)" onClick={() => openHelp()}>
-          <HelpIcon />
-        </button>
         <StatusPill />
-        {tb.known && frameless && tb.buttons !== 'left' && <WindowControls />}
       </div>
       {quick && <QuickPalette items={quickItems} onClose={closeQuick} />}
-      {showBar && (
-        <div ref={barRef} className={`dh-barwrap ${always ? 'flow' : 'overlay'}`}>
-          <MenuBar platform={platform as 'windows' | 'linux'} openMenu={bar} onDone={() => setBarShown(false)} />
-        </div>
-      )}
     </header>
   );
 }

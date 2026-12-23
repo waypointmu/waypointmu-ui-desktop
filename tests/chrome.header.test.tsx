@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@common/App';
 import { MockEngine } from '@common/api/mock';
 import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
-import { useChromePrefs } from '../src/components/chrome/prefs';
+import { useMenuStylePref } from '@common/components/chrome/chromeStyle';
+import { useTitleBar } from '@common/lib/titlebar';
 import * as icons from '@common/components/icons';
 import { render as rtl } from '@testing-library/react';
 import type { SessionInfo } from '@common/api/types';
@@ -43,85 +44,84 @@ describe('the desktop header', () => {
   beforeEach(() => {
     resetStores();
     localStorage.clear();
-    useChromePrefs.setState({ alwaysMenuBar: false });
+    useMenuStylePref.setState({ pref: 'auto' });
   });
 
-  it('is one row with the pills, the tabs and the tools', async () => {
+  it('Windows: a menu strip, a toolbar row and a session row', async () => {
     await boot('?platform=windows');
-    const row = document.querySelector('header.dh-row')!;
+    const row = document.querySelector('header.dh-row')! as HTMLElement;
     expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByRole('button', { name: 'Main menu' })).toBeInTheDocument();
-    expect(within(row as HTMLElement).getByRole('tablist', { name: 'Sessions' })).toBeInTheDocument();
-    for (const n of ['Worlds', 'Search scrollback', 'Settings', 'Help'])
-      expect(within(row as HTMLElement).getByRole('button', { name: new RegExp(n) })).toBeInTheDocument();
-    expect(within(row as HTMLElement).getByRole('button', { name: /mute all sound/i })).toBeInTheDocument();
-    expect(document.querySelector('.tabbar .tabadd[aria-label="Quick connect"]')).toBeNull();
-    // Windows/Linux: no permanent menu bar
-    expect(screen.queryByRole('menubar')).toBeNull();
+    expect(within(row).getByRole('menubar', { name: 'Application menu' })).toBeInTheDocument();
+    const tools = within(row).getByRole('toolbar', { name: 'Tools' });
+    expect(within(tools).getByRole('button', { name: 'Main menu' })).toBeInTheDocument();
+    for (const n of ['Worlds', 'Quick access', 'Packages', 'Widgets', 'Layouts', 'Settings', 'Help'])
+      expect(within(tools).getAllByRole('button', { name: new RegExp(n) }).length).toBeGreaterThan(0);
+    // the session row holds the tabs, not the tools
+    const sessions = within(row).getByRole('tablist', { name: 'Sessions' });
+    expect(tools.contains(sessions)).toBe(false);
+    expect(within(row).getByRole('button', { name: 'Search scrollback' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: /mute all sound/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull(); // no hamburger beside a menu bar
   });
 
-  it('Windows/Linux: the pill opens the existing menus as a dropdown', async () => {
-    await boot('?platform=linux');
-    await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
+  it('the brand button opens the shared launcher on every platform', async () => {
+    for (const p of ['windows', 'linux', 'mac']) {
+      await boot(`?platform=${p}`);
+      await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
+      const lp = screen.getByRole('dialog', { name: 'WaypointMU' });
+      for (const n of ['Connect…', 'Worlds…', 'Settings', 'Help', 'About']) expect(within(lp).getByRole('button', { name: n })).toBeInTheDocument();
+      await userEvent.click(within(lp).getByRole('button', { name: 'Settings' }));
+      expect(useUi.getState().dialog).toBe('settings');
+      act(() => useUi.getState().openDialog(null));
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('Menu style: Hamburger replaces the menu bar with a hamburger holding every menu', async () => {
+    await boot('?platform=windows');
+    act(() => useMenuStylePref.getState().setPref('hamburger'));
+    expect(screen.queryByRole('menubar')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const dd = screen.getByRole('menu', { name: 'Application menu' });
     for (const m of ['File', 'Edit', 'View', 'Tools', 'Window', 'Help'])
       expect(within(dd).getByRole('menuitem', { name: new RegExp(`^${m}`) })).toBeInTheDocument();
+    expect(within(dd).getByRole('menuitemradio', { name: /Hamburger/ })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(within(dd).getByRole('menuitem', { name: /^File/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: /^Settings/ }));
     expect(useUi.getState().dialog).toBe('settings');
-    expect(screen.queryByRole('menu', { name: 'Application menu' })).toBeNull();
+    expect(localStorage.getItem('wpmu.chrome.menuStyle')).toBe('hamburger');
   });
 
-  it('dropdown access key opens a menu, Escape closes the dropdown', async () => {
-    await boot('?platform=windows');
-    await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
-    await userEvent.keyboard('h');
-    expect(screen.getByRole('menu', { name: 'Help' })).toBeInTheDocument();
-    await userEvent.keyboard('a'); // About
-    expect(useUi.getState().dialog).toBe('about');
-    act(() => useUi.getState().openDialog(null)); // the dialog makes the page behind it inert
-    await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
-    await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('menu', { name: 'Application menu' })).toBeNull();
-  });
-
-  it('Alt alone shows the classic bar, Escape hides it', async () => {
-    await boot('?platform=windows');
+  it('GNOME style (Auto): no menu bar, the hamburger instead; F10 opens it', async () => {
+    window.history.replaceState({}, '', '/?platform=linux');
+    useTitleBar.setState({ known: true, mode: 'system', os: 'linux', desktop: 'ubuntu:GNOME' } as never);
+    await boot('?platform=linux');
     expect(screen.queryByRole('menubar')).toBeNull();
-    fireEvent.keyDown(window, { key: 'Alt', altKey: true });
-    fireEvent.keyUp(window, { key: 'Alt' });
-    expect(await screen.findByRole('menubar', { name: 'Application menu' })).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('menubar')).toBeNull());
+    fireEvent.keyDown(window, { key: 'F10' });
+    expect(await screen.findByRole('menu', { name: 'Application menu' })).toBeInTheDocument();
+    useTitleBar.setState({ known: false, desktop: '' } as never);
   });
 
-  it('Alt+letter opens that menu in the bar; Alt+digit does not show the bar', async () => {
+  it('Alt+letter opens that menu in the bar; F10 opens the first; Alt+digit does nothing', async () => {
     await boot('?platform=windows');
-    fireEvent.keyDown(window, { key: 'Alt', altKey: true });
     fireEvent.keyDown(window, { key: '1', code: 'Digit1', altKey: true });
-    fireEvent.keyUp(window, { key: 'Alt' });
-    expect(screen.queryByRole('menubar')).toBeNull();
-    fireEvent.keyDown(window, { key: 'f', altKey: true });
+    expect(screen.queryByRole('menu', { name: 'File' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'h', altKey: true });
+    expect(await screen.findByRole('menu', { name: 'Help' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(window, { key: 'F10' });
     expect(await screen.findByRole('menu', { name: 'File' })).toBeInTheDocument();
   });
 
-  it('"Always show the menu bar" keeps the bar and persists', async () => {
-    await boot('?platform=windows');
-    await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
-    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Always show the menu bar/ }));
-    expect(await screen.findByRole('menubar', { name: 'Application menu' })).toBeInTheDocument();
-    expect(localStorage.getItem('wpmu.chrome.alwaysMenuBar')).toBe('1');
-  });
-
-  it('macOS: a compact popover with only what exists, and no in-window menu bar', async () => {
+  it('macOS: the single header row, native menus, and the launcher with the managers', async () => {
     await boot('?platform=mac');
     expect(screen.queryByRole('menubar')).toBeNull();
+    expect(screen.queryByRole('toolbar', { name: 'Tools' })).toBeNull();
+    expect(document.querySelector('header.dh-mac')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Main menu' }));
-    const pop = screen.getByRole('menu', { name: 'WaypointMU' });
-    for (const n of ['Developer Mode', 'Settings…', 'About WaypointMU']) expect(pop.textContent).toContain(n);
-    expect(pop.textContent).not.toMatch(/New Window|profile|bundle/i);
-    await userEvent.click(within(pop).getByRole('menuitem', { name: /^Settings/ }));
-    expect(useUi.getState().dialog).toBe('settings');
+    const lp = screen.getByRole('dialog', { name: 'WaypointMU' });
+    for (const n of ['Packages', 'Widgets']) expect(within(lp).getByRole('button', { name: n })).toBeInTheDocument();
+    expect(within(lp).getByRole('button', { name: /Developer Mode/ })).toBeInTheDocument();
   });
 
   it('the status pill opens an inspector with host, port and TLS', async () => {

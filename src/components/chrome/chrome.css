@@ -521,12 +521,6 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
     display: none;
   }
 }
-@media (max-width: 980px) {
-  .dh-row .dh-brand-name,
-  .dh-row .dh-chev {
-    display: none;
-  }
-}
 
 /* ---- Quick access: the pill (after the WaypointMU pill) and its palette (Cmd/Ctrl+K) ---- */
 .dh-row .dh-main .dh-quick {
@@ -565,8 +559,7 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
 /* narrow windows: keep the icon, drop the words (as the browser client does) */
 @media (max-width: 980px) {
   .dh-row .dh-quick-text,
-  .dh-row .dh-quick kbd,
-  .dh-row .dh-brand-name {
+  .dh-row .dh-quick kbd {
     display: none;
   }
 }
@@ -681,4 +674,64 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
 .dh-row .dh-main .ws-tool > button:hover:not(:disabled) {
   border-color: var(--ui-border);
   background: var(--ui-panel-alt);
+}
+
+/* ---- Windows and Linux: the menu strip, the toolbar row and the session row (docs/platform-chrome.md) ---- */
+.dh-row.dh-two .dh-main.dh-strip {
+  height: 32px;
+  gap: 0;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.dh-row.dh-two .dh-strip .menubar {
+  position: static;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  height: 32px;
+}
+.dh-row.dh-two.dh-frameless .dh-strip .wincontrols {
+  align-self: stretch;
+  margin-left: 0;
+}
+.dh-row.dh-two .dh-main.dh-toolrow {
+  height: 48px;
+  padding: 0;
+}
+.dh-row.dh-two .dh-main.dh-toolrow > .tb-row {
+  flex: 1 1 0;
+  --wails-draggable: drag;
+  background: none;
+}
+.dh-row.dh-two .tb-row button,
+.dh-row.dh-two .tb-row .dh-menuwrap {
+  --wails-draggable: no-drag;
+}
+.dh-row.dh-two .tb-row .tb-btn:hover,
+.dh-row.dh-two .tb-row .tb-btn:focus-visible {
+  background: color-mix(in srgb, var(--dh-accent) 14%, var(--ui-panel-alt));
+  color: var(--dh-accent);
+}
+.dh-row.dh-two .dh-main.dh-sessionrow {
+  height: 44px;
+  border-top: 1px solid var(--ui-border);
+}
+.dh-row.dh-two .dh-hamwrap {
+  display: inline-flex;
+  position: relative;
+}
+.dh-row.dh-two .dh-hamwrap > .dh-dd {
+  right: 0;
+  left: auto;
+}
+.dh-row.dh-two.dh-frameless .dh-toolrow .wincontrols {
+  align-self: flex-start;
+  height: 34px;
+  margin-left: 4px;
+}
+/* the narrow window class: Quick keeps its icon, Worlds its icon; the brand button never shortens */
+.dh-row.dh-two.dh-w-narrow .dh-quick kbd,
+.dh-row.dh-two.dh-w-narrow .dh-quick-text,
+.dh-row.dh-two.dh-w-narrow .dh-worlds span {
+  display: none;
 }

@@ -115,7 +115,7 @@ describe('axe: the File Manager', () => {
         await check();
       }
     }
-  });
+  }, 60_000); // one axe run per tab: about 1.5 s here, over the 5 s default on a CI machine
 
   it('the Define Manager', async () => {
     const { host } = workbenchHost();

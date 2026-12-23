@@ -4,6 +4,8 @@
  * the most recently used first. Nothing here touches the DOM or the stores: the header supplies the
  * handlers, so every item runs the same code its menu or button runs.
  */
+import { displayWorldName } from '@common/lib/worldName';
+
 export type QuickGroup = 'Commands' | 'Packages' | 'Worlds' | 'Open tabs';
 
 export interface QuickItem {
@@ -100,16 +102,17 @@ export function buildQuickItems(src: QuickSources): QuickItem[] {
     .map((w) => ({
       id: `world:${w.id}`,
       group: 'Worlds',
-      label: w.name,
+      label: displayWorldName(w.name),
       hint: `${w.host}:${w.port}`,
-      words: w.group ?? '',
+      words: `${w.name} ${w.group ?? ''}`, // the stored name stays searchable
       run: () => src.openWorld(w.id),
     }));
   const tabs: QuickItem[] = src.tabs.map((t) => ({
     id: `tab:${t.id}`,
     group: 'Open tabs',
-    label: t.name,
+    label: displayWorldName(t.name),
     hint: 'switch to',
+    words: t.name,
     run: () => src.switchTab(t.id),
   }));
   const packages = src.runPackage ? packageQuickItems(src.packageCommands ?? [], src.runPackage) : [];

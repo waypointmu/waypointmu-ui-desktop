@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSessions, useUi } from '@common/state/stores';
 import { formatClock } from '@common/lib/humanize';
 import type { SessionInfo } from '@common/api/types';
+import { displayWorldName } from '@common/lib/worldName';
 
 const LABEL = { connecting: 'Connecting', connected: 'Connected', ended: 'Ended' } as const;
 
@@ -23,7 +24,7 @@ export function isTailscaleHost(host: string): boolean {
 /** What the inspector lists for a session (exported for the tests). */
 export function connectionFacts(s: SessionInfo, relayName?: string, relayHost?: string): [string, string][] {
   const rows: [string, string][] = [
-    ['World', s.name],
+    ['World', displayWorldName(s.name)],
     ['Address', `${s.host}:${s.port}`],
     ['Encryption', s.tls ? 'TLS: yes' : 'TLS: no'],
     ['State', LABEL[s.state]],
@@ -77,7 +78,7 @@ export function StatusPill() {
         data-state={pillState(cur).look}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={`${cur.name} (${cur.host}:${cur.port})`}
+        title={`${displayWorldName(cur.name)} (${cur.host}:${cur.port})`}
         onClick={() => setOpen((v) => !v)}
       >
         <i className="dh-dot" aria-hidden="true" />

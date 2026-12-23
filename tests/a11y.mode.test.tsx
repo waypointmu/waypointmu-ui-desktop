@@ -195,7 +195,8 @@ describe('messages', () => {
         useUi.getState().toast('info', 'Saved');
       });
       expect(screen.getByRole('alert')).toHaveTextContent('Could not connect');
-      expect(screen.getByRole('status')).toHaveTextContent('Saved');
+      // other polite regions exist (the status bar, the live announcer): the toast is one of them
+      expect(screen.getAllByRole('status').some((e) => e.textContent?.includes('Saved'))).toBe(true);
       cleanup();
       engine.dispose();
       resetStores();

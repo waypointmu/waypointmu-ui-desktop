@@ -682,3 +682,64 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
   border-color: var(--ui-border);
   background: var(--ui-panel-alt);
 }
+
+/* ---- Windows and Linux: the menu strip, the toolbar row and the session row (docs/platform-chrome.md) ---- */
+.dh-row.dh-two .dh-main.dh-strip {
+  height: 32px;
+  gap: 0;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.dh-row.dh-two .dh-strip .menubar {
+  position: static;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  height: 32px;
+}
+.dh-row.dh-two.dh-frameless .dh-strip .wincontrols {
+  align-self: stretch;
+  margin-left: 0;
+}
+.dh-row.dh-two .dh-main.dh-toolrow {
+  height: 48px;
+  padding: 0;
+}
+.dh-row.dh-two .dh-main.dh-toolrow > .tb-row {
+  flex: 1 1 0;
+  --wails-draggable: drag;
+  background: none;
+}
+.dh-row.dh-two .tb-row button,
+.dh-row.dh-two .tb-row .dh-menuwrap {
+  --wails-draggable: no-drag;
+}
+.dh-row.dh-two .tb-row .tb-btn:hover,
+.dh-row.dh-two .tb-row .tb-btn:focus-visible {
+  background: color-mix(in srgb, var(--dh-accent) 14%, var(--ui-panel-alt));
+  color: var(--dh-accent);
+}
+.dh-row.dh-two .dh-main.dh-sessionrow {
+  height: 44px;
+  border-top: 1px solid var(--ui-border);
+}
+.dh-row.dh-two .dh-hamwrap {
+  display: inline-flex;
+  position: relative;
+}
+.dh-row.dh-two .dh-hamwrap > .dh-dd {
+  right: 0;
+  left: auto;
+}
+.dh-row.dh-two.dh-frameless .dh-toolrow .wincontrols {
+  align-self: flex-start;
+  height: 34px;
+  margin-left: 4px;
+}
+/* the narrow window class: the brand button keeps its mark only, Quick its icon */
+.dh-row.dh-two.dh-w-narrow .dh-brand-name,
+.dh-row.dh-two.dh-w-narrow .dh-quick kbd,
+.dh-row.dh-two.dh-w-narrow .dh-quick-text,
+.dh-row.dh-two.dh-w-narrow .dh-worlds span {
+  display: none;
+}

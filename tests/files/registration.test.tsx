@@ -8,7 +8,7 @@ import { MockEngine } from '@common/api/mock';
 import { parts } from '@common/parts';
 import { handleMenuAction } from '@common/state/controller';
 import { resetStores, useSettings, useUi } from '@common/state/stores';
-import { MacPopover } from '../../src/components/chrome/AppMenu';
+import { MacLauncherExtras } from '../../src/components/chrome/MacLauncherExtras';
 import { MENUS, gateFiles } from '../../src/components/menu/MenuBar';
 import { useChromePrefs } from '../../src/components/chrome/prefs';
 import { FILES_FLAG_KEY, filesEnabled, useFilesFlag } from '../../src/files/filesFlag';
@@ -66,7 +66,7 @@ describe('in the app', () => {
     useFilesFlag.getState().set(false);
     await boot();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Tools' }));
-    expect(screen.queryByRole('menuitem', { name: /File Manager/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Files/ })).toBeNull();
     act(() => handleMenuAction('files', { } as never));
     expect(useUi.getState().dialog).toBeNull();
   });
@@ -80,12 +80,12 @@ describe('in the app', () => {
     expect(await screen.findByRole('dialog', { name: 'File Manager' })).toBeInTheDocument();
   });
 
-  it('the application popover shows the entry only while the flag is on', async () => {
+  it('the macOS launcher shows the Files tile only while the flag is on', async () => {
     useFilesFlag.getState().set(false);
-    const { rerender } = render(<MacPopover close={() => undefined} />);
-    expect(screen.queryByRole('menuitem', { name: /File Manager/ })).toBeNull();
+    const { rerender } = render(<MacLauncherExtras close={() => undefined} />);
+    expect(screen.queryByRole('button', { name: /Files/ })).toBeNull();
     act(() => useFilesFlag.getState().set(true));
-    rerender(<MacPopover close={() => undefined} />);
-    expect(screen.getByRole('menuitem', { name: /File Manager/ })).toBeInTheDocument();
+    rerender(<MacLauncherExtras close={() => undefined} />);
+    expect(screen.getByRole('button', { name: /Files/ })).toBeInTheDocument();
   });
 });

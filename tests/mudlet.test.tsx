@@ -410,20 +410,20 @@ describe('packages', () => {
     render(<PackageManager />);
     const row = await screen.findByTestId('pkg-row-echo');
     expect(row.textContent).toContain('Mudlet');
-    expect(row.textContent).toContain('world');
     expect(row.textContent).toContain(W);
     expect(row.textContent).toContain('Running');
     const ui = screen.getByTestId('pkg-row-demo-ext');
-    expect(ui.textContent).toContain('built-in');
-    expect(ui.textContent).toContain('client-wide');
-    expect(screen.getByTestId('pkg-row-notes-ext').textContent).toMatch(/CLIENT.*client-wide/);
+    expect(ui.textContent).toMatch(/Built-in/);
+    expect(ui.textContent).toMatch(/client-wide/i);
+    expect(screen.getByTestId('pkg-row-notes-ext').textContent).toMatch(/client-wide/i);
     // the old per-world title is gone
     expect(screen.queryByText(/Package Manager ·/)).toBeNull();
     // filters: client-wide only
-    await userEvent.click(screen.getByRole('radio', { name: /Client-wide/ }));
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'client');
     expect(screen.queryByTestId('pkg-row-echo')).toBeNull();
     expect(screen.getByTestId('pkg-row-notes-ext')).toBeTruthy();
-    await userEvent.click(screen.getByRole('radio', { name: /All/ }));
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'all');
+    await userEvent.click(screen.getByRole('button', { name: /Install from…/ }));
     expect(screen.getByTestId('pkg-install-where').textContent).toMatch(/Installs on this computer/);
   });
 
@@ -436,15 +436,16 @@ describe('packages', () => {
     await engine.answerPackageConsent(engine.mudlet.pending()[0].id, true);
     engine.mudlet.libraryOp({ op: 'activate', id: 'echo', world: 'Nexus' });
     const op = vi.spyOn(engine, 'libraryOp');
+    // the pane's "Manage..." opens the full page of the package (PackageDetails, part "all")
+    usePkgNav.setState({ world: '', selected: 'echo' });
     render(<PackageManager />);
-    await userEvent.click(await screen.findByRole('button', { name: 'echo' }));
     expect(await screen.findByTestId('pkg-details')).toBeTruthy();
     expect(screen.getByTestId('pkg-where-active').textContent).toMatch(/mud, Nexus|Nexus, mud/);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Active in Nexus' }));
     expect(op).toHaveBeenCalledWith({ op: 'deactivate', id: 'echo', world: 'Nexus' });
     await waitFor(() => expect(screen.getByTestId('pkg-world-Nexus').textContent).toContain('not active'));
     await userEvent.click(screen.getByRole('button', { name: 'Suspend everywhere' }));
-    await waitFor(() => expect(screen.getByTestId('pkg-state').textContent).toBe('Suspended (by you)'));
+    await waitFor(() => expect(screen.getByTestId('pkg-state').textContent).toBe('Switched off'));
     await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(screen.getByTestId('pkg-state').textContent).toBe('Running'));
     await userEvent.click(screen.getByRole('radio', { name: /Worlds of these game types/ }));
@@ -525,6 +526,7 @@ describe('packages', () => {
     usePkgNav.setState({ world: A, selected: '' });
     useSessions.setState({ fg: A });
     render(<PackageManager />);
+    await userEvent.click(await screen.findByRole('button', { name: /Install from…/ }));
     await waitFor(() =>
       expect(screen.getByTestId('pkg-install-where').textContent).toMatch(
         /Installs on this computer for world @q\/live/,

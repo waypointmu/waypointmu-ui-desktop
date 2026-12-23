@@ -115,7 +115,7 @@ export function MenuDropdown({ close, initialOpen = null }: { close(): void; ini
     }
   };
   return (
-    <div ref={root} className="dh-dd menubar" role="menu" tabIndex={-1} aria-label="Application menu" onKeyDown={onKey}>
+    <div ref={root} className="dh-dd menubar wp-noscrollbar" role="menu" tabIndex={-1} aria-label="Application menu" onKeyDown={onKey}>
       <div className="dh-menus">
         {menus.map((m, mi) => (
           <button

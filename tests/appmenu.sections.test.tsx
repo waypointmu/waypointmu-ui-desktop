@@ -31,7 +31,7 @@ function setup(sections: MenuSection[]): MockEngine {
 }
 
 describe('contributed launcher sections', () => {
-  it('draws the entries and the footer under From packages, and runs one through the engine', async () => {
+  it('draws the entries and the footer in the launcher, and runs one through the engine', async () => {
     const engine = setup([recent]);
     const close = vi.fn();
     render(<Launcher onClose={close} />);

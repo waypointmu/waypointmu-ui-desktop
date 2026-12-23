@@ -521,12 +521,6 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
     display: none;
   }
 }
-@media (max-width: 980px) {
-  .dh-row .dh-brand-name,
-  .dh-row .dh-chev {
-    display: none;
-  }
-}
 
 /* ---- Quick access: the pill (after the WaypointMU pill) and its palette (Cmd/Ctrl+K) ---- */
 .dh-row .dh-main .dh-quick {
@@ -565,8 +559,7 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
 /* narrow windows: keep the icon, drop the words (as the browser client does) */
 @media (max-width: 980px) {
   .dh-row .dh-quick-text,
-  .dh-row .dh-quick kbd,
-  .dh-row .dh-brand-name {
+  .dh-row .dh-quick kbd {
     display: none;
   }
 }
@@ -736,8 +729,7 @@ html.win-fullscreen .dh-row.dh-lights .dh-main {
   height: 34px;
   margin-left: 4px;
 }
-/* the narrow window class: the brand button keeps its mark only, Quick its icon */
-.dh-row.dh-two.dh-w-narrow .dh-brand-name,
+/* the narrow window class: Quick keeps its icon, Worlds its icon; the brand button never shortens */
 .dh-row.dh-two.dh-w-narrow .dh-quick kbd,
 .dh-row.dh-two.dh-w-narrow .dh-quick-text,
 .dh-row.dh-two.dh-w-narrow .dh-worlds span {

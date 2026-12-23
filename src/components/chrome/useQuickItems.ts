@@ -6,6 +6,7 @@ import type { WorldConfig } from '@common/api/types';
 import { MENUS } from '../menu/MenuBar';
 import { menuCommands, useMenuModel } from '@common/components/menu/worldMenus';
 import { useMenuSections } from '@common/components/menu/menuSections';
+import { useChromeCommandSets } from '@common/components/chrome/useChromeCommands';
 import type { MenuItem } from '../menu/MenuBar';
 import { collectsScriptErrors } from '@common/lib/scriptErrors';
 import { buildQuickItems } from './quickItems';
@@ -46,6 +47,7 @@ export function useQuickItems(open: boolean): QuickItem[] {
   const model = useMenuModel();
   const packageCommands = useMemo(() => menuCommands(model), [model]);
   const sections = useMenuSections();
+  const commandSets = useChromeCommandSets();
   const logged = useSettings((s) => collectsScriptErrors(s.settings));
 
   useEffect(() => {
@@ -103,8 +105,21 @@ export function useQuickItems(open: boolean): QuickItem[] {
         void engine?.saveSettings(next).catch((e: unknown) => useUi.getState().toast('error', String(e instanceof Error ? e.message : e)));
       },
     });
+    // what packages registered with wpmu.ui.commands (where: palette)
+    const registered: QuickItem[] = commandSets.flatMap((set) =>
+      set.items
+        .filter((c) => c.where.includes('palette'))
+        .map((c) => ({
+          id: `pkgcmd:${set.package}:${set.id}:${c.id}`,
+          group: 'Packages' as const,
+          label: c.label,
+          hint: c.hint || set.package,
+          words: `${set.package} ${c.menu ?? ''}`,
+          run: () => void engine?.runChromeCommand?.(set.package, set.id, c.id).catch(() => undefined),
+        })),
+    );
     return buildQuickItems({
-      commands,
+      commands: [...commands, ...registered],
       worlds,
       packageCommands,
       sections,
@@ -125,5 +140,5 @@ export function useQuickItems(open: boolean): QuickItem[] {
           .catch((e: unknown) => useUi.getState().toast('error', String(e instanceof Error ? e.message : e)));
       },
     });
-  }, [controller, engine, order, sessions, worlds, packageCommands, sections, logged]);
+  }, [controller, engine, order, sessions, worlds, packageCommands, sections, commandSets, logged]);
 }

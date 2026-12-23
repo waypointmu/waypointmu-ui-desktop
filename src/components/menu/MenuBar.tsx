@@ -324,6 +324,7 @@ function SubMenu({
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={it.label}
         title={it.hover}
         onClick={() => setOpen(true)}
         onContextMenu={(e: ReactMouseEvent) => {
@@ -366,6 +367,7 @@ export function Items({
             type="button"
             role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={it.checked === undefined ? undefined : it.checked}
+            aria-label={it.label}
             title={it.hover}
             disabled={!!it.disabled || (!!it.needsSession && !hasSession)}
             onClick={() => choose(it)}

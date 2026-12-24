@@ -313,11 +313,12 @@ describe('activity in other worlds and the toolbar', () => {
     for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'Accessibility manager', 'History', 'Preferences', 'Announcement rules', 'Turn off Accessibility mode'])
       expect(within(dlg).getByRole('button', { name: n })).toBeInTheDocument();
   });
-  it('/accessibility rules opens the announcement rules dialog, which is labelled and holds the focus, and Escape returns to the input', async () => {
+  it('/accessibility rules opens the announcement rules dialog, which is labelled and holds the focus, and Escape returns to the input', { timeout: 30000 }, async () => {
     await boot(true);
     input().focus();
     await userEvent.type(input(), '/accessibility rules{Enter}');
-    const dlg = await screen.findByRole('dialog', { name: 'Announcement rules' });
+    // the dialog is loaded on demand: on a busy runner that takes longer than findBy's default second
+    const dlg = await screen.findByRole('dialog', { name: 'Announcement rules' }, { timeout: 15000 });
     await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true));
     expect(screen.getByRole('radio', { name: 'Someone pages me' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');

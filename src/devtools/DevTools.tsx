@@ -199,7 +199,10 @@ export function useDevToolsFeed(active: boolean): void {
         .worlds()
         .then((ws) => {
           const st = useDevTools.getState();
-          if (!st.world && ws.length) st.setWorld(ws[0]);
+          // this window's own engine is the default: a world attached from a relay ("@<squatter>/<id>", which
+          // the local engine lists too) is looked at on its host only when the person picks it
+          const own = ws.find((n) => !targetOf(n));
+          if (!st.world && own) st.setWorld(own);
         })
         .catch(() => undefined); // the attach above reports an engine that is not there
     }

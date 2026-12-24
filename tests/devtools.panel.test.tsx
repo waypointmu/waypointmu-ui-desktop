@@ -168,4 +168,19 @@ describe('DevTools panel on the bound methods', () => {
     expect(note.textContent).toContain('mush-2 is attached from Nexus');
     expect(note.textContent).toContain('not shown here');
   });
+
+  it('looks at this window\'s own engine by default, never at a relay world the local engine lists', async () => {
+    app.DevToolsWorlds = vi.fn(() => Promise.resolve(['@sq1/mush', 'mygame']));
+    render(<DevToolsPanel />);
+    await waitFor(() => expect(useDevTools.getState().world).toBe('mygame'));
+    expect(useDevTools.getState().error).toBeNull();
+  });
+
+  it('with only relay worlds listed, stays on this window\'s engine (no "could not reach" error)', async () => {
+    app.DevToolsWorlds = vi.fn(() => Promise.resolve(['@sq1/mush']));
+    render(<DevToolsPanel />);
+    await waitFor(() => expect(app.DevToolsAttach).toHaveBeenCalled());
+    expect(useDevTools.getState().world).toBe('');
+    expect(useDevTools.getState().error).toBeNull();
+  });
 });

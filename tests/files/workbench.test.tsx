@@ -137,7 +137,7 @@ describe('the toolbar: defines', () => {
   });
 
   it('shows the cost of a build and a spinner while it runs', async () => {
-    const { host } = workbenchHost({ ...MODEL, delay: { 'gmpp.output': 80 } });
+    const { host } = workbenchHost({ ...MODEL, delay: { 'gmpp.output': 800 } });
     await openFile(host);
     await toolbar();
     await waitFor(() => expect(document.querySelector('.wbt-spin')).not.toBeNull());

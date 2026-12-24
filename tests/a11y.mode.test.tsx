@@ -83,7 +83,8 @@ describe('Tab and Escape in the input line', () => {
     await userEvent.keyboard('look');
     fireEvent.keyDown(input(), { key: 'Backspace', code: 'Backspace', altKey: true, shiftKey: true });
     await waitFor(() => expect(input().value).toBe(''), { timeout: 4000 });
-    expect(useAnnouncements.getState().last).toBe('Input cleared.');
+    // the announcer paces what it says (an earlier queued announcement may be spoken first): wait for it
+    await waitFor(() => expect(useAnnouncements.getState().last).toBe('Input cleared.'), { timeout: 6000 });
   });
 });
 

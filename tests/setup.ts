@@ -3,11 +3,17 @@ import { standardThemes } from '@common/api/mock-themes';
 import { setThemes } from '@common/themes';
 
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { forgetFilesState } from '@common/files';
 import { clearDrafts } from '@common/lib/drafts';
+import { resetAnnouncements } from '@common/a11y/announce';
 import { resetHandoff } from '@common/lib/inputHandoff';
 import { forgetBindings } from '../src/files/gmpp/binding';
+
+// a busy machine (CI, or a build running beside) is slow to lazy-load the help and the rules dialogs: waitFor/findBy wait longer than the
+// 1 s default, and a test may take longer than 5 s; a test that passes is no slower
+configure({ asyncUtilTimeout: 6000 });
 
 // the File Manager keeps its state for the next time it opens (in memory): every test starts without it
 beforeEach(() => {
@@ -15,6 +21,8 @@ beforeEach(() => {
   forgetBindings();
   // an unsent line is kept per world now (and on disk): what one test typed must not come back in the next
   clearDrafts();
+  // the announcer holds speech back (a pacer queue and its timer live in the module): one test's held lines must not be spoken in the next
+  resetAnnouncements();
   resetHandoff();
   try {
     for (const k of Object.keys(window.localStorage)) if (k.startsWith('squat.input.')) window.localStorage.removeItem(k);

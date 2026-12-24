@@ -480,6 +480,7 @@ describe('persistent history in the input line', () => {
       await up(box);
       expect(box).toHaveValue('relay two');
     });
+    await userEvent.clear(box); // the recalled line is an unsent draft that stays with its world now: leave the line empty before moving on
     const other = await e.connectTFWorld('sq-tf', 'beta');
     await e.setControl(other.id, 'input', 'remote');
     await e.recordHistory(other.id, 'beta cmd'); // written after that world's input line was created: the switch seeds again

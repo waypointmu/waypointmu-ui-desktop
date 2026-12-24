@@ -5,6 +5,7 @@ import { App } from '@common/App';
 import { MockEngine } from '@common/api/mock';
 import { resetStores, useSessions, useSettings, useUi } from '@common/state/stores';
 import { clearHistories } from '@common/state/history';
+import { setKeyboardPref } from '@common/lib/keyboardStyle';
 import { stubLayout } from './helpers';
 const rgbOf = (hex: string): string =>
   `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
@@ -225,7 +226,8 @@ describe('input line', () => {
     expect(e.sent.slice(-3).map((s) => s.text)).toEqual(['a', 'b', 'c']);
   });
 
-  it('applies emacs keys: Ctrl-A, Ctrl-K, Ctrl-Y', async () => {
+  it('applies emacs keys: Ctrl-A, Ctrl-K, Ctrl-Y (Classic TinyFugue keyboard: on a PC Ctrl-A selects all)', async () => {
+    setKeyboardPref('tf');
     await boot();
     await userEvent.keyboard('{Escape}');
     const box = screen.getByLabelText('Command input') as HTMLTextAreaElement;
@@ -235,6 +237,7 @@ describe('input line', () => {
     expect(box).toHaveValue('');
     await userEvent.keyboard('{Control>}y{/Control}');
     expect(box).toHaveValue('hello world');
+    setKeyboardPref('auto');
   });
 
   it('masks input for remote echo (password) and keeps it out of history', async () => {

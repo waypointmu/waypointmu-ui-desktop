@@ -5,12 +5,20 @@ import { setThemes } from '@common/themes';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach } from 'vitest';
 import { forgetFilesState } from '@common/files';
+import { clearDrafts } from '@common/lib/drafts';
 import { forgetBindings } from '../src/files/gmpp/binding';
 
 // the File Manager keeps its state for the next time it opens (in memory): every test starts without it
 beforeEach(() => {
   forgetFilesState();
   forgetBindings();
+  // an unsent line is kept per world now (and on disk): what one test typed must not come back in the next
+  clearDrafts();
+  try {
+    for (const k of Object.keys(window.localStorage)) if (k.startsWith('squat.input.')) window.localStorage.removeItem(k);
+  } catch {
+    /* no storage */
+  }
   try {
     window.sessionStorage.removeItem('wpf-sidebar-tab');
     window.sessionStorage.removeItem('wpmu.workbench.tab');

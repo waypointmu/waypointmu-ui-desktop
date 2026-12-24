@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { beforeEach } from 'vitest';
 import { forgetFilesState } from '@common/files';
 import { clearDrafts } from '@common/lib/drafts';
+import { resetHandoff } from '@common/lib/inputHandoff';
 import { forgetBindings } from '../src/files/gmpp/binding';
 
 // the File Manager keeps its state for the next time it opens (in memory): every test starts without it
@@ -14,6 +15,7 @@ beforeEach(() => {
   forgetBindings();
   // an unsent line is kept per world now (and on disk): what one test typed must not come back in the next
   clearDrafts();
+  resetHandoff();
   try {
     for (const k of Object.keys(window.localStorage)) if (k.startsWith('squat.input.')) window.localStorage.removeItem(k);
   } catch {

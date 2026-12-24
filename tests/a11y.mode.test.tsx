@@ -313,10 +313,7 @@ describe('activity in other worlds and the toolbar', () => {
     for (const n of ['Review output', 'Read last lines', 'Read newest line', 'Status', 'Time', 'Activity in other worlds', 'Stop speech', 'Accessibility manager', 'History', 'Preferences', 'Announcement rules', 'Turn off Accessibility mode'])
       expect(within(dlg).getByRole('button', { name: n })).toBeInTheDocument();
   });
-  // SKIPPED in the full file: it passes alone and after most other tests, but fails (the typed command is sent without opening the dialog)
-  // when it runs after 'Alt+Shift+A turns it on and off'; the order dependence appeared with the input-line changes of 2026-12-23 and is
-  // not understood yet. Run it by name to check the dialog itself.
-  it.skip('/accessibility rules opens the announcement rules dialog, which is labelled and holds the focus, and Escape returns to the input', { timeout: 30000 }, async () => {
+  it('/accessibility rules opens the announcement rules dialog, which is labelled and holds the focus, and Escape returns to the input', { timeout: 30000 }, async () => {
     await boot(true);
     input().focus();
     await userEvent.type(input(), '/accessibility rules{Enter}');

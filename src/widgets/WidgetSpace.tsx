@@ -36,6 +36,7 @@ import { useOfferedWidgets, type OfferedWidget } from '@common/widgets/sources';
 import { useModel } from '@common/model/store';
 import { RegionEditor } from './RegionEditor';
 import { WidgetsOwned } from '@common/widgets/owned';
+import { useCrowded } from '@common/widgets/headFit';
 import { migrate, toMigrate } from '@common/widgets/migrate';
 import { runWidgetCommand } from '@common/widgets/command';
 import { followUserWidgets, useUserWidgets } from '@common/widgets/userWidgets';
@@ -145,8 +146,9 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
   const byWorld = useUserWidgets((u) => u.by);
   const turnsOff = !!w && Object.values(byWorld).some((u) => u.widgets.some((x) => (x.name || x.id).toLowerCase() === w.title.toLowerCase()));
   const locked = layoutLocked || !!look?.locked;
-  const tool = (label: string, ic: ReactNode, run: () => void): ReactNode => (
-    <button type="button" aria-label={label} title={label} onClick={run}>
+  const [bar, crowdedBar] = useCrowded();
+  const tool = (label: string, ic: ReactNode, run: () => void, spare?: boolean): ReactNode => (
+    <button type="button" className={spare ? 'ws-spare' : undefined} aria-label={label} title={label} onClick={run}>
       {ic}
     </button>
   );
@@ -161,7 +163,8 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
     >
       {w && (
         <header
-          className="ws-title"
+          ref={bar}
+          className={crowdedBar ? 'ws-title ws-crowded' : 'ws-title'}
           data-testid="panel-title"
           data-panel={w.id}
           style={{ height: HEAD }}
@@ -204,9 +207,9 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
             </span>
           )}
           <span className="ws-tools">
-            {tool(collapsed ? `Open ${w.title}` : `Collapse ${w.title}`, collapsed ? ICONS.open : ICONS.collapse, () => onCollapse(w.id))}
-            {!locked && !floating && tool(`Float ${w.title}`, ICONS.float, () => onFloat(w.id))}
-            {!locked && w.popOut && tool(`Pop out ${w.title}`, ICONS.popout, w.popOut)}
+            {tool(collapsed ? `Open ${w.title}` : `Collapse ${w.title}`, collapsed ? ICONS.open : ICONS.collapse, () => onCollapse(w.id), true)}
+            {!locked && !floating && tool(`Float ${w.title}`, ICONS.float, () => onFloat(w.id), true)}
+            {!locked && w.popOut && tool(`Pop out ${w.title}`, ICONS.popout, w.popOut, true)}
             <button
               type="button"
               aria-label={`${w.title} options`}
@@ -600,7 +603,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
         <div
           ref={barRef}
           className={`ws-input${floatBox ? ' ws-input-float' : ''}`}
-          style={floatBox ? { left: floatBox.x * size.w, top: floatBox.y * size.h, width: floatBox.w * size.w, height: floatBox.h * size.h } : { left: solved.input.x, width: solved.input.w }}
+          style={floatBox ? { left: floatBox.x * size.w, top: floatBox.y * size.h, width: floatBox.w * size.w, height: floatBox.h * size.h } : { left: solved.input.x, width: solved.input.w, bottom: Math.max(0, size.h - solved.input.y - solved.input.h) }}
         >
           {floatBox && (
             <div className="ws-title ws-input-title" data-testid="input-bar-title" style={{ height: HEAD }} onPointerDown={a.locked ? undefined : moveFloat('move')}>

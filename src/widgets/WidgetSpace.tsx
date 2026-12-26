@@ -234,10 +234,12 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
   );
 }
 
-export function WidgetSpace({ session, main }: { session: string; main: ReactNode }) {
+export function WidgetSpace({ session, main, floatsOnly = false }: { session: string; main: ReactNode; floatsOnly?: boolean }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const size = useSize(el);
-  const offered = useOfferedWidgets(session);
+  const every = useOfferedWidgets(session);
+  // over a screen that is the whole console only what floats is shown
+  const offered = useMemo(() => (floatsOnly ? every.filter((w) => w.float) : every), [every, floatsOnly]);
   const stored = useWidgets((s) => s.by[session]);
   const edit = useWidgets((s) => (s.edit?.session === session ? s.edit : null));
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -330,7 +332,16 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   }, [session, stored, gameWidgets, size]);
 
   const ids = offered.map((w) => w.id).join('\n');
-  const a = useMemo(() => place(stored ?? defaultArrangement(), ids ? ids.split('\n') : []), [stored, ids]);
+  const a = useMemo(() => {
+    let x = stored ?? defaultArrangement();
+    // a window a script floats starts floating; once it has a place, the player's wins
+    for (const w of offered) {
+      if (!w.float || x.floats[w.id] || x.closed.includes(w.id) || regions(x.root).some((r) => r.tabs.includes(w.id))) continue;
+      x = floatAt(x, w.id, w.float);
+    }
+    return place(x, ids ? ids.split('\n') : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- offered is new on every change of a panel's content; its ids say when to place
+  }, [stored, ids]);
   const byId = useMemo(() => new Map(offered.map((w) => [w.id, w])), [offered]);
   const change = (f: (x: Arrangement) => Arrangement, keep = true): void => useWidgets.getState().change(session, () => f(a), keep);
 
@@ -567,14 +578,18 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
     onDrag: startDrag,
     onTab: (id: string) => change((x) => activateTab(x, id)),
     onFloat: floatOut,
-    onClose: (id: string) => change((x) => close(x, id)),
+    onClose: (id: string) => {
+      const dismiss = byId.get(id)?.dismiss;
+      if (dismiss) dismiss();
+      else change((x) => close(x, id));
+    },
     onCollapse: (id: string) => change((x) => toggleCollapsed(x, id)),
     onMenu: (id: string, x: number, y: number) => setWmenu({ id, x, y }),
     onFill: (region: string) => change((x) => toggleFill(x, region)),
   };
 
   // where each widget's content is drawn
-  const bodies = new Map<string, { box: Box; z: number; bare?: boolean }>();
+  const bodies = new Map<string, { box: Box; z: number; bare?: boolean; floating?: boolean }>();
   // without a title bar the content has the whole frame, which is drawn over it for the bar and the border
   const inside = (b: Box, bare: boolean): Box => {
     const head = bare ? 0 : HEAD;
@@ -599,7 +614,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
     const box = collapsed ? { ...f.box, h: HEAD } : f.box;
     const bare = !collapsed && isBare(a.look?.[f.w.id], [f.w], f.w);
     frames.push(<Frame key={`f:${f.w.id}`} {...frameProps} look={a.look?.[f.w.id]} box={box} tabs={[f.w]} active={f.w} collapsed={collapsed} floating z={bare ? 12 + n * 2 : 10 + n * 2} />);
-    if (!collapsed) bodies.set(f.w.id, { box: inside(box, bare), z: 11 + n * 2, bare });
+    if (!collapsed) bodies.set(f.w.id, { box: inside(box, bare), z: 11 + n * 2, bare, floating: true });
   });
 
   const target = drag ? dropAt(solved.leaves, a.mode, drag.x, drag.y) : null;
@@ -693,7 +708,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
             return (
               <div
                 key={w.id}
-                className={b?.bare ? 'ws-body ws-body-bare' : 'ws-body'}
+                className={b?.bare ? `ws-body ws-body-bare${b.floating ? ' ws-body-float' : ''}` : 'ws-body'}
                 data-widget-id={w.id}
                 role="region"
                 aria-label={w.title}

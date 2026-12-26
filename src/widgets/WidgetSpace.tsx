@@ -199,6 +199,7 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
                   }}
                   onClick={() => onTab(t.id)}
                 >
+                  {t.icon}
                   {t.title}
                   {t.mark}
                 </button>
@@ -206,6 +207,7 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
             </div>
           ) : (
             <span className="ws-name">
+              {w.icon}
               {w.title}
               {w.mark}
             </span>

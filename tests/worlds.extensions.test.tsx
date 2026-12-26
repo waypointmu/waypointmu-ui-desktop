@@ -20,8 +20,8 @@ const w = (id: string, name: string, extra: Partial<WorldConfig> = {}): WorldCon
 });
 
 const layoutField: WorldField = {
-  package: 'waypointmu/favlayouts',
-  key: 'waypointmu/favlayouts.layout',
+  package: 'c/waypointmu/favlayouts',
+  key: 'c/waypointmu/favlayouts.layout',
   id: 'layout',
   label: 'Use layout',
   type: 'select',
@@ -56,7 +56,7 @@ describe('world fields (pure)', () => {
     expect(fieldValue(base, layoutField)).toBe('');
     expect(fieldValue(base, onField)).toBe(false);
     const a = withFieldValue(base, layoutField, 'night');
-    expect(a.ext).toEqual({ 'waypointmu/favlayouts.layout': 'night' });
+    expect(a.ext).toEqual({ 'c/waypointmu/favlayouts.layout': 'night' });
     expect(base.ext).toBeUndefined();
     const b = withFieldValue(a, onField, true);
     expect(fieldValue(b, onField)).toBe(true);
@@ -96,7 +96,7 @@ describe('world manager: the Extensions group', () => {
     await userEvent.click(f.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].ext).toEqual({
-      'waypointmu/favlayouts.layout': 'night',
+      'c/waypointmu/favlayouts.layout': 'night',
       'x/y.on': true,
       'x/y.note': 'wolf',
     });

@@ -29,7 +29,7 @@ describe('game modules', () => {
 });
 
 describe('the editor entry points follow the package', () => {
-  const offer = { session: '', package: 'waypointmu/object-editor', id: 'object-editor', title: 'Object Editor', command: 'objedit', families: ['mush'] };
+  const offer = { session: '', package: 'c/waypointmu/object-editor', id: 'object-editor', title: 'Object Editor', command: 'objedit', families: ['mush'] };
   const sess = { id: 'w', state: 'connected', gameFamily: 'mush' } as never;
 
   it('the screen reaches a world only while the package offers it, for a game it is for', async () => {

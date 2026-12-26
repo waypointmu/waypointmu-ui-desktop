@@ -137,7 +137,7 @@ describe('items packages add to the menus', () => {
     const run = vi.fn();
     const items = packageQuickItems(
       [
-        cmd(1, 'Night', { menuPath: 'Layouts', package: 'waypointmu/favlayouts' }),
+        cmd(1, 'Night', { menuPath: 'Layouts', package: 'c/waypointmu/favlayouts' }),
         cmd(2, 'Off', { enabled: false }),
         cmd(3, '', {}),
         cmd(4, 'Sep', { separator: true }),
@@ -147,7 +147,7 @@ describe('items packages add to the menus', () => {
       run,
     );
     expect(items.map((i) => [i.id, i.group, i.label, i.hint])).toEqual([
-      ['pkg::1', 'Packages', 'Night', 'Layouts · waypointmu/favlayouts'],
+      ['pkg::1', 'Packages', 'Night', 'Layouts · c/waypointmu/favlayouts'],
       ['pkg:moon:6', 'Packages', 'Day', 'Ctrl+1'],
     ]);
     items[1].run();
@@ -177,7 +177,7 @@ describe('items packages add to the menus', () => {
     // added while the palette is open
     let added = 0;
     act(() => {
-      added = engine.addAppMenuItem({ name: 'Night watch', menuPath: 'Layouts', package: 'waypointmu/favlayouts' }).id;
+      added = engine.addAppMenuItem({ name: 'Night watch', menuPath: 'Layouts', package: 'c/waypointmu/favlayouts' }).id;
     });
     await userEvent.type(input, 'night');
     const opt = await within(dlg).findByRole('option', { name: /Night watch/ });

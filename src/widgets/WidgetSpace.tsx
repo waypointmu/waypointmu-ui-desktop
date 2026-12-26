@@ -139,6 +139,9 @@ interface FrameProps {
   z: number;
 }
 
+/** No title bar: the player's choice, else the package's. A stack keeps its bar, for its tabs. */
+const isBare = (look: Look | undefined, tabs: OfferedWidget[], w: OfferedWidget | undefined): boolean => look?.bare ?? (tabs.length === 1 && !!w?.bare);
+
 /** The frame of one region or float: its title bar, and the border round the body. */
 function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, look, onDrag, onTab, onFloat, onClose, onCollapse, onMenu, onFill, region, z }: FrameProps) {
   const w = active;
@@ -146,6 +149,7 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
   const byWorld = useUserWidgets((u) => u.by);
   const turnsOff = !!w && Object.values(byWorld).some((u) => u.widgets.some((x) => (x.name || x.id).toLowerCase() === w.title.toLowerCase()));
   const locked = layoutLocked || !!look?.locked;
+  const bare = isBare(look, tabs, w);
   const [bar, crowdedBar] = useCrowded();
   const tool = (label: string, ic: ReactNode, run: () => void, spare?: boolean): ReactNode => (
     <button type="button" className={spare ? 'ws-spare' : undefined} aria-label={label} title={label} onClick={run}>
@@ -154,7 +158,7 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
   );
   return (
     <div
-      className={`ws-frame${floating ? ' ws-floating' : ''}${w ? '' : ' ws-empty'}${locked ? ' ws-locked' : ''}${look?.bare ? ' ws-bare' : ''}`}
+      className={`ws-frame${floating ? ' ws-floating' : ''}${w ? '' : ' ws-empty'}${locked ? ' ws-locked' : ''}${bare ? ' ws-bare' : ''}`}
       data-testid="frame"
       data-region={region}
       data-panel={w?.id}
@@ -570,8 +574,12 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
   };
 
   // where each widget's content is drawn
-  const bodies = new Map<string, { box: Box; z: number }>();
-  const inside = (b: Box): Box => ({ x: b.x + 1, y: b.y + HEAD + 1, w: Math.max(0, b.w - 2), h: Math.max(0, b.h - HEAD - 2) });
+  const bodies = new Map<string, { box: Box; z: number; bare?: boolean }>();
+  // without a title bar the content has the whole frame, which is drawn over it for the bar and the border
+  const inside = (b: Box, bare: boolean): Box => {
+    const head = bare ? 0 : HEAD;
+    return { x: b.x + 1, y: b.y + head + 1, w: Math.max(0, b.w - 2), h: Math.max(0, b.h - head - 2) };
+  };
   const frames: ReactNode[] = [];
   const GAP = 3;
   for (const p of solved.leaves) {
@@ -582,14 +590,16 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
     const collapsed = !!w && a.collapsed.includes(w.id);
     if (collapsed && !all) box.h = HEAD;
     if (!w && !all) continue; // held open, but nothing to see: outlines are for while a widget is dragged
-    frames.push(<Frame key={`r:${p.leaf.id}`} {...frameProps} region={p.leaf.id} look={w && a.look?.[w.id]} box={box} tabs={tabs} active={w} collapsed={collapsed} floating={false} z={2} />);
-    if (w && !collapsed) bodies.set(w.id, { box: inside(box), z: 3 });
+    const bare = !collapsed && isBare(w && a.look?.[w.id], tabs, w);
+    frames.push(<Frame key={`r:${p.leaf.id}`} {...frameProps} region={p.leaf.id} look={w && a.look?.[w.id]} box={box} tabs={tabs} active={w} collapsed={collapsed} floating={false} z={bare ? 4 : 2} />);
+    if (w && !collapsed) bodies.set(w.id, { box: inside(box, bare), z: 3, bare });
   }
   floats.forEach((f, n) => {
     const collapsed = a.collapsed.includes(f.w.id);
     const box = collapsed ? { ...f.box, h: HEAD } : f.box;
-    frames.push(<Frame key={`f:${f.w.id}`} {...frameProps} look={a.look?.[f.w.id]} box={box} tabs={[f.w]} active={f.w} collapsed={collapsed} floating z={10 + n * 2} />);
-    if (!collapsed) bodies.set(f.w.id, { box: inside(box), z: 11 + n * 2 });
+    const bare = !collapsed && isBare(a.look?.[f.w.id], [f.w], f.w);
+    frames.push(<Frame key={`f:${f.w.id}`} {...frameProps} look={a.look?.[f.w.id]} box={box} tabs={[f.w]} active={f.w} collapsed={collapsed} floating z={bare ? 12 + n * 2 : 10 + n * 2} />);
+    if (!collapsed) bodies.set(f.w.id, { box: inside(box, bare), z: 11 + n * 2, bare });
   });
 
   const target = drag ? dropAt(solved.leaves, a.mode, drag.x, drag.y) : null;
@@ -683,7 +693,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
             return (
               <div
                 key={w.id}
-                className="ws-body"
+                className={b?.bare ? 'ws-body ws-body-bare' : 'ws-body'}
                 data-widget-id={w.id}
                 role="region"
                 aria-label={w.title}
@@ -741,7 +751,7 @@ export function WidgetSpace({ session, main }: { session: string; main: ReactNod
             at={wmenu}
             close={closeWmenu}
             groups={widgetMenu({
-              look: a.look?.[wmenu.id] ?? {},
+              look: { bare: byId.get(wmenu.id)!.bare, ...a.look?.[wmenu.id] },
               setLook: (c) => change((x) => setLook(x, wmenu.id, c)),
               floating: !!a.floats[wmenu.id],
               source: byId.get(wmenu.id)!.actions,

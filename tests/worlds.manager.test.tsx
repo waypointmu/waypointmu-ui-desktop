@@ -195,7 +195,7 @@ describe('world manager dialog', () => {
     await waitFor(() => expect(p).toHaveTextContent('AB:CD:EF'));
     await userEvent.click(within(p).getByRole('button', { name: 'Forget pin' }));
     await waitFor(() => expect(engine.pins.has('a')).toBe(false));
-    expect(screen.getByLabelText('Pinned certificate')).toHaveTextContent('No certificate pinned yet');
+    expect(screen.getByLabelText('Pinned certificate')).toHaveTextContent('No certificate accepted yet');
     expect(screen.getByRole('group', { name: 'Packages' })).toBeInTheDocument();
     const pk = await screen.findByTestId('wm-packages');
     await waitFor(() => expect(pk).toHaveTextContent('No packages in this world.'));

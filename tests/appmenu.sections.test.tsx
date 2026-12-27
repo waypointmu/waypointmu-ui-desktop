@@ -9,7 +9,7 @@ import type { MenuSection } from '@common/api/types';
 import { useUi } from '@common/state/stores';
 
 const recent: MenuSection = {
-  package: 'waypointmu/favlayouts',
+  package: 'c/waypointmu/favlayouts',
   id: 'recent',
   title: 'Recent',
   items: [
@@ -40,7 +40,7 @@ describe('contributed launcher sections', () => {
     expect(within(g).getByRole('button', { name: /Manage Layouts/ })).toBeInTheDocument();
     await userEvent.click(within(g).getByRole('button', { name: /Save Layout/ }));
     expect(close).toHaveBeenCalled();
-    expect(engine.sectionRuns).toEqual([{ pkg: 'waypointmu/favlayouts', section: 'recent', item: 'save' }]);
+    expect(engine.sectionRuns).toEqual([{ pkg: 'c/waypointmu/favlayouts', section: 'recent', item: 'save' }]);
   });
 
   it('is reached with the arrow keys like the other items', async () => {
@@ -77,6 +77,6 @@ describe('contributed launcher sections', () => {
     const items = sectionQuickItems([recent], run);
     expect(items.map((i) => i.label)).toEqual(['Night', 'Combat', 'Save Layout...', 'Load Layout...', 'Manage Layouts...']);
     items[2].run();
-    expect(run).toHaveBeenCalledWith('waypointmu/favlayouts', 'recent', 'save');
+    expect(run).toHaveBeenCalledWith('c/waypointmu/favlayouts', 'recent', 'save');
   });
 });

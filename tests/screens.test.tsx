@@ -13,7 +13,7 @@ import { NOT_A_MUSH, NOT_INSTALLED } from '@common/screens/objectEditor';
 import { resetScreens } from '@common/screens/store';
 import { stubLayout } from './helpers';
 
-const PKG = 'waypointmu/object-editor';
+const PKG = 'c/waypointmu/object-editor';
 let restore: () => void;
 let engine: MockEngine;
 beforeEach(() => {

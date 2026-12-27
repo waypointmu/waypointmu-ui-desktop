@@ -24,6 +24,7 @@ import {
   resizeSplit,
   solve,
   toggleCollapsed,
+  undock,
   setLook,
   TEXT,
   type Arrangement,
@@ -32,6 +33,7 @@ import {
   type DropTarget,
   type Region,
 } from '@common/widgets/tree';
+import { FLOAT_ONLY_BOX, fromScreenView, parseBlock, screenDrop, screenOf, screenPlace, screenView, type ScreenBlock } from '@common/widgets/screenDock';
 import { useOfferedWidgets, type OfferedWidget } from '@common/widgets/sources';
 import { useModel } from '@common/model/store';
 import { RegionEditor } from './RegionEditor';
@@ -136,6 +138,8 @@ interface FrameProps {
   onFill: (region: string) => void;
   /** the region this frame draws, when it is one */
   region?: string;
+  /** a screen block showing its own face: only the tabs */
+  plain?: boolean;
   z: number;
 }
 
@@ -143,7 +147,7 @@ interface FrameProps {
 const isBare = (look: Look | undefined, tabs: OfferedWidget[], w: OfferedWidget | undefined): boolean => look?.bare ?? (tabs.length === 1 && !!w?.bare);
 
 /** The frame of one region or float: its title bar, and the border round the body. */
-function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, look, onDrag, onTab, onFloat, onClose, onCollapse, onMenu, onFill, region, z }: FrameProps) {
+function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, look, onDrag, onTab, onFloat, onClose, onCollapse, onMenu, onFill, region, plain, z }: FrameProps) {
   const w = active;
   // the x of one of the player's own widgets turns it off in this world: say so
   const byWorld = useUserWidgets((u) => u.by);
@@ -212,7 +216,7 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
               {w.mark}
             </span>
           )}
-          <span className="ws-tools">
+          {!plain && <span className="ws-tools">
             {tool(collapsed ? `Open ${w.title}` : `Collapse ${w.title}`, collapsed ? ICONS.open : ICONS.collapse, () => onCollapse(w.id), true)}
             {!locked && !floating && tool(`Float ${w.title}`, ICONS.float, () => onFloat(w.id), true)}
             {!locked && w.popOut && tool(`Pop out ${w.title}`, ICONS.popout, w.popOut, true)}
@@ -229,19 +233,68 @@ function Frame({ box, tabs, active, collapsed, floating, locked: layoutLocked, l
               {ICONS.more}
             </button>
             {!locked && tool(turnsOff ? `Turn off ${w.title} in this world` : `Close ${w.title}`, ICONS.close, () => onClose(w.id))}
-          </span>
+          </span>}
         </header>
       )}
     </div>
   );
 }
 
+const BLOCK_TAB = 'screen:';
+
+type Block = ScreenBlock & { box: Box };
+
+const blockAt = (blocks: readonly Block[], x: number, y: number): Block | undefined => blocks.find((b) => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
+
+/** The screen's marked blocks as they are drawn, relative to the space. The game text is never one. */
+function useScreenBlocks(el: HTMLElement | null): Block[] {
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  useLayoutEffect(() => {
+    if (!el) {
+      setBlocks([]);
+      return undefined;
+    }
+    let was = '';
+    let frame = 0;
+    const measure = (): void => {
+      frame = 0;
+      const o = el.getBoundingClientRect();
+      const next = [...el.querySelectorAll<HTMLElement>('[data-wpmu-region]')]
+        .filter((n) => !n.querySelector('[data-gp-textport]'))
+        .map((n) => {
+          const r = n.getBoundingClientRect();
+          return { ...parseBlock(n.dataset.wpmuRegion ?? ''), box: { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height } };
+        })
+        .filter((b) => b.name && b.box.w > 0 && b.box.h > 0);
+      const text = JSON.stringify(next);
+      if (text === was) return;
+      was = text;
+      setBlocks(next);
+    };
+    const later = (): void => void (frame ||= requestAnimationFrame(measure));
+    measure();
+    const changed = new MutationObserver(later);
+    changed.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'data-wpmu-region'] });
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later);
+    resized?.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      changed.disconnect();
+      resized?.disconnect();
+    };
+  }, [el]);
+  return blocks;
+}
+
 export function WidgetSpace({ session, main, floatsOnly = false }: { session: string; main: ReactNode; floatsOnly?: boolean }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const size = useSize(el);
-  const every = useOfferedWidgets(session);
-  // over a screen that is the whole console only what floats is shown
-  const offered = useMemo(() => (floatsOnly ? every.filter((w) => w.float) : every), [every, floatsOnly]);
+  const offered = useOfferedWidgets(session);
+  // over a screen that is the whole console (floatsOnly) the screen's marked blocks are the only
+  // places to dock, and what the player does there is kept per screen (screenDock.ts)
+  const whole_screen = useGplus((s) => (floatsOnly ? s.by[session]?.model.screens?.find((sc) => JSON.stringify(sc.nodes?.[0]?.props ?? {}).includes('-wpmu-console:whole')) : undefined));
+  const screenKey = floatsOnly ? `${whole_screen?.package ?? ''}/${whole_screen?.id ?? ''}` : '';
+  const blocks = useScreenBlocks(floatsOnly ? el : null);
   const stored = useWidgets((s) => s.by[session]);
   const edit = useWidgets((s) => (s.edit?.session === session ? s.edit : null));
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -334,18 +387,25 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
   }, [session, stored, gameWidgets, size]);
 
   const ids = offered.map((w) => w.id).join('\n');
+  const placedOnScreen = floatsOnly ? screenPlace(screenOf(stored ?? defaultArrangement(), screenKey), offered, blocks, whole_screen?.package ?? '') : null;
   const a = useMemo(() => {
     let x = stored ?? defaultArrangement();
+    if (placedOnScreen) return screenView(x, screenKey, placedOnScreen.floats);
     // a window a script floats starts floating; once it has a place, the player's wins
     for (const w of offered) {
-      if (!w.float || x.floats[w.id] || x.closed.includes(w.id) || regions(x.root).some((r) => r.tabs.includes(w.id))) continue;
-      x = floatAt(x, w.id, w.float);
+      const float = w.float ?? (w.floatOnly ? FLOAT_ONLY_BOX : undefined);
+      if (!float || x.floats[w.id] || x.closed.includes(w.id) || regions(x.root).some((r) => r.tabs.includes(w.id))) continue;
+      x = floatAt(x, w.id, float);
     }
-    return place(x, ids ? ids.split('\n') : []);
+    x = place(x, ids ? ids.split('\n') : []);
+    return undock(x, Object.fromEntries(offered.filter((w) => w.floatOnly).map((w) => [w.id, w.float ?? FLOAT_ONLY_BOX])));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- offered is new on every change of a panel's content; its ids say when to place
-  }, [stored, ids]);
+  }, [stored, ids, screenKey, JSON.stringify(placedOnScreen?.floats)]);
+  const floatOnly = (id: string): boolean => !!offered.find((w) => w.id === id)?.floatOnly;
+  /** keeps a changed arrangement: on a screen, as that screen's */
+  const commit = (next: Arrangement, keep = true): void => useWidgets.getState().change(session, (base) => (floatsOnly ? fromScreenView(base, next, screenKey) : next), keep);
   const byId = useMemo(() => new Map(offered.map((w) => [w.id, w])), [offered]);
-  const change = (f: (x: Arrangement) => Arrangement, keep = true): void => useWidgets.getState().change(session, () => f(a), keep);
+  const change = (f: (x: Arrangement) => Arrangement, keep = true): void => commit(f(a), keep);
 
   // /widget, typed or from a script
   const engine = useUi((s) => s.engine);
@@ -358,14 +418,14 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
       else if (!useWidgets.getState().undo(session)) useUi.getState().toast('warn', '/widget: nothing to put back');
       return;
     }
-    if (r.next) useWidgets.getState().change(session, () => r.next!);
+    if (r.next) commit(r.next);
     if (r.say) useUi.getState().toast(r.refused ? 'warn' : 'info', r.say);
   };
   useEffect(() => engine?.on?.('widget-command', (p) => commandRef.current(p.args)), [engine]);
   // a window of one of the player's widgets starts in the region its definition names
   const mine = useUserWidgets((s) => s.by[session]);
   useEffect(() => {
-    if (!mine || !size.w || !stored) return;
+    if (!mine || !size.w || !stored || floatsOnly) return;
     for (const u of mine.widgets) {
       if (!u.region) continue;
       for (const win of u.windows ?? []) {
@@ -430,13 +490,15 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
   };
   useEffect(() => registerZones(session, () => zonesRef.current()), [session]);
 
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
   const solvedRef = useRef(solved);
   solvedRef.current = solved;
   const aRef = useRef(a);
   aRef.current = a;
 
   const startDrag = (w: OfferedWidget, e: ReactPointer): void => {
-    if (e.button !== 0 || !el || edit || aRef.current.look?.[w.id]?.locked) return;
+    if (e.button !== 0 || !el || edit || w.id.startsWith(BLOCK_TAB) || aRef.current.look?.[w.id]?.locked) return;
     const r = el.getBoundingClientRect();
     const from = { x: e.clientX, y: e.clientY };
     const wasFloat = aRef.current.floats[w.id];
@@ -455,7 +517,7 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
         if (x < 0 || y < 0 || x > r.width || y > r.height) return;
         const cur = aRef.current;
         // Alt or Ctrl held as it is let go: it floats there, whatever is under it
-        const t: DropTarget = u.altKey || u.ctrlKey ? { op: 'float' } : dropAt(solvedRef.current.leaves, cur.mode, x, y);
+        const t: DropTarget = u.altKey || u.ctrlKey || floatOnly(w.id) || floatsOnly ? { op: 'float' } : dropAt(solvedRef.current.leaves, cur.mode, x, y);
         const f = cur.floats[w.id];
         const next =
           t.op === 'tab'
@@ -468,7 +530,11 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
                   w: f?.w ?? Math.min(0.6, 340 / r.width),
                   h: f?.h ?? Math.min(0.7, 300 / r.height),
                 });
-        useWidgets.getState().change(session, () => keepDrawn({ ...next, collapsed: next.collapsed }));
+        if (!floatsOnly) return commit(keepDrawn({ ...next, collapsed: next.collapsed }));
+        const block = u.altKey || u.ctrlKey || floatOnly(w.id) ? undefined : blockAt(blocksRef.current, x, y);
+        const s = screenOf(cur, screenKey);
+        const dropped = screenDrop(s, w.id, block ? { block: block.name } : { float: next.floats[w.id]! });
+        commit({ ...cur, floats: dropped.floats, closed: dropped.closed, screens: { ...cur.screens, [screenKey]: dropped } });
       },
     );
   };
@@ -572,7 +638,10 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
     const h = Math.min(0.6, 300 / Math.max(1, size.h));
     const w = Math.min(0.6, 340 / Math.max(1, size.w));
     const n = Object.keys(a.floats).length;
-    change((x) => floatAt(x, id, { x: Math.max(0, text.x / size.w + (text.w / size.w - w) / 2 + n * 0.02), y: 0.12 + n * 0.03, w, h }));
+    const box = { x: Math.max(0, text.x / size.w + (text.w / size.w - w) / 2 + n * 0.02), y: 0.12 + n * 0.03, w, h };
+    // off a screen block: the dock is forgotten, or it would be put straight back
+    if (floatsOnly) return commit({ ...a, floats: { ...a.floats, [id]: box }, screens: { ...a.screens, [screenKey]: screenDrop(screenOf(a, screenKey), id, { float: box }) } });
+    change((x) => floatAt(x, id, box));
   };
 
   const frameProps = {
@@ -619,7 +688,27 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
     if (!collapsed) bodies.set(f.w.id, { box: inside(box, bare), z: 11 + n * 2, bare, floating: true });
   });
 
-  const target = drag ? dropAt(solved.leaves, a.mode, drag.x, drag.y) : null;
+  // widgets docked in the screen's blocks: tabs over the block, whose own face is the first of them
+  if (placedOnScreen) {
+    const front = placedOnScreen.front;
+    const pick = (name: string, id: string): void => {
+      const s = screenOf(a, screenKey);
+      commit({ ...a, screens: { ...a.screens, [screenKey]: { ...s, front: { ...s.front, [name]: id.startsWith(BLOCK_TAB) ? '' : id } } } });
+    };
+    for (const block of blocks) {
+      const docked = (placedOnScreen.docked[block.name] ?? []).map((id) => byId.get(id)).filter((w): w is OfferedWidget => !!w);
+      if (docked.length === 0) continue;
+      const face: OfferedWidget = { id: `${BLOCK_TAB}${block.name}`, title: block.name, content: null };
+      const active = docked.find((w) => w.id === front[block.name]) ?? face;
+      const own = active === face;
+      const box = own ? { ...block.box, h: HEAD } : block.box;
+      frames.push(<Frame key={`s:${block.name}`} {...frameProps} onTab={(id) => pick(block.name, id)} region={block.name} plain={own} look={a.look?.[active.id]} box={box} tabs={[face, ...docked]} active={active} collapsed={own} floating={false} z={5} />);
+      if (!own) bodies.set(active.id, { box: inside(box, false), z: 6 });
+    }
+  }
+
+  const target = drag && !floatsOnly && !floatOnly(drag.id) ? dropAt(solved.leaves, a.mode, drag.x, drag.y) : null;
+  const onBlock = drag && floatsOnly && !floatOnly(drag.id) ? blockAt(blocks, drag.x, drag.y) : undefined;
 
   return (
     <WidgetsOwned.Provider value>
@@ -736,7 +825,12 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
           )}
         {drag && (
           <div className="ws-drop-layer" data-testid="drop-layer" aria-hidden="true">
-            {solved.leaves.map((p) =>
+            {floatsOnly && !floatOnly(drag.id) && blocks.map((b) => (
+              <div key={`s:${b.name}`} className={`ws-target${onBlock?.name === b.name ? ' on' : ''}`} data-testid="drop-zone" data-zone="block" data-region={b.name} style={{ left: b.box.x, top: b.box.y, width: b.box.w, height: b.box.h }}>
+                <span>{b.name}</span>
+              </div>
+            ))}
+            {!floatsOnly && !floatOnly(drag.id) && solved.leaves.map((p) =>
               p.leaf.kind === 'region' ? (
                 <div
                   key={p.leaf.id}
@@ -756,7 +850,7 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
             {target?.op === 'split' && <div className="ws-split" data-testid="drop-split" data-zone="split" data-edge={target.edge} style={{ left: target.box.x, top: target.box.y, width: target.box.w, height: target.box.h }} />}
             <div className="ws-chip" style={{ left: drag.x + 14, top: drag.y + 16 }}>
               {drag.title}
-              {target?.op === 'float' && <small>float here</small>}
+              {(target?.op === 'float' || floatOnly(drag.id) || (floatsOnly && !onBlock)) && <small>float here</small>}
               {target?.op === 'split' && <small>new region {target.edge === 'top' ? 'above' : target.edge === 'bottom' ? 'below' : `on the ${target.edge}`}</small>}
             </div>
           </div>

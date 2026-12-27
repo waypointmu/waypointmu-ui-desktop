@@ -8,6 +8,7 @@ import { MockEngine } from '@common/api/mock';
 import type { GplusView } from '@common/api/gplus';
 import type { Settings } from '@common/api/types';
 import { GplusFrame } from '@common/gplus/GplusFrame';
+import { BarSlot } from '@common/gplus/barSlot';
 import { dockSize, groups, inTextport, indexAt, tooSmall, playerPlaces, snap, textMinimum, textPlacement, zoneAt } from '@common/gplus/geometry';
 import { MIN_LINES, inputPixels, storedHeight, withHeight } from '@common/lib/inputsize';
 import { followGplus, useGplus } from '@common/gplus/store';
@@ -185,6 +186,23 @@ describe('the window around the text', () => {
     expect(screen.queryByRole('region', { name: 'Health' })).toBeNull();
     expect(screen.getByLabelText('input line')).toBe(input);
     expect(mounts).toBe(1);
+  });
+
+  it('draws the bar once, in the workspace’s strip, in every view', () => {
+    const strip = document.body.appendChild(document.createElement('div'));
+    render(
+      <BarSlot.Provider value={strip}>
+        <GplusFrame session="s1">
+          <Text />
+        </GplusFrame>
+      </BarSlot.Provider>,
+    );
+    for (const [i, presentation] of (['immersive', 'widgets', 'text'] as const).entries()) {
+      show({ model: model({ rev: i + 1, presentation }) });
+      const bar = screen.getByRole('toolbar', { name: 'Layout controls' });
+      expect(strip).toContainElement(bar);
+    }
+    strip.remove();
   });
 
   it('reports clicks and offers, and never arranges by itself', () => {

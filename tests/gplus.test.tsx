@@ -160,6 +160,7 @@ describe('the window around the text', () => {
     mounts = 0;
     useGplus.getState().reset();
     engine = new MockEngine();
+    engine.gplusShown = () => Promise.resolve(); // the frame's "can the player see it" report is not one of these calls
     useUi.setState({ engine });
     off = followGplus(engine);
   });

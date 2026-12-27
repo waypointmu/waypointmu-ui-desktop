@@ -146,9 +146,17 @@ describe('dock frame', () => {
     const r2 = render(<DockFrame session="w" activate={() => undefined} main={null} />);
     const map2 = r2.container.querySelector('[data-window="map"]') as HTMLElement;
     expect(map2.querySelector('.mw-window-title')).toBeNull();
-    expect(map2.querySelectorAll('.mw-handle')).toHaveLength(0);
+    // bare: the client still gives a close button and one resize corner, unless the window may not be resized
+    expect(map2.querySelectorAll('.mw-handle')).toHaveLength(1);
+    expect(map2.querySelector('.mw-bare-close')).not.toBeNull();
+    r2.unmount();
+    useModel.setState({ panels: { w: [pv('map', { chrome: 'none', noResize: true })] } });
+    const r3 = render(<DockFrame session="w" activate={() => undefined} main={null} />);
+    expect(r3.container.querySelectorAll('[data-window="map"] .mw-handle')).toHaveLength(0);
+    r3.unmount();
     useModel.setState({ panels: { w: [pv('map', { chrome: 'title', noResize: true })] } });
-    expect(map2.querySelectorAll('.mw-handle')).toHaveLength(0);
+    const r4 = render(<DockFrame session="w" activate={() => undefined} main={null} />);
+    expect(r4.container.querySelectorAll('[data-window="map"] .mw-handle')).toHaveLength(0);
   });
 
   it("a float's resize goes to the window manager's gesture model first, then places it itself", async () => {

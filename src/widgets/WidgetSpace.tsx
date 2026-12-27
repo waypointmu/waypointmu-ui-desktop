@@ -38,6 +38,7 @@ import { useOfferedWidgets, type OfferedWidget } from '@common/widgets/sources';
 import { useModel } from '@common/model/store';
 import { RegionEditor } from './RegionEditor';
 import { WidgetsOwned } from '@common/widgets/owned';
+import { besideScreen } from '@common/widgets/beside';
 import { useCrowded } from '@common/widgets/headFit';
 import { migrate, toMigrate } from '@common/widgets/migrate';
 import { runWidgetCommand } from '@common/widgets/command';
@@ -289,10 +290,19 @@ function useScreenBlocks(el: HTMLElement | null): Block[] {
   return blocks;
 }
 
-export function WidgetSpace({ session, main, floatsOnly = false }: { session: string; main: ReactNode; floatsOnly?: boolean }) {
+/** `onlyBeside`: the game's screen is the whole console, and only the widgets the player keeps beside
+ * it are placed. */
+export function WidgetSpace({ session, main, floatsOnly = false, onlyBeside = false }: { session: string; main: ReactNode; floatsOnly?: boolean; onlyBeside?: boolean }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const size = useSize(el);
-  const shown = useOfferedWidgets(session);
+  const every = useOfferedWidgets(session);
+  const immersive = useGplus((s) => s.by[session]?.model.presentation === 'immersive');
+  const beside = besideScreen(useUserWidgets((u) => u.by[session]?.widgets));
+  const modeOf = (w: OfferedWidget): 'dock' | 'float' | undefined => beside.get(w.id) ?? (w.pkg ? beside.get(w.pkg) : undefined);
+  // one kept floating beside the game's screen floats over it while that screen shows
+  const shown = (onlyBeside ? every.filter((w) => modeOf(w)) : every).map((w) =>
+    immersive && modeOf(w) === 'float' ? { ...w, floatOnly: true, float: w.float ?? { x: 0.68, y: 0.06, w: 0.3, h: 0.4 } } : w,
+  );
   // over a screen that is the whole console (floatsOnly) the screen's marked blocks are the only
   // places to dock, and what the player does there is kept per screen (screenDock.ts)
   const whole_screen = useGplus((s) => (floatsOnly ? s.by[session]?.model.screens?.find((sc) => JSON.stringify(sc.nodes?.[0]?.props ?? {}).includes('-wpmu-console:whole')) : undefined));
@@ -411,7 +421,7 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
     x = place(x, ids ? ids.split('\n') : []);
     return undock(x, Object.fromEntries(offered.filter((w) => w.floatOnly && w.float).map((w) => [w.id, w.float!])));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- offered is new on every change of a panel's content; its ids say when to place
-  }, [stored, ids, screenKey, JSON.stringify(placedOnScreen?.floats)]);
+  }, [stored, ids, screenKey, JSON.stringify(placedOnScreen?.floats), offered.map((w) => !!w.floatOnly).join()]);
   const floatOnly = (id: string): boolean => !!offered.find((w) => w.id === id)?.floatOnly;
   /** keeps a changed arrangement: on a screen, as that screen's */
   const commit = (next: Arrangement, keep = true): void => useWidgets.getState().change(session, (base) => (floatsOnly ? fromScreenView(base, next, screenKey) : next), keep);
@@ -880,6 +890,7 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
           <WidgetMenu
             key={wmenu.id}
             name={byId.get(wmenu.id)!.title}
+            from={byId.get(wmenu.id)!.pkg}
             at={wmenu}
             close={closeWmenu}
             groups={widgetMenu({

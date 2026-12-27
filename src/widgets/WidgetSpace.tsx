@@ -33,7 +33,7 @@ import {
   type DropTarget,
   type Region,
 } from '@common/widgets/tree';
-import { FLOAT_ONLY_BOX, fromScreenView, parseBlock, screenDrop, screenOf, screenPlace, screenView, type ScreenBlock } from '@common/widgets/screenDock';
+import { fromScreenView, parseBlock, screenDrop, screenOf, screenPlace, screenView, type ScreenBlock } from '@common/widgets/screenDock';
 import { useOfferedWidgets, type OfferedWidget } from '@common/widgets/sources';
 import { useModel } from '@common/model/store';
 import { RegionEditor } from './RegionEditor';
@@ -112,6 +112,9 @@ interface Drag {
   /** pointer, relative to the space */
   x: number;
   y: number;
+  /** how far the pointer has gone: what is dragged is drawn that far from its place */
+  dx: number;
+  dy: number;
 }
 
 function DividerHandle({ d, onDown }: { d: Divider; onDown: (e: ReactPointer) => void }) {
@@ -289,7 +292,7 @@ function useScreenBlocks(el: HTMLElement | null): Block[] {
 export function WidgetSpace({ session, main, floatsOnly = false }: { session: string; main: ReactNode; floatsOnly?: boolean }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const size = useSize(el);
-  const offered = useOfferedWidgets(session);
+  const shown = useOfferedWidgets(session);
   // over a screen that is the whole console (floatsOnly) the screen's marked blocks are the only
   // places to dock, and what the player does there is kept per screen (screenDock.ts)
   const whole_screen = useGplus((s) => (floatsOnly ? s.by[session]?.model.screens?.find((sc) => JSON.stringify(sc.nodes?.[0]?.props ?? {}).includes('-wpmu-console:whole')) : undefined));
@@ -386,6 +389,14 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
     useWidgets.getState().change(session, (x) => migrate(x, gameWidgets, size));
   }, [session, stored, gameWidgets, size]);
 
+  // the window manager's room is the game text, not this space: a float that says its size in pixels is that
+  // size here, not that share of the text
+  const offered = !size.w ? shown : shown.map((w) => {
+    if (!w.float || !w.px) return w;
+    const fw = Math.min(1, (w.px.w + 2) / size.w);
+    const fh = Math.min(1, (w.px.h + (w.bare ? 2 : HEAD + 2)) / size.h);
+    return { ...w, float: { x: (1 - fw) / 2, y: (1 - fh) / 2, w: fw, h: fh } };
+  });
   const ids = offered.map((w) => w.id).join('\n');
   const placedOnScreen = floatsOnly ? screenPlace(screenOf(stored ?? defaultArrangement(), screenKey), offered, blocks, whole_screen?.package ?? '') : null;
   const a = useMemo(() => {
@@ -393,12 +404,12 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
     if (placedOnScreen) return screenView(x, screenKey, placedOnScreen.floats);
     // a window a script floats starts floating; once it has a place, the player's wins
     for (const w of offered) {
-      const float = w.float ?? (w.floatOnly ? FLOAT_ONLY_BOX : undefined);
+      const float = w.float;
       if (!float || x.floats[w.id] || x.closed.includes(w.id) || regions(x.root).some((r) => r.tabs.includes(w.id))) continue;
       x = floatAt(x, w.id, float);
     }
     x = place(x, ids ? ids.split('\n') : []);
-    return undock(x, Object.fromEntries(offered.filter((w) => w.floatOnly).map((w) => [w.id, w.float ?? FLOAT_ONLY_BOX])));
+    return undock(x, Object.fromEntries(offered.filter((w) => w.floatOnly && w.float).map((w) => [w.id, w.float!])));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- offered is new on every change of a panel's content; its ids say when to place
   }, [stored, ids, screenKey, JSON.stringify(placedOnScreen?.floats)]);
   const floatOnly = (id: string): boolean => !!offered.find((w) => w.id === id)?.floatOnly;
@@ -507,7 +518,7 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
     track(
       (m) => {
         moved ||= Math.abs(m.clientX - from.x) + Math.abs(m.clientY - from.y) > 5;
-        if (moved) setDrag({ id: w.id, title: w.title, x: m.clientX - r.left, y: m.clientY - r.top });
+        if (moved) setDrag({ id: w.id, title: w.title, x: m.clientX - r.left, y: m.clientY - r.top, dx: m.clientX - from.x, dy: m.clientY - from.y });
       },
       (u) => {
         setDrag(null);
@@ -803,7 +814,11 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
                 data-widget-id={w.id}
                 role="region"
                 aria-label={w.title}
-                style={b ? { left: b.box.x, top: b.box.y, width: b.box.w, height: b.box.h, zIndex: b.z, opacity: a.floats[w.id] ? look?.opacity : undefined } : { display: 'none' }}
+                style={
+                  drag?.id === w.id
+                    ? { left: (b?.box.x ?? drag.x - 60) + (b ? drag.dx : 0), top: (b?.box.y ?? drag.y + 16) + (b ? drag.dy : 0), width: b?.box.w ?? 340, height: b?.box.h ?? 240, zIndex: 1000, opacity: 0.7, pointerEvents: 'none' }
+                    : b ? { left: b.box.x, top: b.box.y, width: b.box.w, height: b.box.h, zIndex: b.z, opacity: a.floats[w.id] ? look?.opacity : undefined } : { display: 'none' }
+                }
               >
                 {/* text size scales the whole content: a package's parts are sized in pixels */}
                 <div className="ws-content" style={look?.text ? { zoom: look.text / USUAL_TEXT } : undefined}>
@@ -848,7 +863,13 @@ export function WidgetSpace({ session, main, floatsOnly = false }: { session: st
               ) : null,
             )}
             {target?.op === 'split' && <div className="ws-split" data-testid="drop-split" data-zone="split" data-edge={target.edge} style={{ left: target.box.x, top: target.box.y, width: target.box.w, height: target.box.h }} />}
-            <div className="ws-chip" style={{ left: drag.x + 14, top: drag.y + 16 }}>
+            <div
+              className="ws-chip"
+              style={(() => {
+                const b = bodies.get(drag.id)?.box;
+                return { left: (b?.x ?? drag.x - 60) + (b ? drag.dx : 0), top: (b?.y ?? drag.y + 16) + (b ? drag.dy : 0) - HEAD, width: b?.w ?? 340, height: HEAD, zIndex: 1001, opacity: 0.9, boxSizing: 'border-box' };
+              })()}
+            >
               {drag.title}
               {(target?.op === 'float' || floatOnly(drag.id) || (floatsOnly && !onBlock)) && <small>float here</small>}
               {target?.op === 'split' && <small>new region {target.edge === 'top' ? 'above' : target.edge === 'bottom' ? 'below' : `on the ${target.edge}`}</small>}

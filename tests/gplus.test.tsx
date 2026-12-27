@@ -245,21 +245,111 @@ describe('the window around the text', () => {
     fireEvent.keyDown(window, { key: 'F4' });
     expect(document.querySelector('.gpf-area')).toHaveClass('gpf-away');
     expect(document.querySelector('.gpf-awayslot')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Show widgets F4' })).toHaveAttribute('aria-pressed', 'true');
+    const textOnly = () => screen.getByRole('button', { name: 'Text Only' });
+    const immersive = () => screen.getByRole('button', { name: 'Immersive View' });
+    const widgets = () => screen.getByRole('button', { name: 'Widgets' });
+    expect(textOnly()).toHaveAttribute('aria-pressed', 'true');
+    expect(textOnly()).toHaveAttribute('title', 'Only the game text is shown (F4 brings the widgets back)');
     expect(screen.getByLabelText('input line')).toBe(input);
-    // the text view has nothing to hide; the choice is kept across views and screens
+    // no immersive screen here: it says why and does nothing
+    expect(immersive()).toHaveAttribute('aria-disabled', 'true');
+    expect(immersive()).toHaveAttribute('title', 'This game offers no immersive screen here');
+    fireEvent.click(immersive());
+    fireEvent.click(textOnly());
+    expect(engine.gplusCalls).toEqual([]);
+    expect(document.querySelector('.gpf-away')).not.toBeNull();
+    // in the text view the switch stays, with Text Only pressed
     show({ model: model({ rev: 3, presentation: 'text' }) });
-    expect(screen.queryByRole('button', { name: /widgets F4|screen F4/ })).toBeNull();
+    expect(textOnly()).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelector('.gpf-away')).toBeNull();
-    show({ model: model({ rev: 4, presentation: 'immersive' }) });
-    expect(screen.getByRole('button', { name: 'Show screen F4' })).toBeInTheDocument();
-    show({ model: model({ rev: 5 }) });
-    fireEvent.click(screen.getByRole('button', { name: 'Show widgets F4' }));
+    // Widgets brings them back, without changing a view that is widgets already
+    show({ model: model({ rev: 4 }) });
+    expect(widgets()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(widgets());
     expect(document.querySelector('.gpf-away')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Hide widgets F4' })).toBeInTheDocument();
+    expect(engine.gplusCalls).toEqual([]);
+    expect(widgets()).toHaveAttribute('aria-pressed', 'true');
+    expect(textOnly()).toHaveAttribute('title', 'Hide the widgets (F4)');
     expect(screen.getByRole('region', { name: 'Health' })).toBeInTheDocument();
     expect(health).toBeDefined();
     expect(mounts).toBe(1);
+  });
+
+  it('ticks the widgets shown from the Widgets button of the widgets view', async () => {
+    engine.gplusWidgets = [
+      { id: 'health', package: 'p', name: 'Health', zone: 'right', styles: [], style: '', chosen: true },
+      { id: 'log', package: 'p', name: 'Ship log', zone: 'right', styles: [], style: '', chosen: false },
+    ];
+    render(
+      <GplusFrame session="s1">
+        <Text />
+      </GplusFrame>,
+    );
+    const button = () => screen.getByRole('button', { name: 'Widgets' });
+    const dialog = () => screen.queryByRole('dialog', { name: 'Widgets shown here' });
+    show({ model: model() });
+    expect(button()).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(button());
+    const list = dialog()!;
+    const log = await within(list).findByRole('checkbox', { name: 'Ship log' });
+    expect(log).not.toBeChecked();
+    expect(within(list).getByRole('checkbox', { name: 'Health' })).toBeChecked();
+    fireEvent.click(log);
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Health' }));
+    expect(engine.gplusCalls).toEqual([
+      ['arrange', 's1', { op: 'choose', id: 'log' }],
+      ['arrange', 's1', { op: 'remove', id: 'health' }],
+    ]);
+    // still open after ticking
+    expect(dialog()).not.toBeNull();
+    fireEvent.keyDown(list, { key: 'Escape' });
+    expect(dialog()).toBeNull();
+    // from the input line and back to it
+    const input = screen.getByLabelText('input line');
+    input.focus();
+    fireEvent.click(button());
+    await within(dialog()!).findByRole('checkbox', { name: 'Health' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(input);
+    // outside the widgets view it is a plain button that switches to it
+    show({ model: model({ rev: 2, presentation: 'immersive', available: ['immersive', 'widgets', 'text'] }) });
+    expect(button()).not.toHaveAttribute('aria-haspopup');
+    fireEvent.click(button());
+    expect(engine.gplusCalls.pop()).toEqual(['arrange', 's1', { op: 'view', value: 'widgets' }]);
+    expect(dialog()).toBeNull();
+  });
+
+  it('switches between the immersive view and text only', () => {
+    render(
+      <GplusFrame session="s1">
+        <Text />
+      </GplusFrame>,
+    );
+    const available: GpModel['available'] = ['immersive', 'widgets', 'text'];
+    const textOnly = () => screen.getByRole('button', { name: 'Text Only' });
+    const immersive = () => screen.getByRole('button', { name: 'Immersive View' });
+    show({ model: model({ available }) });
+    expect(immersive()).toHaveAttribute('aria-pressed', 'false');
+    expect(textOnly()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(textOnly());
+    expect(textOnly()).toHaveAttribute('aria-pressed', 'true');
+    expect(engine.gplusCalls).toEqual([]);
+    // unhides, and sets this place to the immersive screen
+    fireEvent.click(immersive());
+    expect(document.querySelector('.gpf-away')).toBeNull();
+    expect(engine.gplusCalls).toEqual([['arrange', 's1', { op: 'view', value: 'immersive' }]]);
+    show({ model: model({ rev: 2, available, presentation: 'immersive' }) });
+    expect(immersive()).toHaveAttribute('aria-pressed', 'true');
+    // hidden and back without changing the view
+    fireEvent.click(textOnly());
+    fireEvent.click(immersive());
+    expect(document.querySelector('.gpf-away')).toBeNull();
+    expect(engine.gplusCalls).toHaveLength(1);
+    // the text view chosen in Layout keeps the switch, so there is a way back
+    show({ model: model({ rev: 3, available, presentation: 'text' }) });
+    expect(textOnly()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(immersive());
+    expect(engine.gplusCalls).toHaveLength(2);
   });
 
   it('offers only the views the engine lists, and no tabs for one', () => {

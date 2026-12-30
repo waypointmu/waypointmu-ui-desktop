@@ -11,14 +11,19 @@ import {
   type PausedParams,
   type Scope,
   type Script,
-  type Source,
+  type Source as ProtoSource,
   type TraceEvent,
   type Watch,
   type Location,
 } from './proto';
 import { errText } from './errtext';
+import { useDevTools } from '@common/devtools/store';
 
 const TRACE_KEEP = 20000;
+
+/** A script's text. synthetic: the engine has no file or macro for it (a typed line), so this is
+ * the statement the paused frame is at. */
+export type Source = ProtoSource & { synthetic?: boolean };
 
 export interface DebugState {
   target: string;
@@ -27,6 +32,8 @@ export interface DebugState {
   scripts: Script[];
   script: string;
   source: Source | null;
+  /** Why the picked script has no text. */
+  sourceError: string | null;
   bps: Breakpoint[];
   paused: Record<string, PausedParams>;
   frame: number;
@@ -54,6 +61,7 @@ export const useDebug = create<DebugState>(() => ({
   scripts: [],
   script: '',
   source: null,
+  sourceError: null,
   bps: [],
   paused: {},
   frame: 0,
@@ -79,7 +87,16 @@ const set = useDebug.setState;
 export const locKey = (script: string, line?: number, row?: number): string =>
   row !== undefined && row !== null ? `${script}#${row}` : `${script}:${line ?? 0}`;
 
-const call = <T>(method: string, params?: unknown): Promise<T> => proto.call<T>(st().target, method, params);
+/** This window has used the debugger (or had DevTools popped out, which may have). */
+let used = false;
+export const markUsed = (): void => {
+  used = true;
+};
+
+const call = <T>(method: string, params?: unknown): Promise<T> => {
+  used = true;
+  return proto.call<T>(st().target, method, params);
+};
 
 /** Runs a command; a failure is shown in the panel. */
 async function attempt<T>(what: string, f: () => Promise<T>): Promise<T | undefined> {
@@ -160,16 +177,25 @@ async function loadScripts(): Promise<void> {
 export async function openScript(script: string): Promise<void> {
   if (!script) return;
   const { ctx } = st();
-  set({ script, source: null });
-  const src = await attempt('Loading the source', () => call<Source>('Debugger.getSource', { ctx, script }));
-  if (src && st().script === script) set({ source: src });
+  set({ script, source: null, sourceError: null });
+  try {
+    const src = await call<Source>('Debugger.getSource', { ctx, script });
+    if (st().script === script) set({ source: src });
+  } catch (e) {
+    if (st().script !== script) return;
+    const frames = st().paused[ctx]?.frames ?? [];
+    const at = frames[st().frame]?.script === script ? frames[st().frame] : frames.find((f) => f.script === script);
+    if (at?.stmt) set({ source: { script, text: at.stmt, rows: [at.stmt], synthetic: true } });
+    else set({ sourceError: `No source to show: ${errText(e)}` });
+  }
 }
 
 /** Shows a pause: its frame's script, its scopes. */
 async function showPause(p: PausedParams, frame = 0): Promise<void> {
   set({ frame, wouldSel: null, watches: p.watches ?? st().watches });
   const f = p.frames[frame];
-  if (f?.script && f.script !== st().script) await openScript(f.script);
+  if (f?.script && (f.script !== st().script || !st().source || st().source?.synthetic))
+    await openScript(f.script);
   const scopes = await attempt('Reading the scopes', () =>
     call<Scope[]>('Debugger.getScopes', { ctx: p.ctx, frame }),
   );
@@ -368,6 +394,7 @@ export function takeEvent(target: string, method: string, params: unknown): void
     case 'Debugger.paused': {
       const p = params as PausedParams;
       set({ paused: { ...st().paused, [p.ctx]: p } });
+      consoleLine(`${p.ctx} paused (${p.reason}). Step or resume in Sources, or here: /devtools cont, step, next, out, stop.`);
       if (st().ctx === p.ctx || !st().ctx) {
         if (st().ctx !== p.ctx) set({ ctx: p.ctx });
         void showPause(p);
@@ -413,3 +440,63 @@ export function takeEvent(target: string, method: string, params: unknown): void
     }
   }
 }
+
+// ---- the Console ----
+
+let lineSeq = 0;
+
+/** A line of the debugger's own in the Console (not one of the hub's: its seq is negative). */
+export function consoleLine(text: string, level: 'info' | 'error' = 'info'): void {
+  const entry = { seq: --lineSeq, t: Date.now(), level, source: 'debugger', text };
+  useDevTools.setState((s) => ({ logs: [...s.logs, entry] }));
+}
+
+// ---- DevTools closed and opened again ----
+
+// Nothing may stay stopped with nobody there to see it: closing the tools resumes what is paused
+// and sets the breakpoints aside, as a browser does; opening them brings the breakpoints back.
+
+let closedTargets: string[] = [];
+let offClosed: (() => void) | null = null;
+
+async function release(): Promise<void> {
+  closedTargets = [...new Set(['', st().target])];
+  let reopened = false;
+  // a Pause asked for and not reached yet stops the next thing that runs: let it go on
+  offClosed?.();
+  const stop = proto.onEvent((target, method, params) => {
+    if (method === 'Debugger.paused')
+      void proto.call(target, 'Debugger.resume', { ctx: (params as PausedParams).ctx }).catch(() => undefined);
+  });
+  offClosed = () => {
+    reopened = true;
+    stop();
+  };
+  for (const t of closedTargets) {
+    try {
+      await proto.call(t, 'Debugger.setBreakpointsActive', { active: false });
+      const ctxs = (await proto.call<ContextInfo[]>(t, 'Context.list')) ?? [];
+      for (const c of ctxs) if (c.paused) await proto.call(t, 'Debugger.resume', { ctx: c.id });
+    } catch {
+      /* an engine that is gone, or does not let us debug, holds nothing of ours */
+    }
+  }
+  if (!reopened) set({ paused: {}, scopes: [], frame: 0 });
+}
+
+async function reopen(): Promise<void> {
+  offClosed?.();
+  offClosed = null;
+  for (const t of closedTargets) {
+    await proto.call(t, 'Debugger.setBreakpointsActive', { active: true }).catch(() => undefined);
+  }
+  closedTargets = [];
+}
+
+useDevTools.subscribe((s, prev) => {
+  if (s.popped) used = true;
+  const now = s.open || s.popped;
+  if (now === (prev.open || prev.popped)) return;
+  if (!now && used) void release();
+  else if (now && offClosed) void reopen();
+});

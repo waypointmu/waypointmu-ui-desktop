@@ -14,6 +14,7 @@ import { errText } from './errtext';
 import { proto, targetOf } from './proto';
 import { SourcesPanel, useDebugFeed } from './Sources';
 import { debugKey } from './debugStore';
+import { debuggerCommand } from './consoleDebug';
 import './devtools.css';
 
 export { errText };
@@ -349,6 +350,8 @@ function ConsolePanel() {
     setCode('');
     // a line starting with / is TinyFugue's (so /quit, /winnav and /devtools always work): Lua
     // and JavaScript never start a line with /
+    // the debugger's commands are the Console's own; any other line is evaluated
+    if (debuggerCommand(c, world)) return;
     void evaluate(c.startsWith('/') ? 'tf' : lang, world, c);
   };
   return (
@@ -383,7 +386,7 @@ function ConsolePanel() {
           <Empty>
             {logs.length
               ? 'Nothing matches the filter.'
-              : 'Nothing logged yet: script errors, warnings and messages appear here. Evaluate TF, Lua or JavaScript below (a line starting with / is TF).'}
+              : 'Nothing logged yet: script errors, warnings and messages appear here. Evaluate TF, Lua or JavaScript below (a line starting with / is TF; /devtools break, cont, step... drive the debugger).'}
           </Empty>
         )}
         {shown.map((l) => (

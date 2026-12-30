@@ -1,8 +1,9 @@
 // DevTools' Sources panel: the debugger (waypointmu docs/design/24-execution-contexts.md, section
 // 5). On the left the execution contexts (with "Stop this script"), the selected context's scripts
 // and the breakpoints; on the right the source with its breakpoint gutter, the paused view (stack,
-// scopes, watches, steps) and the trace. Lua pauses where it can be suspended; TF and JS log a
-// "would pause" instead (section 3.4), shown as a grey marker.
+// scopes, watches, steps) and the trace. TfScript and Lua pause where they can be suspended;
+// elsewhere, and in JavaScript, a "would pause" is logged instead (section 3.4), shown as a grey
+// marker.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ObjectTree } from './ObjectTree';
 import { useDevTools } from '@common/devtools/store';
@@ -161,7 +162,7 @@ function BreakpointList() {
 type Edit = { loc: Location; kind: 'condition' | 'log'; text: string };
 
 function SourceView() {
-  const { source, script, paused, ctx, frame, would, bps } = useDebug();
+  const { source, sourceError, script, paused, ctx, frame, would, bps } = useDebug();
   const [edit, setEdit] = useState<Edit | null>(null);
   const hit = useRef<HTMLDivElement>(null);
   const rows = source?.rows;
@@ -171,13 +172,14 @@ function SourceView() {
   );
   const p = paused[ctx];
   const f = p?.frames[frame];
+  const synthetic = !!source?.synthetic;
   const pausedAt = (i: number): boolean =>
-    !!f && f.script === script && (rows ? f.row === i : f.line === i + 1);
+    !!f && f.script === script && (synthetic ? f.stmt === lines[i] : rows ? f.row === i : f.line === i + 1);
   useEffect(() => {
     hit.current?.scrollIntoView?.({ block: 'center' });
   }, [f?.line, f?.row, script, source]);
   if (!script) return <div className="dt-dim dt-src-empty">Pick a script on the left.</div>;
-  if (!source) return <div className="dt-dim dt-src-empty">Loading…</div>;
+  if (!source) return <div className="dt-dim dt-src-empty">{sourceError ?? 'Loading…'}</div>;
   void bps; // the gutter follows the breakpoints
   const locOf = (i: number): Location => (rows ? { script, row: i } : { script, line: i + 1 });
   const editAt = (i: number, kind: Edit['kind']): void => {
@@ -203,6 +205,7 @@ function SourceView() {
                     : 'Click: breakpoint. Alt-click or right-click: a conditional breakpoint or a logpoint'
                 }
                 aria-label={`${rows ? 'Row' : 'Line'} ${i + 1}${b ? ', breakpoint' : ''}`}
+                disabled={synthetic}
                 onClick={(e) => {
                   if (e.altKey) editAt(i, b?.logMessage ? 'log' : 'condition');
                   else void toggleBreakpoint(loc);
@@ -413,7 +416,7 @@ function StepBar() {
         </>
       ) : (
         <button
-          title="Pause at the next place the context can pause (Lua scripts; TF and JS log instead)"
+          title="Pause at the next place the context can pause (TfScript and Lua; JavaScript logs instead)"
           disabled={!ctx}
           onClick={() => void step('pause')}
         >

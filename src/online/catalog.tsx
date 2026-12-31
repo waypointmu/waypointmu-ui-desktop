@@ -245,11 +245,14 @@ function Detail({ ctx, e, onBack }: { ctx: WorldManagerContext; e: Entry; onBack
 // ---- browse
 
 const SORTS: readonly (readonly [Sort, string])[] = [
-  ['relevance', 'Best match'],
-  ['popular', 'Most followed'],
-  ['newest', 'Newest'],
-  ['name', 'Name'],
+  ['relevance', 'Best match'], // offered while there is a search text
+  // the website's orders, by its names (components/games/GameList.astro)
+  ['activity', 'Most popular'],
+  ['measured', 'Most active'],
   ['active', 'Most players online'],
+  ['checked', 'Recently checked'],
+  ['name', 'Name'],
+  ['since', 'Open longest'],
 ];
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -266,7 +269,7 @@ const TWO_PANES = 680;
 
 function Browse({ ctx, view }: { ctx: WorldManagerContext; view: View }) {
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState<Sort>(view.sort ?? 'relevance');
+  const [sort, setSort] = useState<Sort>(view.sort ?? 'activity');
   // while there is a search text the best match comes first, unless another order is picked for it
   const [searchSort, setSearchSort] = useState<Sort>('relevance');
   const [picks, setPicks] = useState(() => startPicks(!!view.featured));
@@ -418,9 +421,9 @@ function Browse({ ctx, view }: { ctx: WorldManagerContext; view: View }) {
                 }}
               />
               <select aria-label="Sort" value={order} onChange={(e) => (query ? setSearchSort : setSort)(e.target.value as Sort)}>
-                {SORTS.map(([v, l]) => (
+                {SORTS.filter(([v]) => query || v !== 'relevance').map(([v, l]) => (
                   <option key={v} value={v}>
-                    {v === 'relevance' && !query ? 'Most popular' : l}
+                    {l}
                   </option>
                 ))}
               </select>

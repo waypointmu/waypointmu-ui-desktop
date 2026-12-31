@@ -50,7 +50,7 @@ export function parseBreak(log: boolean, args: string): NewBreakpoint {
         "give <script>:<line> (see /devtools scripts), or -m, -c, -f and a name",
       );
     const script = m[1];
-    b.location = script.startsWith("tf:")
+    b.location = script.startsWith("tf:macro/")
       ? { script, row: +m[2] - 1 }
       : { script, line: +m[2] };
   }

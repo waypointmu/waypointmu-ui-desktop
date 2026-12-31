@@ -15,6 +15,7 @@ import {
   openScript,
   refresh,
   removeBreakpoint,
+  scriptLabel,
   selectContext,
   selectFrame,
   setBreakpoint,
@@ -106,7 +107,7 @@ function ScriptList() {
 /** A breakpoint's place in words. */
 export function bpWhere(b: Breakpoint): string {
   if (b.location) {
-    const s = b.location.script.replace(/^(lua|js|tf):/, '');
+    const s = scriptLabel(b.location.script);
     return b.location.row !== undefined ? `${s} row ${b.location.row + 1}` : `${s}:${b.location.line}`;
   }
   if (b.function) return `${b.function.lang} function ${b.function.name}`;
@@ -188,7 +189,7 @@ function SourceView() {
     setEdit({ loc, kind, text: (kind === 'log' ? b?.logMessage : b?.condition) ?? '' });
   };
   return (
-    <div className="dt-code-view" role="list" aria-label={`Source of ${script}`}>
+    <div className="dt-code-view" role="list" aria-label={`Source of ${scriptLabel(script)}`}>
       {lines.map((text, i) => {
         const loc = locOf(i);
         const b = bpAt(loc.script, loc.line, loc.row);
@@ -340,7 +341,7 @@ function PausedView() {
     return (
       <div className="dt-paused">
         <div className="dt-src-head">
-          Would pause at {f.script}
+          Would pause at {f.script ? scriptLabel(f.script) : 'a typed line'}
           {f.row !== undefined ? ` row ${f.row + 1}` : f.line ? `:${f.line}` : ''}
           <button aria-label="Close" onClick={() => useDebug.setState({ wouldSel: null })}>
             ×
@@ -370,14 +371,17 @@ function PausedView() {
             className={`dt-frame-row${fr.index === frame ? ' sel' : ''}`}
             onClick={() => selectFrame(fr.index)}
           >
-            {fr.name || '(anonymous)'}{' '}
+            {fr.name || (fr.script ? '(anonymous)' : '(typed command)')}{' '}
             <small>
-              {fr.script ?? ''}
+              {fr.script ? scriptLabel(fr.script) : ''}
               {fr.row !== undefined ? ` row ${fr.row + 1}` : fr.line ? `:${fr.line}` : ''}
             </small>
           </button>
         ))}
       </div>
+      {p.frames[frame] && !p.frames[frame].script && p.frames[frame].stmt && (
+        <code className="dt-stmt">{p.frames[frame].stmt}</code>
+      )}
       <div role="group" className="dt-scopes" aria-label="Scopes">
         {scopes.map((s) => (
           <ObjectTree

@@ -109,6 +109,14 @@ async function attempt<T>(what: string, f: () => Promise<T>): Promise<T | undefi
   }
 }
 
+/** A script id in words: a loaded file by the name the list gives it (the path is in the title). */
+export function scriptLabel(id: string): string {
+  const named = st().scripts.find((s) => s.id === id)?.name;
+  if (named) return named;
+  const file = /^tf:file\/(.*)$/.exec(id)?.[1];
+  return file !== undefined ? file.split(/[\\/]/).pop()! : id.replace(/^tf:macro\//, 'macro ').replace(/^(lua|js|tf):/, '');
+}
+
 /** Switches to an engine ("" = this window's) and loads its contexts and breakpoints. */
 export async function switchTarget(target: string): Promise<void> {
   if (target !== st().target) {

@@ -2,6 +2,7 @@
 // else. The package is loaded by a dynamic import, only while Accessibility mode is on (desktopParts.ts).
 import type { ScreenReaderHost } from 'wp-screenreader';
 import * as announceMod from '@common/a11y/announce';
+import { uiOverrides } from '@common/lib/ui';
 import * as cue from '@common/a11y/cue';
 import * as activity from '@common/a11y/activity';
 import * as forward from '@common/a11y/forward';
@@ -46,6 +47,7 @@ export function buildHost(): ScreenReaderHost {
   return {
     components: { Dialog, InputLine, SessionOutput, ConsoleView, StatusBar, WindowChrome },
     capabilities: { quit: true, checkForUpdates: true, bugReport: true },
+    menuExtra: () => uiOverrides().online?.menu() ?? [],
     stores: { useSessions, useUi, useSettings },
     controller: { showConnected, handleMenuAction, useControllerRef },
     a11y: {

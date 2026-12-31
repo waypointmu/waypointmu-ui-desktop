@@ -1,0 +1,31 @@
+.online-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+.online-facts dt {
+  color: var(--ui-text-dim);
+}
+.online-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* cloud sync, over the File Manager */
+.backdrop:has(> .sync-dialog) { z-index: 10001; }
+.dialog.sync-dialog { width: min(640px, 94vw); }
+.dialog.sync-dialog > .body { overflow: auto; }
+.sync-elsewhere { padding: 0; list-style: none; }
+.sync-elsewhere li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 4px 0; overflow-wrap: anywhere; }
+.sync-dialog code { overflow-wrap: anywhere; }
+/* cloud sync's icon on the file list: a column of its own at the right of every row, never over the text */
+.wpf .wps-mark { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; color: var(--ui-text); }
+.wpf li.wps-has { position: relative; }
+.wpf .wpf-listbox:not(.wpf-mode-grid):has(.wps-mark) li { padding-right: 30px; }
+.wpf .wpf-listbox:has(.wps-mark) .wpf-heads { padding-right: 38px; }
+.wpf .wps-mark[data-sync='synced'] { color: var(--ui-ok); }
+.wpf .wps-mark[data-sync='excluded'] { opacity: 0.45; }
+.wpf .wps-mark[data-sync='changed'], .wpf .wps-mark[data-sync='syncing'] { color: var(--ui-accent); }
+.wpf .wps-mark[data-sync='conflict'], .wpf .wps-mark[data-sync='failed'] { color: var(--ui-warn); }
+.wpf .wpf-mode-grid .wps-mark { top: 6px; right: auto; left: calc(50% + 14px); transform: none; }
+.wpf .sync-status { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,0 +1,13 @@
+.update-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 40px 4px 12px;
+  position: relative;
+  background: var(--ui-panel, var(--ui-bg));
+  border-bottom: 1px solid var(--ui-accent);
+  color: var(--ui-text);
+}
+.update-bar-close { position: absolute; right: 8px; background: none; border: 0; color: inherit; }

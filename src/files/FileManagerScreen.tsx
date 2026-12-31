@@ -5,7 +5,8 @@
 // shared FilesPanel. The panel itself knows nothing of the host.
 import { useEffect, useMemo, useState } from 'react';
 import { FilesPanel, registerFilesExtensions, type ShellCapabilities } from '@common/files';
-import { useUi } from '@common/state/stores';
+import { useSettings, useUi } from '@common/state/stores';
+import { saveDialogSize } from '@common/components/dialogs/Dialog';
 import { mushLanguage } from './mushLanguage';
 import { createGmppBridge, hasGmppBinding, probeGmpp, type GmppAvailability, type GmppBridge } from './gmppBridge';
 import { gmppExtensions } from './gmppExtensions';
@@ -15,10 +16,21 @@ import type { GmppSession } from './gmppTypes';
 import { createDiskBridge, hasDiskBinding, type DiskBridge, type DiskCaps, type DiskRoot } from './diskBridge';
 import { diskBackend } from './diskBackend';
 import { desktopCapabilities } from './desktopCaps';
+import { syncBindings } from '../online/sync/controller';
+import { useSync } from '../online/sync/service';
+import { MarkIcon, rowMark, syncItems } from '../online/sync/marks';
+import { StartupWarning, summary, SyncPanel } from '../online/sync/SyncPanel';
 
 registerFilesExtensions({ mushLanguage });
 
+// what the file list needs of sync
+const SYNC = { subscribe: (changed: () => void) => useSync.subscribe(changed), version: () => useSync.getState(), mark: rowMark, items: syncItems };
 const LAST_ROOT = 'wpmu.files.root';
+// the size the user gives the window is kept with the dialogs' (client.json)
+const FRAME = {
+  get: () => useSettings.getState().settings.dialogSizes?.['File Manager'],
+  set: (w: number, h: number) => saveDialogSize('File Manager', w, h),
+};
 
 export interface FileManagerScreenProps {
   onClose(): void;
@@ -46,6 +58,10 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
   // gmpp is part of the File Manager only where the host has it; elsewhere the screen is exactly what it was
   const gmpp = useMemo(() => (givenGmpp !== undefined ? givenGmpp : !given && hasGmppBinding() ? createGmppBridge() : null), [givenGmpp, given]);
   const [state, setState] = useState<State>({ phase: 'loading' });
+  // only where the app has Waypoint Online
+  const sync = useMemo(() => syncBindings(), []);
+  const [syncing, setSyncing] = useState(false);
+  const status = useSync();
 
   useEffect(() => {
     let live = true;
@@ -58,8 +74,8 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
         const [caps, roots, avail] = await Promise.all([bridge.caps(), bridge.rootsList(), gmpp ? probeGmpp(gmpp) : Promise.resolve(NO_GMPP)]);
         if (!live) return;
         const last = window.localStorage.getItem(LAST_ROOT);
-        // os mode: the player's home first, else where they were last
-        setState({ phase: 'ready', caps, roots, root: roots.find((r) => r.id === last) ?? roots.find((r) => r.id === 'home') ?? roots[0] ?? null, avail });
+        // where they were last, else the app's own folder (~/.wpmu), else the player's home
+        setState({ phase: 'ready', caps, roots, root: roots.find((r) => r.id === last) ?? roots.find((r) => r.id === 'data') ?? roots.find((r) => r.id === 'home') ?? roots[0] ?? null, avail });
       } catch (e) {
         if (live) setState({ phase: 'error', message: say(e) });
       }
@@ -69,12 +85,23 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
     };
   }, [bridge, given, gmpp]);
 
-  const choose = (root: DiskRoot | null): void =>
-    setState((s) => {
-      if (s.phase !== 'ready') return s;
-      if (root) window.localStorage.setItem(LAST_ROOT, root.id);
-      return { ...s, root, roots: root && !s.roots.some((r) => r.id === root.id) ? [...s.roots, root] : s.roots };
-    });
+  // a place to show once the panel for its root is there
+  const [jump, setJump] = useState<{ root: string; path: string; file: boolean } | null>(null);
+  const change = (root: DiskRoot | null): void =>
+    setState((s) => (s.phase !== 'ready' ? s : { ...s, root, roots: root && !s.roots.some((r) => r.id === root.id) ? [...s.roots, root] : s.roots }));
+  // a root the player picked is where the File Manager opens next time; a place they only went to is not
+  const choose = (root: DiskRoot | null): void => {
+    if (root) window.localStorage.setItem(LAST_ROOT, root.id);
+    setOpenFolder(undefined);
+    change(root);
+  };
+  const show = (to: DiskRoot, path: string, file: boolean): void => {
+    if (to.id !== root?.id) {
+      setOpenFolder(undefined);
+      change(to);
+    }
+    setJump({ root: to.id, path, file });
+  };
   const pick = (): void =>
     void bridge
       .rootsPick()
@@ -95,7 +122,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
   const avail = ready?.avail ?? NO_GMPP;
   const [initDir, setInitDir] = useState<string | null>(null);
   const [initSession, setInitSession] = useState<GmppSession | null>(null);
-  const [openFolder, setOpenFolder] = useState<{ path: string; n: number } | undefined>();
+  const [openFolder, setOpenFolder] = useState<{ path: string; n: number; file?: boolean } | undefined>();
   useMemo(() => {
     registerFilesExtensions(gmpp && root && avail.text ? { mushLanguage, ...gmppExtensions({ bridge: gmpp, root: root.id, avail, connect: () => useUi.getState().openDialog('worlds') }) } : { mushLanguage });
   }, [gmpp, root?.id, avail.text, avail.live]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,14 +137,25 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
         : undefined,
     [gmpp, avail.text, avail.live],
   );
+  // the panel is new for each root (its own tabs and place), so the request follows it
+  useEffect(() => {
+    if (!jump || jump.root !== root?.id) return;
+    setOpenFolder((o) => ({ path: jump.path, n: (o?.n ?? 0) + 1, file: jump.file }));
+    setJump(null);
+  }, [jump, root?.id]);
+  // ~/.wpmurc is in the home folder, one up from the app's: a Places entry takes the player to it
+  const openStartup = useMemo(() => {
+    const home = ready?.roots.find((r) => r.id === 'home');
+    return home && ready?.roots.some((r) => r.id === 'data') ? (): void => show(home, '.wpmurc', true) : undefined;
+  }, [ready?.roots, root?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const capabilities: ShellCapabilities | undefined = useMemo(
-    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy, startProject, roots: ready.roots, chooseRoot: choose }) : undefined),
-    [bridge, root, ready?.caps, ready?.roots, copy, startProject],
+    () => (ready && root ? desktopCapabilities({ bridge, root, caps: ready.caps, homeRoot: ready.roots.find((r) => r.id === 'home'), copy, startProject, roots: ready.roots, chooseRoot: choose, openStartup, show, sync: sync ? SYNC : undefined }) : undefined),
+    [bridge, root, ready?.caps, ready?.roots, copy, startProject, openStartup],
   );
 
   if (!ready || !root || !backend) {
     return (
-      <div className="wpf wpf-l-desktop" role="dialog" aria-modal="true" aria-label="File Manager">
+      <div className="wpf wpf-l-desktop wpf-small" role="dialog" aria-modal="true" aria-label="File Manager">
         <div className="wpf-card">
           <div className="wpf-head">
             <div className="wpf-heading">
@@ -147,6 +185,7 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- not a control: a wrapper that stops key events reaching the app's shortcuts; every control is inside the panel
     <div onKeyDown={(e) => e.stopPropagation()}>
       <FilesPanel
+        key={root.id}
         backend={backend}
         onClose={onClose}
         capabilities={capabilities}
@@ -154,6 +193,33 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
         blurb={`${root.path}${ready.roots.length > 1 ? ' (more folders in the list)' : ''}`}
         openFolder={openFolder}
         stateKey={root.id}
+        windowed={FRAME}
+        footer={
+          (sync || ready.roots.length > 1 || ready.caps.policy?.mode !== 'os') && (
+            <div className="wpf-rootbar" role="group" aria-label="Folders" style={{ display: 'contents' }}>
+              {sync && (
+                <button type="button" className="sync-status" onClick={() => setSyncing(true)}>
+                  <MarkIcon mark={status.error || status.conflicts.length ? 'conflict' : status.paused || status.phase !== 'ready' ? 'excluded' : status.busy ? 'syncing' : 'synced'} />
+                  Cloud sync: {summary(status)}
+                </button>
+              )}
+              {ready.roots.length > 1 && (
+                <select aria-label="Folder" value={root.id} onChange={(e) => choose(ready.roots.find((r) => r.id === e.target.value) ?? null)}>
+                  {ready.roots.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {ready.caps.policy?.mode !== 'os' && (
+                <button type="button" onClick={pick}>
+                  Add a folder...
+                </button>
+              )}
+            </div>
+          )
+        }
       />
       {gmpp && initDir !== null && (
         <InitDialog
@@ -170,24 +236,8 @@ export function FileManagerScreen({ onClose, bridge: given, copy, gmpp: givenGmp
           }}
         />
       )}
-      {(ready.roots.length > 1 || ready.caps.policy?.mode !== 'os') && (
-        <div className="wpf-rootbar" role="group" aria-label="Folders" style={{ position: 'fixed', right: 12, bottom: 12, zIndex: 10000, display: 'flex', gap: 8 }}>
-          {ready.roots.length > 1 && (
-            <select aria-label="Folder" value={root.id} onChange={(e) => choose(ready.roots.find((r) => r.id === e.target.value) ?? null)}>
-              {ready.roots.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {ready.caps.policy?.mode !== 'os' && (
-            <button type="button" onClick={pick}>
-              Add a folder...
-            </button>
-          )}
-        </div>
-      )}
+      {sync && syncing && <SyncPanel onClose={() => setSyncing(false)} />}
+      {sync && <StartupWarning />}
     </div>
   );
 }

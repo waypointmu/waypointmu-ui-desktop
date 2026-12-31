@@ -7,6 +7,8 @@ import './desktopParts';
 import { ErrorBoundary } from '@common/components/ErrorBoundary';
 import { installProblemCapture } from '@common/lib/problems';
 import { initTitleBar } from '@common/lib/titlebar';
+import { installOnline } from './online';
+import { installLinks } from './online/links';
 
 installProblemCapture();
 // macOS uses an integrated title bar (ADR 0002): reserve the traffic-light area.
@@ -40,6 +42,8 @@ if (panelApp) {
   void import('./help/window').then((m) => m.startHelpWindow(helpApp));
 } else {
   initTitleBar();
+  installOnline();
+  installLinks();
   const engine = createEngine();
   createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>

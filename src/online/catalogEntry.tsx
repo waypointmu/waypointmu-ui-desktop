@@ -18,6 +18,7 @@ import {
   enhancements,
   isAdult,
   languageText,
+  onlineNow,
   playersText,
   safeUrl,
   statusText,
@@ -58,10 +59,12 @@ function Badges({ e }: { e: Entry }) {
   );
 }
 
-/** One result: name and players, the tagline, then what kind of game it is. */
-export function CardRow({ e, selected, onSelect }: { e: Entry; selected: boolean; onSelect(): void }) {
+/** One result: name and players, the tagline, then what kind of game it is. `share` adds how many are active. */
+export function CardRow({ e, share, selected, onSelect }: { e: Entry; share?: boolean; selected: boolean; onSelect(): void }) {
   const kind = [e.codebase === 'other' ? '' : codebaseName(e.codebase), genreText(e)].filter(Boolean).join(' · ');
-  const players = playersText(e);
+  // as the website's rows: the percentage not idle, where a fresh count has anyone in it
+  const active = share && (onlineNow(e) ?? 0) > 0 && Number.isInteger(e.active_percent) ? ` · ${e.active_percent}% active` : '';
+  const players = playersText(e) + active;
   return (
     <li className={`wpc-card${selected ? ' sel' : ''}`} data-id={e.id}>
       <button type="button" className="wpc-card-main" aria-current={selected} onClick={onSelect}>

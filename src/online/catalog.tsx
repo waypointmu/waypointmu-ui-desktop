@@ -167,6 +167,8 @@ function Detail({ ctx, e, onBack }: { ctx: WorldManagerContext; e: Entry; onBack
             <span aria-hidden="true">&#8592; </span>Results
           </button>
         }
+        // the history the website keeps under the game's own port
+        aside={<DayGraph host={e.host} port={e.port} />}
         note={
           error && (
             <p className="wpc-error" role="alert">
@@ -200,11 +202,7 @@ function Detail({ ctx, e, onBack }: { ctx: WorldManagerContext; e: Entry; onBack
       {route.choice && <p className="wpc-hint">Connects through: {routeName(route.via, squatters)}</p>}
       </WorldHead>
       <div className="wpc-scroll wpc-detail-body">
-        <div className="wpc-intro">
-          {/* the history the website keeps under the game's own port */}
-          <DayGraph host={e.host} port={e.port} />
-          <About e={e} />
-        </div>
+        <About e={e} />
       <div className="wpc-buttons">
         {separateTls(e) && (
           <button type="button" onClick={() => void connect(true)}>
@@ -447,7 +445,7 @@ function Browse({ ctx, view }: { ctx: WorldManagerContext; view: View }) {
               {error && <p className="wpc-error" role="alert">The list could not be loaded. {error}</p>}
               <ul aria-label="Games" aria-busy={loading}>
                 {shown.map((e) => (
-                  <CardRow key={e.id} e={e} selected={selected?.id === e.id} onSelect={() => pick(e)} />
+                  <CardRow key={e.id} e={e} share={order === 'measured'} selected={selected?.id === e.id} onSelect={() => pick(e)} />
                 ))}
               </ul>
               {loading ? (

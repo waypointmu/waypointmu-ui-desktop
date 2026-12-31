@@ -19,7 +19,7 @@
 
 /* the catalog's screens */
 .dialog.fixed > .body:has(> .wpc) { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
-.wpc { container-type: inline-size; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.wpc { container: wpc / inline-size; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .wpc * { min-width: 0; box-sizing: border-box; }
 .wpc-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--ui-border); }
 .wpc-head h3 { margin: 0 !important; font-size: 14px !important; color: inherit !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -89,12 +89,12 @@
 .wpc-detail > .wm-head { margin: 0; padding: 10px 12px; }
 .wpc-detail-body { display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
 .wpc-detail-body > * { flex: none; }
-/* the day graph: top right of the page, the name's badges and words beside it */
-.wpc-intro { display: flow-root; }
-.wpc-intro .wpc-about { display: block; }
-.wpc-intro .wpc-about p { margin: 0 0 8px; }
-.wpc-day { float: right; width: 250px; margin: 0 0 8px 14px; }
-.wpc-day figcaption { margin-top: 4px; font-size: 11px; color: var(--ui-text-dim); text-align: right; }
+/* the day graph: in the header, between the name and Connect */
+.wpc-detail { container: wpc-detail / inline-size; }
+.wpc-detail > .wm-head .wm-head-name { flex: 1 1 130px; }
+.wpc-detail > .wm-head .wm-head-actions { width: 160px; }
+.wpc-day { flex: 1 1 160px; min-width: 130px; max-width: 270px; margin: 0; }
+.wpc-day figcaption { margin-top: 4px; font-size: 11px; color: var(--ui-text-dim); text-align: center; }
 .wpc-day-active { color: var(--ui-warn); }
 .wpc-graph { position: relative; display: block; touch-action: pan-y; }
 .wpc-graph svg { display: block; width: 100%; height: auto; overflow: visible; cursor: crosshair; }
@@ -109,8 +109,9 @@
 .wpc-graph.pointed .cursor { opacity: 0.7; }
 .wpc-tip { position: absolute; top: calc(100% + 6px); z-index: 5; width: max-content; max-width: 260px; pointer-events: none; padding: 4px 8px; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-panel-alt); color: var(--ui-text); font-size: 12px; }
 .wpc-tip[hidden] { display: none; }
-@container (max-width: 400px) {
-  .wpc-day { float: none; width: auto; max-width: 320px; margin: 0 0 10px; }
+/* no room beside the name: a line of its own under it, so Connect stays where it is */
+@container wpc-detail (max-width: 504px) {
+  .wpc-day { order: 1; flex: 0 1 100%; max-width: 320px; }
   .wpc-day figcaption { text-align: left; }
 }
 .wpc-about { display: flex; flex-direction: column; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
@@ -129,12 +130,14 @@
 .wpc-single { max-width: 520px; width: 100%; margin: 0 auto; }
 
 /* one column when there is no room for two: the list, or the world that was opened */
-@container (max-width: 679px) {
+@container wpc (max-width: 679px) {
   .wpc-panes { grid-template-columns: minmax(0, 1fr); }
   .wpc-results { border-right: 0; }
   .wpc-panes.has-detail > .wpc-results, .wpc-panes > .wpc-placeholder { display: none; }
   .wpc-panel { position: fixed; inset: 0; width: auto; border: 0; border-radius: 0; }
   .wpc-to-list { display: inline-flex; align-items: center; gap: 4px; }
+  .wpc-day { order: 1; flex: 0 1 100%; max-width: 320px; }
+  .wpc-day figcaption { text-align: left; }
   .wpc-head .wpc-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 

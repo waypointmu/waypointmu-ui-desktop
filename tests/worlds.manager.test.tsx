@@ -56,7 +56,8 @@ describe('world manager: validation helpers', () => {
     expect(validateWorld(w('', 'default'), others)).toMatch(/defaults of every world/);
     expect(validateWorld(w('', 'typhon_accords'), others)).toMatch(/exists already/);
     expect(validateWorld(w('a', 'Typhon Accords'), others)).toBe(''); // itself
-    expect(validateWorld(w('', 'X', { host: 'telnet://x.example' }), others)).toMatch(/without telnet/);
+    expect(validateWorld(w('', 'X', { host: 'telnet://x.example' }), others)).toBe(''); // an address names its connection
+    expect(validateWorld(w('', 'X', { host: 'ftp://x.example' }), others)).toMatch(/starts with telnet:/);
     expect(validateWorld(w('', 'X', { host: 'a b' }), others)).toMatch(/spaces/);
     expect(validateWorld(w('', 'X', { port: 70000 }), others)).toMatch(/1 to 65535/);
     expect(

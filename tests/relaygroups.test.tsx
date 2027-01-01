@@ -88,6 +88,7 @@ describe("a relay group's editor", () => {
     const def = within(ed).getByLabelText('Open new worlds on Home server');
     expect(def).not.toBeChecked();
     await userEvent.click(def);
+    await userEvent.click(within(ed).getByRole('button', { name: 'Apply settings' }));
     await waitFor(async () => expect((await engine.connectSettings()).via).toBe('sq-home'));
     await userEvent.click(within(ed).getByRole('button', { name: 'Pair again...' }));
     const again = within(dlg).getByRole('group', { name: 'Pair Home server again' });
@@ -111,6 +112,9 @@ describe("a relay group's editor", () => {
     const box = await within(dlg).findByRole('checkbox', { name: 'Reconnect to relays automatically' });
     expect(box).toBeChecked();
     await userEvent.click(box);
+    // a change waits for Apply settings; it is saved only then
+    expect(useSettings.getState().settings.autoReconnectSquatters).toBe(true);
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Apply settings' }));
     expect(useSettings.getState().settings.autoReconnectSquatters).toBe(false);
   });
 });
@@ -130,7 +134,7 @@ describe("a relay's world", () => {
     await userEvent.type(within(ed).getByLabelText('Name'), 'trek');
     await userEvent.clear(within(ed).getByLabelText('Group'));
     await userEvent.type(within(ed).getByLabelText('Group'), 'Trek');
-    await userEvent.click(within(ed).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(ed).getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(within(dlg).getByRole('status')).toHaveTextContent('Saved trek on Home server.'),
     );

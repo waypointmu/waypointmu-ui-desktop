@@ -75,6 +75,7 @@ describe('Quick connect on a relay', () => {
     const box = await within(wm).findByLabelText('Open new worlds on Home server');
     await waitFor(() => expect(box).toBeChecked());
     await userEvent.click(box);
+    await userEvent.click(within(wm).getByRole('button', { name: 'Apply settings' }));
     await waitFor(async () => expect((await e.connectSettings()).via).toBe(''));
   });
 
